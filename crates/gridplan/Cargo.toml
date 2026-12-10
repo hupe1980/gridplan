@@ -1,0 +1,17 @@
+[package]
+name = "gridplan"
+description = "Planning for low-voltage distribution grids: what a street needs as heat pumps, electric cars and solar arrive, and what it costs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+homepage = "https://hupe1980.github.io/open-utility-stack/"
+readme = "README.md"
+keywords = ["energy", "grid", "heat-pump", "planning", "smart-grid"]
+categories = ["science"]
+include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+publish = true
+
+[lints]
+workspace = true
