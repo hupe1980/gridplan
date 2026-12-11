@@ -1,4 +1,8 @@
 /target/
+node_modules/
+test-results/
+__pycache__/
+/web/report/reports*/
 
 # Internal design notes and feature specifications: local only, like every sibling.
 /concepts/
@@ -13,3 +17,6 @@
 
 # The built documentation site
 /site/public/
+/site/static/demo.html
+/site/static/area/
+/site/static/schemas/

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hupe1980.github.io/gridplan/schemas/events/v1/de.gridplan.street.withdrawn.json",
+  "title": "de.gridplan.street.withdrawn",
+  "description": "The last answer of a street no longer stands. Act on no earlier answer of it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["study", "reason"],
+  "properties": {
+    "study": { "description": "The study's file.", "type": "string", "minLength": 1 },
+    "reason": { "description": "refused: the study or its grid is refused as it is now. removed: the study is gone.", "enum": ["refused", "removed"] }
+  }
+}

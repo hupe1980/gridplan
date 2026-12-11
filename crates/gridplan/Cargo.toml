@@ -1,17 +1,32 @@
 [package]
 name = "gridplan"
-description = "Planning for low-voltage distribution grids: what a street needs as heat pumps, electric cars and solar arrive, and what it costs"
+description = "Plan low-voltage grids for heat pumps, electric cars and solar: until which year a street holds, what breaks first, and the cheapest fix that lasts"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
-homepage = "https://hupe1980.github.io/open-utility-stack/"
+repository.workspace = true
+homepage = "https://hupe1980.github.io/gridplan/"
+documentation = "https://hupe1980.github.io/gridplan/docs/"
 readme = "README.md"
-keywords = ["energy", "grid", "heat-pump", "planning", "smart-grid"]
-categories = ["science"]
-include = ["/src", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+keywords = ["energy", "power-grid", "heat-pump", "electric-vehicle", "planning"]
+categories = ["command-line-utilities", "science"]
+include = ["/src", "/report", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
 publish = true
+
+[dependencies]
+base64.workspace = true
+clap.workspace = true
+flate2.workspace = true
+gridplan-core.workspace = true
+serde.workspace = true
+# A number read back is the same to the last digit: an answer restated equals one calculated.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2.workspace = true
+
+[dev-dependencies]
+gridflow.workspace = true
 
 [lints]
 workspace = true

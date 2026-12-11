@@ -1,13 +1,15 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "services/*", "tools/gridplan-wasm"]
+default-members = ["crates/gridplan"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 authors = ["hupe1980"]
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/hupe1980/gridplan"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -17,3 +19,46 @@ missing_docs = "warn"
 pedantic = { level = "warn", priority = -1 }
 module_name_repetitions = "allow"
 must_use_candidate = "allow"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+# Figures are converted between counts and measurements on purpose.
+cast_precision_loss = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+similar_names = "allow"
+# `assert!(list.is_empty())` reads better than the typed empty array the lint asks for.
+assert_is_empty = "allow"
+
+[workspace.dependencies]
+axum = { version = "0.8", default-features = false }
+base64 = "0.22"
+clap = { version = "4.6", features = ["derive"] }
+flate2 = "1"
+gridflow = "0.10"
+gridplan = { version = "0.1.1", path = "crates/gridplan" }
+gridplan-core = { version = "0.1.1", path = "crates/gridplan-core" }
+gridplan-events = { version = "0.1.1", path = "crates/gridplan-events" }
+gridplan-service = { version = "0.1.1", path = "crates/gridplan-service" }
+jiff = { version = "1", default-features = false, features = ["std"] }
+rmcp = { version = "3.12", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = "1"
+toml = "1"
+tower = { version = "0.5", features = ["util"] }
+
+# A study is arithmetic: without optimisation its tests take minutes.
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+# The module inside a report.
+[profile.wasm]
+inherits = "release"
+panic = "abort"
+strip = true

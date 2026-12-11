@@ -1,0 +1,76 @@
+// Which streets somebody looks at. It is part of the address, so that a link, the way back and the
+// next street keep it.
+export type Choice = {
+  find: string;
+  year?: number;
+  unsolved: boolean;
+  /** Streets with a decision, or those that break without one. */
+  decided?: boolean;
+  /** The last year of a period in which something is built; 0 for the one after the last year. */
+  build?: number;
+  from: number;
+};
+
+export function readChoice(search: string): Choice {
+  const query = new URLSearchParams(search);
+  const year = (name: string) => {
+    const text = query.get(name);
+    return text !== null && /^\d{1,4}$/.test(text) ? Number(text) : undefined;
+  };
+  const decided = query.get("decided");
+  return {
+    find: query.get("find") ?? "",
+    year: year("year"),
+    build: year("build"),
+    decided: decided === "true" ? true : decided === "false" ? false : undefined,
+    unsolved: query.get("unsolved") === "true",
+    from: Math.max(0, Math.trunc(Number(query.get("from"))) || 0),
+  };
+}
+
+/** The query of a choice, such as `?year=2030`, or nothing for all streets. */
+export function query({ find, year, unsolved, decided, build, from }: Choice): string {
+  const query = new URLSearchParams();
+  if (find.trim()) query.set("find", find.trim());
+  if (year !== undefined) query.set("year", String(year));
+  if (unsolved) query.set("unsolved", "true");
+  if (decided !== undefined) query.set("decided", String(decided));
+  if (build !== undefined) query.set("build", String(build));
+  if (from) query.set("from", String(from));
+  return query.size ? `?${query}` : "";
+}
+
+/** The state a choice asks for, as one of the buttons above the list. */
+export type State = "any" | "undecided" | "decided" | "unsolved" | "holding";
+export function stateOf({ year, unsolved, decided }: Choice): State {
+  if (year === 0) return "holding";
+  if (unsolved) return "unsolved";
+  return decided === undefined ? "any" : decided ? "decided" : "undecided";
+}
+
+/** Another state with the same search, year and period. A street that holds has neither. */
+export const withState = ({ find, year, build }: Choice, state: State): Choice => ({
+  find,
+  unsolved: state === "unsolved",
+  decided: state === "decided" ? true : state === "undecided" ? false : undefined,
+  year: state === "holding" ? 0 : year || undefined,
+  build: state === "holding" ? undefined : build,
+  from: 0,
+});
+
+/** A year or a period in place of the one chosen, or none; the state stays. */
+export const withTime = (choice: Choice, time: { year?: number; build?: number }): Choice => ({
+  ...(stateOf(choice) === "holding" ? withState(choice, "any") : choice),
+  year: undefined,
+  build: undefined,
+  ...time,
+  from: 0,
+});
+
+export const ALL: Choice = { find: "", unsolved: false, from: 0 };
+export const PAGE = 100;
+
+const LAST = "gridplan.street";
+/** The street opened last: the list shows it again where it was left. */
+export const lastStreet = () => sessionStorage.getItem(LAST);
+export const openStreet = (file: string) => sessionStorage.setItem(LAST, file);

@@ -1,0 +1,38 @@
+[package]
+name = "gridplan-events"
+description = "The events of gridplan: the answer of a street changed or no longer stands. Types, JSON Schemas and a CloudEvents envelope"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://hupe1980.github.io/gridplan/"
+documentation = "https://docs.rs/gridplan-events"
+readme = "README.md"
+keywords = ["energy", "grid", "planning", "cloudevents", "events"]
+categories = ["no-std"]
+include = ["/src", "/schemas", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+publish = true
+
+[features]
+default = []
+## The payloads as types.
+serde = ["dep:serde"]
+## Building and opening events on cloudevents-kit.
+envelope = ["serde", "dep:cloudevents-kit", "dep:jiff", "dep:serde_json"]
+
+[dependencies]
+cloudevents-kit = { version = "0.2", default-features = false, features = ["json", "jiff"], optional = true }
+jiff = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

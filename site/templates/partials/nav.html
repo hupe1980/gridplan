@@ -1,0 +1,7 @@
+{% set docs = get_section(path="docs/_index.md") %}
+<nav class="side" aria-label="Documentation">
+{% for group in ["Use", "Understand"] %}
+<h2>{{ group }}</h2>
+<ul>{% for other in docs.pages %}{% if other.extra.group == group %}<li><a href="{{ other.permalink | safe }}"{% if page and other.permalink == page.permalink %} aria-current="page"{% endif %}>{{ other.title }}</a></li>{% endif %}{% endfor %}</ul>
+{% endfor %}
+</nav>

@@ -8,16 +8,26 @@ exclude-dev = true
 [advisories]
 unmaintained = "all"
 yanked = "deny"
-ignore = []
+ignore = [
+    # An archived macro crate that runs at compile time only; drop the exception when faer's gemm
+    # moves off it. No known vulnerability.
+    { id = "RUSTSEC-2024-0436", reason = "paste, compile time only, via gridflow, faer and gemm; no release without it" },
+]
 
 [licenses]
 # Exactly what the graph needs; a new licence is added deliberately, never by wildcard.
-allow = ["MIT", "Apache-2.0"]
+allow = ["MIT", "Apache-2.0", "Unicode-3.0", "BSD-3-Clause"]  # Unicode-3.0: unicode-ident, build time only; BSD-3-Clause: matchit and subtle, service only
 confidence-threshold = 0.93
 
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# Nothing here calls anybody: grid data stays where it is. Only the service listens.
+deny = [
+    { crate = "reqwest" }, { crate = "ureq" }, { crate = "rustls" }, { crate = "openssl-sys" },
+    { crate = "axum", wrappers = ["gridpland", "gridplan-service"] },
+    { crate = "tokio", wrappers = ["gridpland", "gridplan-service", "axum", "hyper", "hyper-util", "rmcp", "tokio-stream", "tokio-util", "tower"] },
+]
 
 [sources]
 unknown-registry = "deny"

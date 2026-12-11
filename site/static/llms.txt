@@ -1,0 +1,38 @@
+# gridplan
+
+> gridplan is an open-source planning tool for low-voltage distribution grids. For one street it
+> answers until which year the grid holds as heat pumps, electric cars and solar arrive, what breaks
+> first, and which fix is the cheapest that lasts. It draws hundreds of possible futures, judges each
+> with three-phase unbalanced power flows, and writes one HTML report that works offline.
+
+- Install: `brew install hupe1980/tap/gridplan`, or `cargo install gridplan --locked` (Rust 1.88 or later); the libraries `gridplan-core`, `gridplan-events` and `gridplan-service` are on crates.io, their API on docs.rs.
+- Audience: planners at distribution system operators, municipal utilities and engineering consultancies.
+- Method: a probabilistic (Monte Carlo) hosting capacity analysis; every drawn future is judged with three-phase, unbalanced power flows.
+- Form: a command line program, a Rust library (`gridplan-core`) and a service with a web page, REST and MCP (`gridpland`). Licence: MIT or Apache-2.0.
+- Input: a grid in gridflow's JSON format (converted from pandapower or SimBench) and a study in TOML.
+- Output: text, JSON, or an HTML report in German that calculates again in the browser. For a folder of streets: which breaks first, and what has to be built by period (transformers, metres of cable, costs), as HTML and CSV.
+- It plans only: it controls no device and monitors no grid. Low voltage; each street is judged alone.
+- It has not been compared with the measured voltage of a real street.
+
+## Documentation
+
+- [Get started](https://hupe1980.github.io/gridplan/docs/start/): install, run the demonstration
+- [Your own grid](https://hupe1980.github.io/gridplan/docs/own-grid/): convert a grid, write its study, check it
+- [The study file](https://hupe1980.github.io/gridplan/docs/study/): every field and its limits, prices, the decision
+- [Many streets](https://hupe1980.github.io/gridplan/docs/area/): one set of assumptions, prices and fixes for a folder of grids, the order, and what has to be built by when
+- [The report](https://hupe1980.github.io/gridplan/docs/report/): how to read it and send it on
+- [gridpland](https://hupe1980.github.io/gridplan/docs/service/): the service for a team, its REST and MCP interface, access
+- [Command line](https://hupe1980.github.io/gridplan/docs/cli/): commands, exit codes, use from Rust
+- [Background](https://hupe1980.github.io/gridplan/docs/background/): voltage, loading, phases, § 14a and § 14d EnWG, glossary
+- [How it calculates](https://hupe1980.github.io/gridplan/docs/model/): futures, days, verdict, assumptions
+- [How it was checked](https://hupe1980.github.io/gridplan/docs/checks/): measured homes, SimBench, hand calculation
+
+## Machine-readable
+
+- [Event schemas](https://hupe1980.github.io/gridplan/schemas/events/v1/de.gridplan.street.answered.json): what the service says when an answer changes
+- The service describes its REST interface at `/openapi.json`
+
+## Try it
+
+- [Live report](https://hupe1980.github.io/gridplan/demo.html): the report of an invented street, in German
+- [Live area](https://hupe1980.github.io/gridplan/area/area.html): twelve invented streets, in German

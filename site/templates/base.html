@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>{% block title %}{{ config.title }}{% endblock %}</title>
+<meta name="description" content="{% block description %}{{ config.description }}{% endblock %}">
+<link rel="canonical" href="{{ current_url | default(value=config.base_url) | safe }}">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f9fa">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12181c">
+<meta property="og:locale" content="en_GB">
+<meta property="og:site_name" content="gridplan">
+<meta property="og:type" content="{% block kind %}article{% endblock %}">
+<meta property="og:url" content="{{ current_url | default(value=config.base_url) | safe }}">
+<meta property="og:title" content="{% block og_title %}{{ config.title }}{% endblock %}">
+<meta property="og:description" content="{% block og_description %}{{ config.description }}{% endblock %}">
+<meta property="og:image" content="{{ get_url(path='og.png') | safe }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Until when does this street hold? Five years with a dot for every possible future.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="sitemap" type="application/xml" href="{{ get_url(path='sitemap.xml') | safe }}">
+<link rel="alternate" type="text/plain" title="For language models" href="{{ get_url(path='llms.txt') | safe }}">
+<link rel="icon" href="{{ get_url(path='favicon.svg') | safe }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ get_url(path='style.css', cachebust=true) | safe }}">
+{% block data %}{% endblock %}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <a class="brand" href="{{ get_url(path='/') | safe }}">gridplan</a>
+  <nav aria-label="Main">
+    <a href="{{ get_url(path='@/docs/_index.md') | safe }}">Documentation</a>
+    <a href="{{ get_url(path='demo.html') | safe }}">Live report</a>
+    <a href="{{ config.extra.repository | safe }}">Source</a>
+  </nav>
+</header>
+<main id="main">{% block main %}{% endblock %}</main>
+<footer>
+  <p>gridplan plans and calculates. It switches nothing. MIT or Apache-2.0.</p>
+  <p><a href="{{ config.extra.crate | safe }}">crates.io</a> · <a href="{{ config.extra.api | safe }}">API</a> · <a href="{{ config.extra.repository | safe }}">Source</a> · <a href="{{ get_url(path='llms.txt') | safe }}">llms.txt</a></p>
+  <p>Power flows by <a href="https://hupe1980.github.io/gridflow/">gridflow</a>. This site uses no cookies, no scripts and no files from elsewhere.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,25 @@
+[package]
+name = "gridplan-core"
+description = "The calculation behind gridplan: possible futures of a low-voltage street, judged by unbalanced three-phase power flows. No I/O; builds for WebAssembly"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://hupe1980.github.io/gridplan/"
+documentation = "https://docs.rs/gridplan-core"
+readme = "README.md"
+keywords = ["energy", "power-grid", "heat-pump", "electric-vehicle", "planning"]
+categories = ["science", "simulation"]
+include = ["/src", "/demo", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+publish = true
+
+[dependencies]
+gridflow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

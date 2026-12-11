@@ -1,0 +1,219 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+
+const at = (name) => new URL(`reports/${name}`, import.meta.url);
+const outcome = JSON.parse(readFileSync(at("outcome.json"), "utf8"));
+const answer = /^Die Straße hält bis 2030\. Am günstigsten .*78\.000\s€\.$/;
+
+/** Opens a report and fails the test on any request, error or message. */
+async function open(page, name) {
+  const heard = [];
+  page.on("request", (request) => { if (!/^(file|blob):/.test(request.url())) heard.push(request.url()); });
+  page.on("pageerror", (error) => heard.push(error.message));
+  page.on("console", (message) => heard.push(message.text()));
+  await page.goto(at(name).href);
+  await expect(page.locator("#compare button").first()).toBeVisible();
+  return heard;
+}
+
+/** The counts as the page shows them, row by row. */
+const counts = (page) => page.locator("#compare button b").allTextContents().then((all) => all.map(Number));
+const expected = [outcome, ...outcome.fixes].flatMap((run) => run.verdict.years.map((year) => year.broken));
+
+test("the stored answer stands at once, without a network", async ({ page }) => {
+  const heard = await open(page, "study.html");
+  await expect(page.locator("#answer")).toHaveText(answer);
+  expect(await counts(page)).toEqual(expected);
+  await expect(page.locator("#compare")).toContainText("Brücke: Die Ausbaupflicht bleibt");
+  await expect(page.locator("#compare")).toContainText("baut nichts");
+  await expect(page.locator("#rests")).toContainText("Kabel und Trafo: 78.000 € aus 320 m Kabel zu je 150 €, Trafo 400 kVA 30.000 €.");
+  await expect(page.locator("#rests")).toContainText("Regelbarer Trafo: 37.500 € aus Trafo 400 kVA 30.000 €, Regelung 7.500 €.");
+  await expect(page.locator("#decided")).toBeHidden();
+  await expect(page.locator("#holds-grid")).toContainText("enthält das Netz");
+  expect(await page.evaluate(() => performance.now())).toBeLessThan(3_000);
+  expect(heard).toEqual([]);
+});
+
+test("a changed assumption is calculated here, and the same study gives the same counts", async ({ page }) => {
+  const heard = await open(page, "study.html");
+  const share = (value) => page.locator("#share-car").evaluate((input, to) => {
+    input.value = to;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }, value);
+  const began = Date.now();
+  await share("22");
+  // No old number while the new ones are drawn.
+  await expect(page.locator("#answer")).toHaveText("Wird neu gerechnet …");
+  await expect(page.locator("#answer")).toHaveText(/^Die Straße hält bis /);
+  console.log(`recalculated in ${((Date.now() - began) / 1000).toFixed(1)} s`);
+  await expect(page.locator("#changes")).toContainText("E-Autos 2045 22 % statt 90 %");
+  await expect(page.locator("#toml")).toContainText("[growth.car]\nshare = { 2026 = 0.1");
+  // Fewer cars, so the last year breaks less often.
+  const [now, before] = await page.evaluate(() => [view, stored].map(({ runs }) => runs[0].verdict.years[4]));
+  expect(now.broken / now.futures).toBeLessThan(0.95 * (before.broken / before.futures));
+
+  await page.locator("#reset").click();
+  await expect(page.locator("#answer")).toHaveText(answer);
+  await expect(page.locator("#changed")).toBeHidden();
+  expect(await counts(page)).toEqual(expected);
+  expect(heard).toEqual([]);
+
+  // Forget what is stored, so that the page has to draw the file's own study again.
+  await page.evaluate(() => {
+    const study = structuredClone(stored.study);
+    stored = { ...stored, study: { ...study, grid: "other" } };
+    view = { ...view, study: { ...study, seed: 99 } };
+    return void calculate(study);
+  });
+  await expect(page.locator("#answer")).toHaveText(answer);
+  expect(await counts(page)).toEqual(expected);
+});
+
+test("only the accepted share changes: the drawn futures are kept", async ({ page }) => {
+  await open(page, "study.html");
+  await page.locator("#accept").fill("40");
+  await expect(page.locator("#answer")).toHaveText(/^Die Straße hält bis 2035/);
+  await expect(page.locator("#changes")).toContainText("40 % statt 10 %");
+});
+
+test("a future keeps its number in every cell and shows the street", async ({ page }) => {
+  await open(page, "study.html");
+  await page.locator("#worst").click();
+  await expect(page.locator("#story")).toContainText("Das hält nicht: zu niedrige Spannung.");
+  expect(await page.locator("#compare circle.mark").count()).toBe(expected.length);
+  await expect(page.locator("#street-plot polyline")).toHaveCount(3);
+  const number = Number(await page.locator("#future").inputValue());
+  const finding = outcome.findings.find((f) => f.future === number && f.year === 2035);
+  await expect(page.locator("#story")).toContainText(`${finding.heat_pumps} Wärmepumpen, ${finding.cars} E-Autos`);
+});
+
+test("the comparison works by keyboard", async ({ page }) => {
+  await open(page, "study.html");
+  await page.locator("#compare [aria-pressed=true]").focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await expect(page.locator("#compare :focus")).toHaveAccessibleName(/^Zweites Kabel, 2045 .*reißt$/);
+  await expect(page.locator("#why-title")).toHaveText("Warum? Zweites Kabel, 2045");
+  await expect(page.locator("#compare button[tabindex='0']")).toHaveCount(1);
+});
+
+test("a fix that does nothing here says why, and a rule is laid anew", async ({ page }) => {
+  await open(page, "idle.html");
+  const rows = page.locator("#compare tbody tr");
+  await expect(rows.nth(1)).toContainText("Bewirkt hier nichts. Die Preisliste nennt keine 2 Größen über den heutigen 250 kVA.");
+  await expect(rows.nth(1).locator("button")).toHaveCount(0);
+  await expect(page.locator("#decided")).toContainText("Sie bewirkt hier nichts. Die Preisliste");
+  await expect(rows.nth(2)).toContainText("zweites Kabel bis Knoten 116, 320 m");
+  await page.locator("#compare [aria-pressed=true]").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("#compare :focus")).toHaveAccessibleName(/^Zweites Kabel, /);
+  // With as few devices as today no feeder needs a cable.
+  for (const key of ["heat_pump", "car", "solar"]) await page.locator(`#share-${key}`).fill("12");
+  await expect(page.locator("#answer")).toHaveText("Die Straße hält bis 2035, ohne Maßnahme.");
+  await expect(rows.nth(2)).toContainText("Bewirkt hier nichts. In keinem Abgang reißt oft genug eine Grenze");
+  await expect(page.locator("#compare button[tabindex='0']")).toHaveAccessibleName(/^Ohne Maßnahme, /);
+  await page.locator("#reset").click();
+  await expect(rows.nth(2)).toContainText("zweites Kabel bis Knoten 116, 320 m");
+});
+
+test("names are text, and no script runs but the page's own", async ({ page }) => {
+  const heard = await open(page, "trap.html");
+  await expect(page.locator("img")).toHaveCount(0);
+  expect(await page.title()).toContain("<img src=x");
+  await expect(page.locator("#compare")).toContainText("</script><img src=x onerror=");
+  expect(heard).toEqual([]);
+  // Even a script that got in would be refused.
+  await page.evaluate(() => {
+    const script = document.createElement("script");
+    script.textContent = "document.title = 'broken'";
+    document.body.append(script);
+  });
+  expect(await page.title()).not.toBe("broken");
+});
+
+test("the page can open no connection", async ({ page, context }) => {
+  await context.setOffline(false);
+  await open(page, "study.html");
+  const refused = await page.evaluate(() => fetch("https://example.org/").then(() => "open", (error) => error.name));
+  expect(refused).toBe("TypeError");
+  const policy = await page.evaluate(() => new Promise((done) => {
+    document.addEventListener("securitypolicyviolation", (event) => done(event.effectiveDirective));
+    fetch("https://example.org/").catch(() => {});
+  }));
+  expect(policy).toBe("connect-src");
+});
+
+test("a report of the result only holds no grid and says so", async ({ page }) => {
+  const held = (name, id) => {
+    const html = readFileSync(at(name), "utf8");
+    const packed = html.match(new RegExp(`id="${id}">([^<]*)<`))[1];
+    return packed && gunzipSync(Buffer.from(packed, "base64")).toString();
+  };
+  expect(JSON.parse(held("study.html", "data")).grid).toContain('"lines"');
+  expect(JSON.parse(held("result.html", "data")).grid).toBeNull();
+  expect(held("result.html", "data")).not.toContain("r1_ohm");
+  expect(held("result.html", "module")).toBe("");
+  await open(page, "result.html");
+  await expect(page.locator("#answer")).toHaveText(answer);
+  await expect(page.locator("#holds-grid")).toContainText("nicht das Netz");
+  await expect(page.locator("#ask input")).toHaveCount(0);
+  await expect(page.locator("#ask")).toContainText("ohne das Netz geschrieben");
+});
+
+for (const colorScheme of ["light", "dark"]) {
+  for (const width of [360, 1280]) {
+    test(`accessible in ${colorScheme} at ${width} px`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, "study.html");
+      await page.locator("#worst").click();
+      await expect(page.locator("#street")).toBeVisible();
+      await page.locator("#numbers summary").click();
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      expect(over, "the page scrolls sideways").toBeLessThanOrEqual(0);
+    });
+  }
+}
+
+test("on paper there are no controls, and the numbers are open", async ({ page }) => {
+  await open(page, "study.html");
+  await page.emulateMedia({ media: "print" });
+  await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+  await expect(page.locator("#ask")).toBeHidden();
+  await expect(page.locator("#all-numbers table")).toBeVisible();
+});
+
+test("one year of an exported grid holds, and what was odd, filled in or there already is named", async ({ page }) => {
+  const heard = await open(page, "small.html");
+  await expect(page.locator("#answer")).toHaveText("Die Straße hält bis 2026, ohne Maßnahme.");
+  await expect(page.locator("#compare button")).toHaveCount(1);
+  await expect(page.locator("#rests")).toContainText("Ein Trafo hat eine relative Kurzschlussspannung unter 3 % oder über 8 %");
+  for (const said of ["50 Kabel ohne Nullimpedanz", "Kabelregister", "Heute schon da: 1 Solaranlage.", "Heute schon da: 1 Wärmepumpe.", "IEC 60909-2"])
+    await expect(page.locator("#rests")).toContainText(said);
+  await page.locator("#share-car").fill("100");
+  await expect(page.locator("#changes")).toContainText("100 % statt 90 %");
+  await expect(page.locator("#answer")).toHaveText(/^Die Straße hält/);
+  expect(heard).toEqual([]);
+});
+
+for (const width of [360, 1280]) {
+  test(`twelve years and eight fixes fit at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const heard = await open(page, "large.html");
+    await expect(page.locator("#compare button")).toHaveCount(12 * 9);
+    // A decision says what it does not achieve.
+    await expect(page.locator("#decided")).toContainText("Beschlossen: „Regelbarer Trafo“, ab 2034 in Betrieb. Der Trafo wird ohnehin erneuert. Damit hält die Straße nur bis ");
+    await expect(page.locator("#decided")).toContainText("vor der Inbetriebnahme.Netzplanung, 12/2026");
+    await expect(page.locator("#compare .tag", { hasText: "beschlossen, ab 2034" })).toHaveCount(1);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(over).toBeLessThanOrEqual(0);
+    // The year it holds is in sight without scrolling sideways.
+    await page.locator("#compare td.until").first().scrollIntoViewIfNeeded();
+    expect(await page.locator(".frame").first().evaluate((frame) => frame.scrollLeft)).toBe(0);
+    expect(heard).toEqual([]);
+  });
+}

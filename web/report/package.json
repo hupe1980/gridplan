@@ -1,0 +1,14 @@
+{
+  "name": "gridplan-report-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.1",
+    "typescript": "7.0.2"
+  }
+}

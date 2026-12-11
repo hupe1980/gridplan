@@ -1,0 +1,24 @@
+[package]
+name = "gridplan-wasm"
+description = "gridplan-core as the WebAssembly module inside a report: JSON in, JSON out"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gridplan-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+# Not the workspace's lints: a module has to name its exports, which Rust counts as unsafe.
+# `unsafe_code` is denied and allowed only there.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"

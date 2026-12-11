@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ section.title }} · gridplan{% endblock %}
+{% block og_title %}{{ section.title }} · gridplan{% endblock %}
+{% block description %}{{ section.description }}{% endblock %}
+{% block og_description %}{{ section.description }}{% endblock %}
+{% block data %}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":{{ section.title | json_encode | safe }},"description":{{ section.description | json_encode | safe }},"url":{{ section.permalink | json_encode | safe }},"inLanguage":"en","hasPart":[{% for page in section.pages %}{"@type":"TechArticle","headline":{{ page.title | json_encode | safe }},"url":{{ page.permalink | json_encode | safe }}}{% if not loop.last %},{% endif %}{% endfor %}]}</script>
+{% endblock %}
+{% block main %}
+<div class="docs">
+{% include "partials/nav.html" %}
+<article><h1>{{ section.title }}</h1><p class="lead">{{ section.description }}</p>{{ section.content | safe }}
+{% for group in ["Use", "Understand"] %}<h2>{{ group }}</h2>
+<ul class="pages">{% for page in section.pages %}{% if page.extra.group == group %}<li><a href="{{ page.permalink | safe }}">{{ page.title }}</a>{{ page.description }}</li>{% endif %}{% endfor %}</ul>{% endfor %}
+</article>
+</div>
+{% endblock %}

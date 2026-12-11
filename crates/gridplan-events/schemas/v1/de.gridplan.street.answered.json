@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hupe1980.github.io/gridplan/schemas/events/v1/de.gridplan.street.answered.json",
+  "title": "de.gridplan.street.answered",
+  "description": "The answer of a street or the decision for it is its first or another than before. Planning, not a measurement; no grid and no person.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["study", "name", "homes", "until", "settled", "accept", "years", "first_break", "cheapest", "decided"],
+  "properties": {
+    "study": { "description": "The study's file, the street's identity in its folder.", "type": "string", "minLength": 1 },
+    "name": { "description": "The street's name.", "type": "string" },
+    "homes": { "type": "integer", "minimum": 0 },
+    "until": { "description": "The last year up to which it holds without a fix; null if it does not hold in the first.", "type": ["integer", "null"] },
+    "settled": { "description": "Whether more futures could not plausibly change until.", "type": "boolean" },
+    "accept": { "description": "The share of futures that may break a limit.", "type": "number", "minimum": 0, "maximum": 1 },
+    "years": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["year", "broken", "futures"],
+        "properties": {
+          "year": { "type": "integer" },
+          "broken": { "description": "Futures in which a limit breaks.", "type": "integer", "minimum": 0 },
+          "futures": { "description": "Futures drawn.", "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "first_break": {
+      "description": "The first year in which more futures break a limit than accepted, and the limit; null if the street holds to the end.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["year", "limit"],
+      "properties": {
+        "year": { "type": "integer" },
+        "limit": { "enum": ["low_voltage", "high_voltage", "overload", "no_solution"] }
+      }
+    },
+    "cheapest": {
+      "description": "The cheapest stated fix that lasts to the last year; null if none is known.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["name", "eur"],
+      "properties": {
+        "name": { "type": "string" },
+        "eur": { "description": "Its cost in euros.", "type": "number", "minimum": 0 }
+      }
+    },
+    "decided": {
+      "description": "The fix somebody decided for; null if nobody did. Who and why is not told.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["name", "year", "eur"],
+      "properties": {
+        "name": { "type": "string" },
+        "year": { "description": "The year from which it is in service.", "type": "integer" },
+        "eur": { "description": "Its cost in euros; null if it is not known.", "type": ["number", "null"], "minimum": 0 }
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- gridplan report -->
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{{script-hash}}'; style-src '{{style-hash}}'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>gridplan</title>
+<style>{{style}}</style>
+<body>
+<a class="skip" href="#answer">Zur Antwort</a>
+<header>
+  <p><b id="name"></b> <span id="size"></span></p>
+  <p>Diese Datei enthält kein Netz.</p>
+</header>
+<main>
+  <section aria-label="Antwort">
+    <h1 id="answer" tabindex="-1">Die Übersicht wird geöffnet …</h1>
+    <p id="because" class="lead"></p>
+    <noscript><p class="lead">Diese Übersicht braucht JavaScript. Sie verbindet sich mit nichts.</p></noscript>
+  </section>
+
+  <section aria-labelledby="when-title">
+    <h2 id="when-title">Wie viele halten?</h2>
+    <p class="sub"><span id="dot">Jeder Punkt ist eine Straße, überall an derselben Stelle, die dringendste zuerst.</span>
+      <span class="keys"><span class="key"><svg width="12" height="12" aria-hidden="true"><circle class="ok" cx="6" cy="6" r="4"/></svg> hält</span>
+      <span class="key"><svg width="12" height="12" aria-hidden="true"><circle class="bad" cx="6" cy="6" r="3.4"/></svg> reißt eine Grenze</span></span></p>
+    <ol id="when" class="when"></ol>
+  </section>
+
+  <section id="build-part" aria-labelledby="build-title" hidden>
+    <h2 id="build-title">Was muss gebaut werden?</h2>
+    <p class="sub">Je Straße die beschlossene Maßnahme, sonst die günstigste, die hält. Sie zählt in dem Zeitraum, in dem sie gebraucht wird oder in Betrieb gehen soll.</p>
+    <div class="frame"><table id="build" aria-labelledby="build-title"></table></div>
+  </section>
+
+  <section aria-labelledby="order-title">
+    <h2 id="order-title">Welche Straße zuerst?</h2>
+    <p id="order-note" class="sub"></p>
+    <input id="find" type="search" placeholder="Straße suchen" aria-label="Straße suchen" hidden>
+    <div class="frame"><table id="order" aria-labelledby="order-title"></table></div>
+    <p id="order-rest" class="sub" role="status"></p>
+  </section>
+
+  <section id="refused" aria-labelledby="refused-title" hidden>
+    <h2 id="refused-title">Ohne Antwort</h2>
+    <p class="sub">Diese Studien zählen oben nicht mit. Wie es um die Straßen steht, ist offen.</p>
+    <ul id="refused-list"></ul>
+  </section>
+
+  <section aria-labelledby="rests-title">
+    <h2 id="rests-title">Worauf das beruht</h2>
+    <div id="rests"></div>
+  </section>
+</main>
+<script type="application/octet-stream" id="data">{{data}}</script>
+<script>{{script}}</script>
+</body>
+</html>

@@ -1,0 +1,369 @@
+/* What the desk needs beyond the style of the report. */
+.note {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 0.6rem 1rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 1rem 0 0;
+}
+.crumb {
+  color: var(--dim);
+  font-size: 0.875rem;
+  margin: 0 0 0.5rem;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.button {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--bg);
+  text-decoration: none;
+  font-weight: 600;
+}
+.button:hover {
+  text-decoration: underline;
+}
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.problems {
+  margin: 1rem 0 0;
+  padding-left: 1.1rem;
+}
+.problems li {
+  margin: 0.35rem 0;
+  overflow-wrap: anywhere;
+}
+textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  font:
+    0.8125rem / 1.6 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+textarea:focus-visible {
+  outline: 3px solid var(--ok);
+  outline-offset: 2px;
+}
+button:disabled {
+  color: var(--dim);
+  cursor: default;
+  border-color: var(--line);
+}
+.crumb {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+}
+.crumb p {
+  margin: 0;
+}
+.crumb span {
+  margin: 0 0.75rem;
+}
+.when li {
+  padding: 0;
+}
+.when button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 11px;
+  padding: 0.9rem 1rem;
+  background: none;
+}
+.when button:disabled {
+  color: inherit;
+}
+.when button[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+.when button:not(:disabled):hover {
+  outline: 1px solid var(--edge);
+}
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+input[type="search"],
+.figures input:not([type="number"]) {
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 0.4rem 0.8rem;
+  min-height: 2.25rem;
+}
+input[type="search"] {
+  width: 16rem;
+}
+.choice button[aria-pressed="true"],
+button.main:not(:disabled) {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+#order .place {
+  color: var(--dim);
+  font-size: 0.875rem;
+  padding-right: 0.75rem;
+}
+#order .left {
+  background: var(--soft);
+}
+.actions {
+  align-items: center;
+}
+.actions label {
+  max-width: 100%;
+}
+.figures {
+  border: 0;
+  margin: 1rem 0 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 1.5rem;
+}
+.figures p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0.35rem 0 0;
+}
+.figures label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+}
+.figures .origin label {
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+.figures .origin label:first-child {
+  flex: 1 1 18rem;
+  max-width: 40rem;
+}
+.figures .origin label:first-child input {
+  flex: 1;
+  min-width: 0;
+}
+.percent {
+  white-space: nowrap;
+}
+.percent input {
+  margin-right: 0.3rem;
+  width: 5rem;
+  text-align: right;
+}
+.plain {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.plain li {
+  margin: 0.4rem 0;
+}
+.plain small {
+  display: block;
+  color: var(--dim);
+}
+details textarea {
+  margin-top: 0.75rem;
+}
+#order tr {
+  scroll-margin: 6rem;
+}
+#build button {
+  white-space: nowrap;
+}
+#build button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+.decided {
+  border-left: 3px solid var(--ok);
+  padding: 0.25rem 0 0.25rem 1rem;
+  margin: 1rem 0;
+  max-width: 46rem;
+  overflow-wrap: anywhere;
+}
+.decided p {
+  margin: 0 0 0.25rem;
+}
+.decided small {
+  color: var(--dim);
+}
+.decide {
+  display: grid;
+  gap: 1rem;
+  max-width: 40rem;
+  margin-top: 1rem;
+}
+.decide fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+.decide legend,
+.decide > label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  padding: 0;
+}
+.decide fieldset label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.decide fieldset label:has(:checked) {
+  border-color: var(--ink);
+  background: var(--soft);
+}
+.decide small {
+  display: block;
+  color: var(--dim);
+}
+.actions .button {
+  margin-top: 0;
+}
+.decide > label :is(input, textarea) {
+  display: block;
+  margin-top: 0.35rem;
+  font: inherit;
+  font-weight: 400;
+}
+.decide .wide input {
+  width: 100%;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 0.4rem 0.8rem;
+  min-height: 2.25rem;
+}
+.decide p {
+  margin: 0;
+}
+.scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 1.25rem 0 -0.25rem;
+}
+.scope span {
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+.scope input[type="search"] {
+  width: min(26rem, 100%);
+}
+#order-title {
+  scroll-margin-top: 1rem;
+}
+.programme {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--soft);
+  border-radius: 10px;
+}
+.programme p {
+  flex: 1 0 100%;
+  margin: 0;
+}
+.programme .link {
+  border: 0;
+  background: none;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+}
+.programme label {
+  font-size: 0.875rem;
+  color: var(--dim);
+}
+.programme .wide {
+  flex: 1 1 16rem;
+}
+.programme input,
+select {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 0.4rem 0.8rem;
+  min-height: 2.25rem;
+}
+.programme input[type="number"] {
+  width: 10rem;
+}
+select {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+}
+.mark {
+  width: 2.25rem;
+}
+.mark input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.2rem 0 0;
+  accent-color: var(--ok);
+}
+button.take {
+  display: block;
+  margin-top: 0.4rem;
+  min-height: 1.9rem;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.8125rem;
+}

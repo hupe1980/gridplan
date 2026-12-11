@@ -1,0 +1,1879 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "gridpland",
+  "version": "0.1.1",
+  "description": "A folder of streets, kept answered. The same answers as `gridplan area` and `gridplan run`."
+ },
+ "paths": {
+  "/api/v1/area": {
+   "get": {
+    "operationId": "area",
+    "summary": "All streets, the first to break leading",
+    "responses": {
+     "200": {
+      "description": "The area",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Now"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "find",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Part of the name or the file, in any case."
+     },
+     {
+      "name": "year",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "The year in which the streets first break; 0 for those that hold to the end."
+     },
+     {
+      "name": "unsolved",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "Only streets that break, without a decision and without a known fix."
+     },
+     {
+      "name": "decided",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "true: streets with a decision; false: streets that break and have none."
+     },
+     {
+      "name": "build",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Streets with something to build in the period that ends with this year; 0 for the one after the last examined year."
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "description": "How many streets of the choice to pass over."
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "default": 100
+      },
+      "description": "Most streets of the page."
+     }
+    ]
+   }
+  },
+  "/api/v1/streets/{file}": {
+   "get": {
+    "operationId": "street",
+    "summary": "One street, its answer and its study",
+    "parameters": [
+     {
+      "name": "file",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The study file, such as Kirchweg.toml."
+     },
+     {
+      "name": "find",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Part of the name or the file, in any case."
+     },
+     {
+      "name": "year",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "The year in which the streets first break; 0 for those that hold to the end."
+     },
+     {
+      "name": "unsolved",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "Only streets that break, without a decision and without a known fix."
+     },
+     {
+      "name": "decided",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "true: streets with a decision; false: streets that break and have none."
+     },
+     {
+      "name": "build",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Streets with something to build in the period that ends with this year; 0 for the one after the last examined year."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The street",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Street"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/streets/{file}/report": {
+   "get": {
+    "operationId": "report",
+    "summary": "The report of a street, the page that calculates again",
+    "parameters": [
+     {
+      "name": "file",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The study file, such as Kirchweg.toml."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The page",
+      "content": {
+       "text/html": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown or not answered yet",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/streets/{file}/study": {
+   "put": {
+    "operationId": "save",
+    "summary": "Save a study, if it is accepted and nobody changed it",
+    "parameters": [
+     {
+      "name": "file",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The study file, such as Kirchweg.toml."
+     },
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The etag of the study that was changed."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/toml": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Saved",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "etag"
+         ],
+         "properties": {
+          "etag": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "The service is read-only",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "412": {
+      "description": "Changed meanwhile",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "The study is refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "428": {
+      "description": "If-Match is missing",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/events": {
+   "get": {
+    "operationId": "events",
+    "summary": "What changed: answers that are new, different or withdrawn, oldest first",
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "The next_cursor of the page before; without it from the first event on."
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 500,
+       "default": 100
+      },
+      "description": "Most events of the page."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "A page. Keep next_cursor and ask with it again later",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The events have no such place",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/area.csv": {
+   "get": {
+    "operationId": "table",
+    "summary": "All streets as a table for a spreadsheet",
+    "responses": {
+     "200": {
+      "description": "Semicolons between the columns",
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "find",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Part of the name or the file, in any case."
+     },
+     {
+      "name": "year",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "The year in which the streets first break; 0 for those that hold to the end."
+     },
+     {
+      "name": "unsolved",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "Only streets that break, without a decision and without a known fix."
+     },
+     {
+      "name": "decided",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "true: streets with a decision; false: streets that break and have none."
+     },
+     {
+      "name": "build",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Streets with something to build in the period that ends with this year; 0 for the one after the last examined year."
+     }
+    ]
+   }
+  },
+  "/api/v1/studies": {
+   "post": {
+    "operationId": "followStudy",
+    "summary": "Write a study for every grid that has none",
+    "description": "Each follows the study named and is written beside its grid. No file is replaced.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "like"
+        ],
+        "properties": {
+         "like": {
+          "type": "string",
+          "description": "The study file to follow, or one that follows it."
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "How many were written, and the grids that got none.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "written",
+          "refused"
+         ],
+         "properties": {
+          "written": {
+           "type": "integer"
+          },
+          "refused": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Refused"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "The service is read-only",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "The study is refused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "security": [
+  {},
+  {
+   "token": []
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "token": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  },
+  "schemas": {
+   "Now": {
+    "type": "object",
+    "description": "The area, a page of the chosen streets, the first to break leading, and how far the work is.",
+    "required": [
+     "name",
+     "total",
+     "years",
+     "found",
+     "from",
+     "streets",
+     "refused_total",
+     "refused",
+     "assumed",
+     "others_total",
+     "others",
+     "waiting",
+     "unanswered",
+     "seconds_left",
+     "answering",
+     "read_only",
+     "trouble",
+     "first",
+     "build",
+     "all",
+     "counts",
+     "grids_total",
+     "grids",
+     "leaders"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "total": {
+      "type": "integer",
+      "description": "Answered streets, those that `find` finds. `years`, `build` and `first` are theirs."
+     },
+     "years": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/AreaYear"
+      },
+      "description": "Counts and costs of all streets."
+     },
+     "found": {
+      "type": "integer",
+      "description": "Streets in the choice."
+     },
+     "from": {
+      "type": "integer",
+      "description": "The place in the choice where this page begins."
+     },
+     "streets": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Row"
+      }
+     },
+     "refused_total": {
+      "type": "integer",
+      "description": "Studies without an answer."
+     },
+     "refused": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Refused"
+      },
+      "description": "The first 50 of them."
+     },
+     "assumed": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Assumed"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What most streets assume."
+     },
+     "others_total": {
+      "type": "integer",
+      "description": "Studies that assume something else."
+     },
+     "others": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The first 50 of them."
+     },
+     "waiting": {
+      "type": "integer",
+      "description": "Studies whose answer is missing or older than their files."
+     },
+     "unanswered": {
+      "type": "integer",
+      "description": "Studies never answered."
+     },
+     "seconds_left": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "About how long the work on them takes."
+     },
+     "answering": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The study being answered."
+     },
+     "read_only": {
+      "type": "boolean"
+     },
+     "trouble": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Text"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why the folder cannot be read."
+     },
+     "first": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Neighbour"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The first street of all, whatever was chosen."
+     },
+     "build": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Period"
+      },
+      "description": "What has to be built, for all streets."
+     },
+     "all": {
+      "type": "integer",
+      "description": "All answered streets."
+     },
+     "counts": {
+      "$ref": "#/components/schemas/Counts"
+     },
+     "grids_total": {
+      "type": "integer",
+      "description": "Grids in the folder that no study names."
+     },
+     "grids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The first of them."
+     },
+     "leaders": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Neighbour"
+      },
+      "description": "Studies a new one can follow, those most streets follow first."
+     }
+    }
+   },
+   "Priced": {
+    "type": "object",
+    "description": "A fix and its cost.",
+    "required": [
+     "name",
+     "eur"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "eur": {
+      "type": "number"
+     }
+    }
+   },
+   "Refused": {
+    "type": "object",
+    "description": "A study without an answer.",
+    "required": [
+     "file",
+     "problems"
+    ],
+    "properties": {
+     "file": {
+      "type": "string"
+     },
+     "problems": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Problem"
+      }
+     }
+    }
+   },
+   "Problem": {
+    "type": "object",
+    "description": "One thing wrong with an input.",
+    "required": [
+     "place",
+     "message"
+    ],
+    "properties": {
+     "place": {
+      "$ref": "#/components/schemas/Text"
+     },
+     "message": {
+      "$ref": "#/components/schemas/Text"
+     }
+    }
+   },
+   "AreaYear": {
+    "type": "object",
+    "description": "The area in one year.",
+    "required": [
+     "year",
+     "broken",
+     "first",
+     "eur",
+     "no_cost",
+     "open"
+    ],
+    "properties": {
+     "year": {
+      "type": "integer"
+     },
+     "broken": {
+      "type": "integer",
+      "description": "Streets that no longer hold."
+     },
+     "first": {
+      "type": "integer",
+      "description": "Streets that break in this year for the first time."
+     },
+     "eur": {
+      "type": "number",
+      "description": "What the decided or cheapest fixes of these cost, as far as it is known."
+     },
+     "no_cost": {
+      "type": "integer",
+      "description": "How many of these build something at an unknown cost, which is not in the sum."
+     },
+     "open": {
+      "type": "integer",
+      "description": "How many of these have neither a decision nor a known fix."
+     }
+    }
+   },
+   "Assumed": {
+    "type": "object",
+    "description": "What the streets share.",
+    "required": [
+     "years",
+     "accept",
+     "voltage",
+     "growth"
+    ],
+    "properties": {
+     "years": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "accept": {
+      "type": "number"
+     },
+     "voltage": {
+      "$ref": "#/components/schemas/Voltage"
+     },
+     "growth": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/Growth"
+      }
+     }
+    }
+   },
+   "Voltage": {
+    "type": "object",
+    "description": "Relative to the rated voltage.",
+    "required": [
+     "min",
+     "max"
+    ],
+    "properties": {
+     "min": {
+      "type": "number"
+     },
+     "max": {
+      "type": "number"
+     }
+    }
+   },
+   "Growth": {
+    "type": "object",
+    "description": "The share of homes with a device, by year.",
+    "required": [
+     "share",
+     "source",
+     "date"
+    ],
+    "properties": {
+     "share": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "number"
+      }
+     },
+     "source": {
+      "type": "string"
+     },
+     "date": {
+      "type": "string"
+     },
+     "kw": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     }
+    }
+   },
+   "Verdict": {
+    "type": "object",
+    "description": "Until when a street holds.",
+    "required": [
+     "until",
+     "settled",
+     "years",
+     "first_break"
+    ],
+    "properties": {
+     "until": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The last year that holds; null if the first does not."
+     },
+     "settled": {
+      "type": "boolean",
+      "description": "False if other draws could say otherwise."
+     },
+     "years": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/YearCount"
+      }
+     },
+     "first_break": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FirstBreak"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "YearCount": {
+    "type": "object",
+    "description": "Futures that break a limit in a year.",
+    "required": [
+     "year",
+     "broken",
+     "futures",
+     "range",
+     "state"
+    ],
+    "properties": {
+     "year": {
+      "type": "integer"
+     },
+     "broken": {
+      "type": "integer"
+     },
+     "futures": {
+      "type": "integer"
+     },
+     "range": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "description": "The share that fits these counts, at 95 %."
+     },
+     "state": {
+      "enum": [
+       "holds",
+       "breaks",
+       "open"
+      ],
+      "type": "string"
+     }
+    }
+   },
+   "FirstBreak": {
+    "type": "object",
+    "description": "What breaks first.",
+    "required": [
+     "year",
+     "limit",
+     "futures",
+     "element",
+     "season",
+     "minute"
+    ],
+    "properties": {
+     "year": {
+      "type": "integer"
+     },
+     "limit": {
+      "enum": [
+       "low_voltage",
+       "high_voltage",
+       "overload",
+       "no_solution"
+      ],
+      "type": "string"
+     },
+     "futures": {
+      "type": "integer"
+     },
+     "element": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "season": {
+      "anyOf": [
+       {
+        "enum": [
+         "winter",
+         "summer"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "minute": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Minutes since midnight."
+     }
+    }
+   },
+   "Versions": {
+    "type": "object",
+    "description": "What calculated.",
+    "required": [
+     "gridplan",
+     "gridflow"
+    ],
+    "properties": {
+     "gridplan": {
+      "type": "string"
+     },
+     "gridflow": {
+      "type": "string"
+     }
+    }
+   },
+   "Street": {
+    "type": "object",
+    "description": "One street.",
+    "required": [
+     "file",
+     "current",
+     "outcome",
+     "problems",
+     "study",
+     "etag",
+     "read_only",
+     "followers",
+     "place",
+     "found",
+     "before",
+     "after",
+     "plan"
+    ],
+    "properties": {
+     "file": {
+      "type": "string"
+     },
+     "current": {
+      "type": "boolean",
+      "description": "Whether the answer is for the files as they are."
+     },
+     "outcome": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Outcome"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The answer without its futures; the report holds those."
+     },
+     "problems": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Problem"
+      },
+      "description": "Why there is no answer."
+     },
+     "study": {
+      "type": "string",
+      "description": "The study file."
+     },
+     "etag": {
+      "type": "string",
+      "description": "What If-Match has to say to save it."
+     },
+     "read_only": {
+      "type": "boolean"
+     },
+     "followers": {
+      "type": "integer",
+      "description": "How many studies take their assumptions from this one."
+     },
+     "place": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Its place in the choice, from 1."
+     },
+     "found": {
+      "type": "integer",
+      "description": "Streets in the choice."
+     },
+     "before": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Neighbour"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The street before it in the choice."
+     },
+     "after": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Neighbour"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The street after it in the choice."
+     },
+     "plan": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Plan"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The decided fix, or the cheapest; null if none is needed or known."
+     }
+    }
+   },
+   "Outcome": {
+    "type": "object",
+    "description": "The answer, its study, hints and every assumption.",
+    "required": [
+     "verdict",
+     "study",
+     "hints",
+     "assumptions",
+     "homes",
+     "transformers",
+     "fixes",
+     "cheapest",
+     "versions",
+     "roofs",
+     "filled",
+     "not_judged"
+    ],
+    "properties": {
+     "verdict": {
+      "$ref": "#/components/schemas/Verdict"
+     },
+     "study": {
+      "type": "object",
+      "description": "The study as calculated, with what it takes from another one.",
+      "required": [
+       "grid",
+       "years",
+       "accept",
+       "seed",
+       "voltage",
+       "growth"
+      ],
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "grid": {
+        "type": "string"
+       },
+       "like": {
+        "type": "string",
+        "description": "The study it takes its assumptions from."
+       },
+       "years": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        }
+       },
+       "accept": {
+        "type": "number",
+        "description": "The share of futures that may break a limit."
+       },
+       "seed": {
+        "type": "integer"
+       },
+       "voltage": {
+        "$ref": "#/components/schemas/Voltage"
+       },
+       "cable": {
+        "type": "object"
+       },
+       "homes": {
+        "type": "object"
+       },
+       "growth": {
+        "type": "object",
+        "description": "By device: heat_pump, car, solar.",
+        "additionalProperties": {
+         "$ref": "#/components/schemas/Growth"
+        }
+       },
+       "fix": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        }
+       },
+       "prices": {
+        "$ref": "#/components/schemas/Prices"
+       },
+       "decision": {
+        "$ref": "#/components/schemas/Decision"
+       }
+      }
+     },
+     "hints": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": true
+      }
+     },
+     "assumptions": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": true
+      }
+     },
+     "homes": {
+      "type": "integer"
+     },
+     "transformers": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "fixes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Fixed"
+      }
+     },
+     "cheapest": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "versions": {
+      "$ref": "#/components/schemas/Versions"
+     },
+     "roofs": {
+      "type": "integer",
+      "description": "Solar systems of the grid file."
+     },
+     "filled": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "Lines whose zero-sequence impedance follows from the stated neutral."
+     },
+     "not_judged": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "Lines without a rating."
+     }
+    }
+   },
+   "Fixed": {
+    "type": "object",
+    "description": "The street with a fix.",
+    "required": [
+     "fix",
+     "left_out",
+     "verdict",
+     "work",
+     "price",
+     "missing"
+    ],
+    "properties": {
+     "fix": {
+      "$ref": "#/components/schemas/Fix"
+     },
+     "left_out": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Text"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why it does nothing in this street. The verdict is then the one without it."
+     },
+     "verdict": {
+      "$ref": "#/components/schemas/Verdict"
+     },
+     "work": {
+      "$ref": "#/components/schemas/Work"
+     },
+     "price": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Price"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What it costs, if that is known."
+     },
+     "missing": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Text"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The figure missing for a cost although rates are stated."
+     }
+    }
+   },
+   "Fix": {
+    "type": "object",
+    "description": "What can be done.",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "second_cable_to": {
+      "type": "integer",
+      "description": "A second cable from the substation to this node."
+     },
+     "second_cable": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 1,
+      "description": "Second cables beside every feeder that breaks, over this share of the way to its farthest home."
+     },
+     "transformer_kva": {
+      "type": "number"
+     },
+     "transformer_steps": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "description": "A transformer so many sizes larger, by the price list."
+     },
+     "regulated_voltage": {
+      "type": "number"
+     },
+     "limit_14a": {
+      "type": "boolean"
+     },
+     "cost": {
+      "type": "object",
+      "required": [
+       "eur",
+       "source",
+       "date"
+      ],
+      "properties": {
+       "eur": {
+        "type": "number"
+       },
+       "source": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "Refusal": {
+    "type": "object",
+    "description": "A refusal after RFC 9457.",
+    "required": [
+     "title",
+     "status",
+     "detail"
+    ],
+    "properties": {
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string"
+     },
+     "problems": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Problem"
+      },
+      "description": "What is wrong in a study"
+     }
+    }
+   },
+   "Page": {
+    "type": "object",
+    "required": [
+     "items",
+     "next_cursor"
+    ],
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "description": "A CloudEvent 1.0; its dataschema says what data holds"
+      }
+     },
+     "next_cursor": {
+      "type": "string"
+     }
+    }
+   },
+   "Row": {
+    "type": "object",
+    "description": "A street of a page and its answer.",
+    "required": [
+     "file",
+     "name",
+     "homes",
+     "verdict",
+     "transformer",
+     "cheapest",
+     "hints",
+     "like",
+     "place",
+     "current",
+     "plan"
+    ],
+    "properties": {
+     "file": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "homes": {
+      "type": "integer"
+     },
+     "verdict": {
+      "$ref": "#/components/schemas/Verdict"
+     },
+     "transformer": {
+      "type": "boolean",
+      "description": "Whether the element that breaks first is a transformer."
+     },
+     "cheapest": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Priced"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The cheapest fix that holds to the last year."
+     },
+     "hints": {
+      "type": "integer",
+      "description": "Implausible figures of its grid."
+     },
+     "like": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The study it takes its assumptions from."
+     },
+     "place": {
+      "type": "integer",
+      "description": "Its place in the area, from 1."
+     },
+     "current": {
+      "type": "boolean",
+      "description": "Whether its answer is for the files as they are."
+     },
+     "plan": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Plan"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The decided fix, or the cheapest; null if none is needed or known."
+     }
+    }
+   },
+   "Neighbour": {
+    "type": "object",
+    "description": "A street next to another one.",
+    "required": [
+     "file",
+     "name"
+    ],
+    "properties": {
+     "file": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    }
+   },
+   "Text": {
+    "type": "object",
+    "description": "A text in both languages.",
+    "required": [
+     "en",
+     "de"
+    ],
+    "properties": {
+     "en": {
+      "type": "string"
+     },
+     "de": {
+      "type": "string"
+     }
+    }
+   },
+   "Work": {
+    "type": "object",
+    "description": "What a fix builds.",
+    "required": [
+     "cable",
+     "cable_to",
+     "cable_m",
+     "transformer_kva",
+     "regulated"
+    ],
+    "properties": {
+     "cable": {
+      "type": "boolean",
+      "description": "Whether it lays a second cable."
+     },
+     "cable_to": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "description": "The nodes to which second cables lead."
+     },
+     "cable_m": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "How many metres, if the grid says how long its lines are."
+     },
+     "transformer_kva": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "Rated power of a new transformer."
+     },
+     "regulated": {
+      "type": "boolean",
+      "description": "Whether that is regulated."
+     }
+    }
+   },
+   "Price": {
+    "type": "object",
+    "description": "What a fix costs.",
+    "required": [
+     "eur",
+     "cable_eur",
+     "transformer_eur",
+     "own"
+    ],
+    "properties": {
+     "eur": {
+      "type": "number"
+     },
+     "cable_eur": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "The part for cable, if the cost can be divided."
+     },
+     "transformer_eur": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "The part for the transformer, if the cost can be divided."
+     },
+     "own": {
+      "type": "boolean",
+      "description": "Whether the fix states this cost itself, in place of the rates."
+     }
+    }
+   },
+   "Plan": {
+    "type": "object",
+    "description": "What is to be done in a street.",
+    "required": [
+     "name",
+     "left_out",
+     "decided",
+     "year",
+     "work",
+     "price",
+     "until",
+     "ends",
+     "bridge",
+     "late"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "left_out": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Text"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Why it does nothing in this street. The verdict is then the one without it."
+     },
+     "decided": {
+      "type": "boolean",
+      "description": "Whether somebody decided it. Otherwise it is the cheapest that lasts."
+     },
+     "year": {
+      "type": "integer",
+      "description": "The year from which it is in service; without a decision the first year that breaks."
+     },
+     "work": {
+      "$ref": "#/components/schemas/Work"
+     },
+     "price": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Price"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "What it costs, if that is known."
+     },
+     "until": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Until when the street holds with it."
+     },
+     "ends": {
+      "type": "boolean",
+      "description": "Whether it does not hold to the last examined year."
+     },
+     "bridge": {
+      "type": "boolean",
+      "description": "Whether it is a limit under § 14a only, which does not end the duty to reinforce."
+     },
+     "late": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "The first year that breaks, if the fix comes later than that."
+     }
+    }
+   },
+   "Period": {
+    "type": "object",
+    "description": "What has to be built in a period. What is missing from the sums is counted.",
+    "required": [
+     "from",
+     "to",
+     "streets",
+     "decided",
+     "cable_m",
+     "cable_eur",
+     "no_length",
+     "transformers",
+     "regulated",
+     "transformer_eur",
+     "other_eur",
+     "no_cost",
+     "open"
+    ],
+    "properties": {
+     "from": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "The first year in it; null if everything before belongs to it."
+     },
+     "to": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "The last year in it; null after the last examined year."
+     },
+     "streets": {
+      "type": "integer",
+      "description": "Streets with a measure in it."
+     },
+     "decided": {
+      "type": "integer",
+      "description": "How many of these measures are decided."
+     },
+     "cable_m": {
+      "type": "number",
+      "description": "Metres of second cable."
+     },
+     "cable_eur": {
+      "type": "number",
+      "description": "What they cost."
+     },
+     "no_length": {
+      "type": "integer",
+      "description": "Streets with a cable of unknown length."
+     },
+     "transformers": {
+      "type": "object",
+      "description": "New transformers by rated power in kVA.",
+      "additionalProperties": {
+       "type": "integer"
+      }
+     },
+     "regulated": {
+      "type": "integer",
+      "description": "How many of them are regulated."
+     },
+     "transformer_eur": {
+      "type": "number",
+      "description": "What they cost."
+     },
+     "other_eur": {
+      "type": "number",
+      "description": "Costs that cannot be divided."
+     },
+     "no_cost": {
+      "type": "integer",
+      "description": "Measures that build something at an unknown cost."
+     },
+     "open": {
+      "type": "integer",
+      "description": "Streets that first break in it and have no measure."
+     }
+    }
+   },
+   "Decision": {
+    "type": "object",
+    "description": "What was decided for the street.",
+    "required": [
+     "fix",
+     "year",
+     "reason",
+     "by",
+     "date"
+    ],
+    "properties": {
+     "fix": {
+      "type": "string"
+     },
+     "year": {
+      "type": "integer",
+      "description": "The year from which it is in service."
+     },
+     "reason": {
+      "type": "string"
+     },
+     "by": {
+      "type": "string",
+      "description": "A person or a team."
+     },
+     "date": {
+      "type": "string"
+     }
+    }
+   },
+   "Prices": {
+    "type": "object",
+    "description": "Rates for what the fixes build.",
+    "required": [
+     "source",
+     "date"
+    ],
+    "properties": {
+     "cable_m": {
+      "type": "number",
+      "description": "Euros per metre of second cable."
+     },
+     "transformer": {
+      "type": "object",
+      "description": "Euros by rated power in kVA.",
+      "additionalProperties": {
+       "type": "number"
+      }
+     },
+     "regulated": {
+      "type": "number",
+      "description": "What a regulated transformer costs more."
+     },
+     "source": {
+      "type": "string"
+     },
+     "date": {
+      "type": "string"
+     }
+    }
+   },
+   "Counts": {
+    "type": "object",
+    "description": "How many streets each state would show together with the rest of the choice.",
+    "required": [
+     "any",
+     "undecided",
+     "decided",
+     "unsolved",
+     "holding"
+    ],
+    "properties": {
+     "any": {
+      "type": "integer",
+      "description": "Whatever their state."
+     },
+     "undecided": {
+      "type": "integer",
+      "description": "Those that break and have no decision."
+     },
+     "decided": {
+      "type": "integer",
+      "description": "Those with a decision."
+     },
+     "unsolved": {
+      "type": "integer",
+      "description": "Those that break, without a decision and without a known fix."
+     },
+     "holding": {
+      "type": "integer",
+      "description": "Those that hold to the end, whatever year or period is chosen."
+     }
+    }
+   }
+  }
+ }
+}

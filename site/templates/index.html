@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}gridplan: until when does a low-voltage street hold?{% endblock %}
+{% block og_title %}Until when does this street hold?{% endblock %}
+{% block kind %}website{% endblock %}
+{% block data %}
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[
+{"@type":"SoftwareApplication","name":"gridplan","description":{{ config.description | json_encode | safe }},"url":{{ config.base_url | json_encode | safe }},"applicationCategory":"EngineeringApplication","operatingSystem":"macOS, Linux, Windows","license":["https://spdx.org/licenses/MIT.html","https://spdx.org/licenses/Apache-2.0.html"],"isAccessibleForFree":true,"downloadUrl":{{ config.extra.crate | json_encode | safe }},"installUrl":{{ get_url(path='@/docs/start.md') | json_encode | safe }},"softwareHelp":{"@type":"CreativeWork","url":{{ get_url(path='@/docs/_index.md') | json_encode | safe }}},"sameAs":[{{ config.extra.repository | json_encode | safe }},{{ config.extra.crate | json_encode | safe }}],"programmingLanguage":"Rust","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"screenshot":{{ get_url(path='shots/report-light.webp') | json_encode | safe }}},
+{"@type":"WebSite","name":"gridplan","url":{{ config.base_url | json_encode | safe }},"inLanguage":"en"},
+{"@type":"FAQPage","mainEntity":[{% for q in section.extra.faq %}{"@type":"Question","name":{{ q.ask | json_encode | safe }},"acceptedAnswer":{"@type":"Answer","text":{{ q.answer | json_encode | safe }}}}{% if not loop.last %},{% endif %}{% endfor %}]}]}</script>
+{% endblock %}
+{% block main %}
+<div class="landing">
+<section class="hero">
+<div>
+<h1>Until when does this street hold?</h1>
+<p class="lead">Heat pumps, electric cars and solar arrive one home at a time, and nobody knows in which. gridplan tells you until which year your low-voltage grid holds, what breaks first, and which fix is the cheapest that lasts.</p>
+<p class="actions"><a class="button" href="{{ get_url(path='demo.html') | safe }}">Open a live report</a><a class="button quiet" href="{{ get_url(path='@/docs/start.md') | safe }}">Get started</a></p>
+<p class="install"><code>brew install hupe1980/tap/gridplan</code></p>
+<p class="note">Open source, MIT or Apache-2.0. Runs on your machine: no account, no upload.</p>
+</div>
+{% include "partials/dots.html" %}
+</section>
+{{ section.content | safe }}
+<section aria-labelledby="questions"><h2 id="questions">Questions</h2>
+<div class="faq">{% for q in section.extra.faq %}<details><summary>{{ q.ask }}</summary><p>{{ q.answer }}</p></details>{% endfor %}</div></section>
+<section class="end"><h2>Ask about your own street</h2><p>The demonstration takes a minute. Your own grid needs its export and your growth figures.</p><p class="actions"><a class="button" href="{{ get_url(path='@/docs/start.md') | safe }}">Get started</a><a class="button quiet" href="{{ get_url(path='@/docs/own-grid.md') | safe }}">Bring your own grid</a></p></section>
+</div>
+{% endblock %}

@@ -1,0 +1,323 @@
+//! The street: which homes hang where, taken from a grid.
+
+use crate::connect::{Connection, have, phases_of, with_power};
+use crate::fix::{Fix, Stop};
+use crate::judge::Finding;
+use crate::price::Work;
+use crate::problem::{Problem, Text, grid as of_grid, refused, text};
+use crate::study::{Device, Study};
+use crate::watch::{Busbar, Watch};
+use gridflow::model::Load;
+use gridflow::units::Ohms;
+use gridflow::{Grid, Id, Limits, Model, Options, Symmetry};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Most elements in a grid.
+pub const MAX_ELEMENTS: usize = 5_000;
+/// Rated voltages below this are low voltage (IEC 60038).
+const LOW_VOLTAGE_V: f64 = 1_000.0;
+
+/// A grid read as a street.
+#[derive(Clone, Debug)]
+pub struct Street {
+    pub(crate) model: Model,
+    pub(crate) grid: Grid,
+    /// The loads that are homes and the solar systems of the grid file, by id.
+    pub connections: Vec<Connection>,
+    /// Number of feeders: the parts left when the substation's busbar is taken out.
+    pub feeders: usize,
+    /// The feeder of a node, named by its first node.
+    pub(crate) feeder: BTreeMap<Id, Id>,
+    /// The feeder of a line.
+    pub(crate) lines: BTreeMap<Id, Id>,
+    /// Lines without a rating; their loading cannot be judged.
+    pub unrated: Vec<Id>,
+    /// Lines whose zero-sequence impedance follows from the stated neutral.
+    pub filled: Vec<Id>,
+    /// What looks implausible in the grid.
+    pub hints: Vec<crate::Hint>,
+    /// Low-voltage nodes, whose voltage is judged.
+    pub judged: BTreeSet<Id>,
+    /// Whether controllable devices are limited.
+    pub(crate) limited: bool,
+    /// The nodes to which second cables lead that follow from a rule.
+    pub cables: Vec<Id>,
+    /// Lines that double another one.
+    pub(crate) twins: BTreeSet<Id>,
+    /// The same street with each fix of the study, without the cables that follow from a rule; or
+    /// why the fix does nothing here.
+    pub(crate) fixed: Vec<Result<Street, Text>>,
+    /// The values that decide, used only to choose moments.
+    pub(crate) watches: Vec<Watch>,
+    /// The busbar of a regulated transformer.
+    pub(crate) busbar: Option<Busbar>,
+}
+
+impl Street {
+    /// What has to be built for a fix, from the street with it.
+    pub(crate) fn work(&self, fix: &Fix) -> Work {
+        let twins = self.model.lines.iter().filter(|l| self.twins.contains(&l.id));
+        let metres: Option<Vec<f64>> = twins.map(|l| l.length.map(|m| m.0)).collect();
+        let new = fix.changes_transformer();
+        let mut closed = self.model.transformers.iter().filter(|t| t.from_status && t.to_status);
+        Work {
+            cable: !self.twins.is_empty(),
+            cable_to: fix.second_cable_to.iter().chain(&self.cables).copied().collect(),
+            cable_m: metres.filter(|all| !all.is_empty()).map(|all| all.iter().sum()),
+            transformer_kva: closed.next().filter(|_| new).map(|t| t.sn.0 / 1e3),
+            regulated: fix.regulated_voltage.is_some(),
+        }
+    }
+
+    /// Reads a grid in gridflow's JSON format for a study.
+    ///
+    /// # Errors
+    /// Every problem found in the grid, or in the study's statements about it.
+    pub fn new(grid_json: &str, study: &Study) -> Result<Street, Vec<Problem>> {
+        let limits = Limits {
+            bytes: crate::study::MAX_FILE_BYTES as usize,
+            elements: MAX_ELEMENTS,
+            ..Limits::default()
+        };
+        let grid = Grid::from_json_with(grid_json, &limits).map_err(|e| refused(&e))?;
+        let mut model = grid.model().clone();
+        let filled = fill_zero_sequence(&mut model, study)?;
+        let mut street = Street { filled, ..Street::read(model, study)? };
+        let mut problems = Vec::new();
+        for fix in &study.fix {
+            match street.with(fix, study, &[]) {
+                Ok(fixed) => street.fixed.push(Ok(fixed)),
+                Err(Stop::Nothing(why)) => street.fixed.push(Err(why)),
+                Err(Stop::Wrong(found)) => problems.extend(found),
+            }
+        }
+        if problems.is_empty() { Ok(street) } else { Err(problems) }
+    }
+
+    /// The street with a fix, and second cables to these nodes.
+    fn with(&self, fix: &Fix, study: &Study, cables: &[Id]) -> Result<Street, Stop> {
+        let (model, twins) = crate::fix::apply(fix, &self.model, &study.sizes(), cables)?;
+        let mut fixed = Street::read(model, study).map_err(Stop::Wrong)?;
+        fixed.unrated.retain(|line| !twins.contains(line));
+        let (cables, filled) = (cables.to_vec(), self.filled.clone());
+        Ok(Street { limited: fix.limit_14a, twins, cables, filled, ..fixed })
+    }
+
+    /// The street with a fix of the study, by its place there, and second cables to the nodes a
+    /// rule came to before.
+    ///
+    /// # Errors
+    /// No such fix or node.
+    pub fn with_cables(&self, study: &Study, index: usize, cables: &[Id]) -> Result<Street, Vec<Problem>> {
+        let none = || vec![Problem::new("fix", Text::new("no such fix", "Diese Maßnahme gibt es nicht."))];
+        self.with(study.fix.get(index).ok_or_else(none)?, study, cables).map_err(|stop| match stop {
+            Stop::Wrong(problems) => problems,
+            Stop::Nothing(why) => vec![Problem::new("fix", why)],
+        })
+    }
+
+    /// The nodes to which second cables lead by the rule of a fix: to the stated share of every
+    /// feeder that needs one. `found` are futures of the street with the rest of the fix.
+    pub(crate) fn needed(&self, study: &Study, share: f64, found: &[Finding]) -> Vec<Id> {
+        let futures = found.iter().map(|f| f.future).collect::<BTreeSet<_>>().len();
+        let enough = study.accept / 2.0 * futures as f64;
+        // Devices only arrive, so the last year asks most. A street that cannot carry it at all
+        // does not say where, and an earlier year has to.
+        let of_year = |year: &u16| -> Vec<&BTreeSet<Id>> {
+            let breaks = |f: &&Finding| f.year == *year && !f.feeders.is_empty();
+            found.iter().filter(breaks).map(|f| &f.feeders).collect()
+        };
+        let mut open =
+            study.years.iter().rev().map(of_year).find(|open| !open.is_empty()).unwrap_or_default();
+        let mut chosen: BTreeSet<Id> = BTreeSet::new();
+        while open.len() as f64 > enough {
+            let mut counts: BTreeMap<Id, usize> = BTreeMap::new();
+            let without = open.iter().flat_map(|feeders| feeders.difference(&chosen));
+            without.for_each(|feeder| *counts.entry(*feeder).or_default() += 1);
+            // The first among equals.
+            let Some((feeder, _)) = counts.into_iter().rev().max_by_key(|(_, count)| *count) else { break };
+            chosen.insert(feeder);
+            open.retain(|feeders| !feeders.is_subset(&chosen));
+        }
+        let end = |feeder: &Id| {
+            let homes = self.connections.iter().filter(|c| self.feeder.get(&c.node) == Some(feeder));
+            crate::fix::end(&self.model, &homes.map(|c| c.node).collect::<Vec<_>>(), share)
+        };
+        chosen.iter().filter_map(end).collect()
+    }
+
+    fn read(model: Model, study: &Study) -> Result<Street, Vec<Problem>> {
+        let net = Net::of(&model);
+        let judged: BTreeSet<Id> =
+            model.nodes.iter().filter(|n| n.u_rated.0 < LOW_VOLTAGE_V).map(|n| n.id).collect();
+
+        let connections = crate::connect::connections(&model, study, &judged, &net.supplied)?;
+        let used = used(&model, &connections);
+        let grid = Grid::new(used.clone()).map_err(|e| refused(&e))?;
+        // Without loads the power flow always has a solution, so what fails here is missing data.
+        let empty = Grid::new(Model { loads: Vec::new(), ..used.clone() });
+        let unbalanced = Options { symmetry: Symmetry::Asymmetric, ..Options::default() };
+        let solved = empty.and_then(|g| g.solve(&unbalanced)).map_err(|e| refused(&e))?;
+        let unloaded = unloaded(&solved, &judged);
+        let hints = crate::hint::hints(&model, &judged, unloaded, &connections, study);
+        let (watches, busbar) = crate::watch::watches(&used, &connections, &judged).map_err(|e| {
+            // A street that cannot carry a few hundred watts per home mostly has a slip in its data.
+            let hints = hints.iter().map(|h| {
+                let elements = &h.elements;
+                Problem::new(text!("grid, {elements:?}", "Netz, {elements:?}"), h.text.clone())
+            });
+            hints.chain(refused(&e)).collect::<Vec<_>>()
+        })?;
+        let unrated = model.lines.iter().filter(|l| l.i_rated.is_none()).map(|l| l.id).collect();
+        let feeder_of =
+            |l: &gridflow::model::Line| net.feeders.get(&l.to).or_else(|| net.feeders.get(&l.from));
+        let lines = model.lines.iter().filter_map(|l| Some((l.id, *feeder_of(l)?))).collect();
+        Ok(Street {
+            model,
+            grid,
+            connections,
+            lines,
+            feeders: net.feeders.values().collect::<BTreeSet<_>>().len(),
+            feeder: net.feeders,
+            unrated,
+            filled: Vec::new(),
+            hints,
+            judged,
+            limited: false,
+            cables: Vec::new(),
+            twins: BTreeSet::new(),
+            fixed: Vec::new(),
+            watches,
+            busbar,
+        })
+    }
+
+    /// Homes in the street.
+    pub fn homes(&self) -> u32 {
+        self.connections.iter().map(|c| c.homes).sum()
+    }
+
+    /// Solar systems the grid file has.
+    pub fn roofs(&self) -> u32 {
+        self.connections.iter().filter(|c| c.roof.is_some()).count() as u32
+    }
+
+    /// Homes that have a device today: those the study lists and those with a solar system of
+    /// the grid file.
+    pub fn have(&self, device: Device) -> u32 {
+        have(&self.connections, device)
+    }
+
+    /// The share of the homes without a device today that have one in a year, so that all homes
+    /// together reach the share the study states.
+    pub(crate) fn share(&self, study: &Study, device: Device, year: u16) -> f64 {
+        let (homes, have) = (f64::from(self.homes()), f64::from(self.have(device)));
+        let missing = study.share(device, year) * homes - have;
+        if homes > have { (missing / (homes - have)).clamp(0.0, 1.0) } else { 0.0 }
+    }
+}
+
+/// The grid as it is calculated: solar systems are loads whose power changes and is negative.
+fn used(model: &Model, connections: &[Connection]) -> Model {
+    let mut used = model.clone();
+    let is_roof = |id: Id| connections.iter().any(|c| c.load == id && c.roof.is_some());
+    let (roofs, others) = used.generators.into_iter().partition(|g| is_roof(g.id));
+    let roofs: Vec<Load> = roofs;
+    used.generators = others;
+    used.loads.extend(
+        roofs.iter().map(|g| with_power(g, vec![0.0; phases_of(g).len()], vec![0.0; phases_of(g).len()])),
+    );
+    used
+}
+
+/// Fills in the zero-sequence impedances a grid file does not give from the neutral the study
+/// states, after IEC 60909-2 for a multicore cable with return through the fourth conductor.
+fn fill_zero_sequence(model: &mut Model, study: &Study) -> Result<Vec<Id>, Vec<Problem>> {
+    let lines = model.lines.iter_mut().filter_map(|l| Some((l.id, l.sequence.as_mut()?)));
+    let missing: Vec<_> = lines.filter(|(_, s)| s.r0.is_none() || s.x0.is_none()).collect();
+    let ids: Vec<Id> = missing.iter().map(|(id, _)| *id).collect();
+    if let Some(cable) = &study.cable {
+        for (_, s) in missing {
+            s.r0 = s.r0.or(Some(Ohms(s.r1.0 * (1.0 + 3.0 / cable.neutral))));
+            s.x0 = s.x0.or(Some(Ohms(s.x1.0 * 4.0)));
+        }
+    } else if let Some(first) = ids.first() {
+        let (count, [en, de]) = (ids.len(), crate::starter::CABLE);
+        return Err(vec![Problem::new(
+            of_grid(),
+            text!(
+                "{count} cables have no zero-sequence impedance, {first} the first of them; one-phase loads need it. \
+                 If you know the neutral, state it in the study:\n\n{en}",
+                "{count} Kabel haben keine Nullimpedanz, {first} als erstes. Einphasige Lasten brauchen sie. \
+                 Wenn du den Neutralleiter kennst, schreib ihn in die Studie:\n\n{de}"
+            ),
+        )]);
+    }
+    Ok(ids)
+}
+
+/// The lowest and the highest low voltage, relative to the rated one.
+fn unloaded(solved: &gridflow::Solution, judged: &BTreeSet<Id>) -> [f64; 2] {
+    let nodes = solved.nodes();
+    let voltages = nodes.u_pu();
+    let low = (0..nodes.len()).filter(|r| judged.contains(&nodes.node[*r]) && voltages[*r] > 0.0);
+    low.fold([f64::MAX, f64::MIN], |[a, b], r| [a.min(voltages[r]), b.max(voltages[r])])
+}
+
+type Ways = BTreeMap<Id, Vec<Id>>;
+
+struct Net {
+    supplied: BTreeSet<Id>,
+    /// Every node of a feeder with the first node of it.
+    feeders: BTreeMap<Id, Id>,
+}
+
+impl Net {
+    fn of(model: &Model) -> Net {
+        let mut ways = Ways::new();
+        let mut join = |from: Id, to: Id, closed: bool| {
+            if closed {
+                ways.entry(from).or_default().push(to);
+                ways.entry(to).or_default().push(from);
+            }
+        };
+        model.lines.iter().for_each(|l| join(l.from, l.to, l.from_status && l.to_status));
+        model.links.iter().for_each(|l| join(l.from, l.to, l.from_status && l.to_status));
+        model.transformers.iter().for_each(|t| join(t.from, t.to, t.from_status && t.to_status));
+        let sources: Vec<Id> = model.sources.iter().filter(|s| s.status).map(|s| s.node).collect();
+        let supplied = reached(&ways, &sources, &BTreeSet::new());
+
+        // Feeders start at the low-voltage side of the transformers, or at the source without one.
+        let closed: Vec<_> = model.transformers.iter().filter(|t| t.from_status && t.to_status).collect();
+        let busbars: Vec<Id> = if closed.is_empty() {
+            sources
+        } else {
+            closed.iter().map(|t| if t.u1.0 < t.u2.0 { t.from } else { t.to }).collect()
+        };
+        let mut known: BTreeSet<Id> = closed.iter().flat_map(|t| [t.from, t.to]).collect();
+        known.extend(&busbars);
+        let mut feeders = BTreeMap::new();
+        for start in busbars.iter().filter_map(|bar| ways.get(bar)).flatten() {
+            if !known.contains(start) {
+                let nodes = reached(&ways, &[*start], &known);
+                feeders.extend(nodes.iter().map(|node| (*node, *start)));
+                known.extend(nodes);
+            }
+        }
+        Net { supplied, feeders }
+    }
+}
+
+/// Every node reached from `starts` without entering `barred`.
+fn reached(ways: &Ways, starts: &[Id], barred: &BTreeSet<Id>) -> BTreeSet<Id> {
+    let mut seen: BTreeSet<Id> = starts.iter().copied().collect();
+    let mut open: Vec<Id> = starts.to_vec();
+    while let Some(node) = open.pop() {
+        for next in ways.get(&node).into_iter().flatten() {
+            if !barred.contains(next) && seen.insert(*next) {
+                open.push(*next);
+            }
+        }
+    }
+    seen
+}

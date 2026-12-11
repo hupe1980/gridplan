@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- gridplan report -->
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{{script-hash}}' 'wasm-unsafe-eval'; worker-src blob:; style-src '{{style-hash}}'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>gridplan</title>
+<style>{{style}}</style>
+<body>
+<a class="skip" href="#answer">Zur Antwort</a>
+<header>
+  <p><b id="name"></b> <span id="size"></span></p>
+  <p id="holds-grid"></p>
+</header>
+<main>
+  <section aria-label="Antwort">
+    <h1 id="answer" tabindex="-1" aria-live="polite">Der Bericht wird geöffnet …</h1>
+    <p id="because" class="lead"></p>
+    <p id="decided" class="changed" hidden></p>
+    <noscript><p class="lead">Dieser Bericht braucht JavaScript. Er verbindet sich mit nichts.</p></noscript>
+    <div id="changed" class="changed" hidden>
+      <p><b>Was wäre, wenn:</b> <span id="changes"></span></p>
+      <button id="reset" type="button">Wie in der Datei</button>
+    </div>
+  </section>
+
+  <section id="ask" aria-labelledby="ask-title">
+    <h2 id="ask-title">Was wäre, wenn …</h2>
+    <p id="ask-note" class="sub">Anteil der Haushalte mit einem Gerät, und wie viele Zukünfte eine Grenze reißen dürfen. Ändere etwas, und der Bericht rechnet neu, hier im Browser. Die Datei bleibt, wie sie ist.</p>
+    <div id="controls" class="controls"></div>
+    <details id="file-lines" hidden><summary>So steht es in der Studiendatei</summary><pre id="toml" tabindex="0"></pre></details>
+  </section>
+
+  <section aria-labelledby="compare-title">
+    <h2 id="compare-title">Was hält wie lange?</h2>
+    <p class="sub">Jeder Punkt ist eine mögliche Zukunft der Straße, überall an derselben Stelle; gezeigt sind die ersten 100.
+      <span class="keys"><span class="key"><svg width="12" height="12" aria-hidden="true"><circle class="ok" cx="6" cy="6" r="4"/></svg> hält</span>
+      <span class="key"><svg width="12" height="12" aria-hidden="true"><circle class="bad" cx="6" cy="6" r="3.4"/></svg> reißt eine Grenze</span></span></p>
+    <div class="frame"><table id="compare" role="grid" aria-labelledby="compare-title"></table></div>
+    <p id="status" class="sub" role="status"></p>
+  </section>
+
+  <section aria-labelledby="why-title">
+    <h2 id="why-title"></h2>
+    <p id="why" class="sub"></p>
+    <div id="plots" class="plots"></div>
+  </section>
+
+  <section aria-labelledby="future-title">
+    <div class="head">
+      <h2 id="future-title">Eine Zukunft öffnen</h2>
+      <div class="pick">
+        <label for="future">Zukunft</label>
+        <input id="future" type="number" min="1" max="100" inputmode="numeric" placeholder="1–100">
+        <button id="worst" type="button">Die schlechteste</button>
+      </div>
+    </div>
+    <p id="story" class="lead small" aria-live="polite">Wähl einen Punkt oder eine Nummer: Dieselbe Zukunft ist dann überall markiert.</p>
+    <figure id="street" hidden>
+      <figcaption id="street-title"></figcaption>
+      <div id="street-plot"></div>
+    </figure>
+  </section>
+
+  <section aria-labelledby="rests-title">
+    <h2 id="rests-title">Worauf das beruht</h2>
+    <div id="rests"></div>
+    <details id="numbers"><summary>Alle Zahlen</summary><div class="frame" id="all-numbers" tabindex="0" role="region" aria-label="Alle Zahlen"></div></details>
+  </section>
+</main>
+<div id="tip" hidden></div>
+<script type="text/plain" id="worker">{{worker}}</script>
+<script type="application/octet-stream" id="data">{{data}}</script>
+<script type="application/octet-stream" id="module">{{module}}</script>
+<script>{{script}}</script>
+</body>
+</html>

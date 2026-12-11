@@ -1,0 +1,57 @@
+/* The colours of the report, so that both look like one thing. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f9fa, #12181c); --card: light-dark(#fff, #192126); --ink: light-dark(#14202a, #e8eef2);
+  --dim: light-dark(#52616d, #9fb0bc); --line: light-dark(#d5dde2, #303c44); --link: light-dark(#1c5fb0, #7fb2ee);
+  --ok: light-dark(#2a78d6, #3987e5); --bad: light-dark(#eb6834, #d95926); --soft: light-dark(#eaf1fa, #1d2c3b);
+}
+* { box-sizing: border-box }
+html { scroll-padding-top: 1rem }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 system-ui, sans-serif }
+header, main, footer { max-width: 76rem; margin: auto; padding: 0 1.5rem }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem 1.5rem; padding-top: 1.1rem; padding-bottom: 1.1rem }
+header nav { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem } header nav a { color: var(--ink); text-decoration: none } header nav a:hover { text-decoration: underline }
+.brand { font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; color: var(--ink); text-decoration: none }
+a { color: var(--link); text-underline-offset: .18em }
+:is(a, button, summary, pre, table):focus-visible { outline: 3px solid var(--ok); outline-offset: 3px; border-radius: 4px }
+.skip { position: absolute; left: -99rem } .skip:focus { left: 1rem; background: var(--card); padding: .5rem; z-index: 1 }
+h1, h2, h3 { line-height: 1.2; letter-spacing: -.018em; text-wrap: balance } h1 { font-size: 2.3rem; margin: .25rem 0 .75rem } h2 { margin: 2.75rem 0 .6rem; font-size: 1.45rem } h3 { margin: 1.75rem 0 .3rem; font-size: 1.1rem }
+.lead { font-size: 1.2rem; line-height: 1.5; color: var(--dim); margin-top: 0; text-wrap: pretty }
+footer { color: var(--dim); font-size: .9rem; margin-top: 5rem; padding-top: 1.5rem; padding-bottom: 2rem; border-top: 1px solid var(--line) } footer p { margin: .25rem 0 }
+
+code { font: .875em/1.6 ui-monospace, Menlo, Consolas, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: .05em .3em }
+pre { background: var(--card) !important; color: var(--ink) !important; border: 1px solid var(--line); border-radius: 10px; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5 } pre code { border: 0; padding: 0; background: none } pre span { color: inherit !important }
+table { border-collapse: collapse; width: 100% } td code { overflow-wrap: anywhere } th, td { text-align: left; vertical-align: top; padding: .55rem 1.25rem .55rem 0; border-bottom: 1px solid var(--line) } th { font-weight: 600 }
+blockquote { margin: 1rem 0; padding: .25rem 0 .25rem 1rem; border-left: 3px solid var(--ok) } blockquote p { margin: 0 }
+
+.button { display: inline-block; padding: .65rem 1.2rem; border-radius: 9px; background: var(--ink); color: var(--bg); font-weight: 600; text-decoration: none; border: 1px solid var(--ink) } .button:hover { text-decoration: underline }
+.button.quiet { background: none; color: var(--ink); border-color: var(--line) }
+.install { margin: 0 0 .75rem } .install code { font-size: .95rem; padding: .35rem .6rem; user-select: all }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0 1rem } .note { color: var(--dim); font-size: .95rem; margin: 0 }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 2rem 4rem; align-items: center; padding: 3.5rem 0 1rem }
+.hero h1 { font-size: clamp(2.3rem, 1.5rem + 2.9vw, 3.9rem); letter-spacing: -.035em; line-height: 1.05; margin-bottom: 1.25rem }
+.dots { margin: 0 } .dots ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem }
+.dots svg { display: block; width: 100%; margin: .4rem 0 } .dots path { fill: none; stroke-linecap: round; stroke-width: 6.4; stroke-dasharray: 0 8 } .dots .ok { stroke: var(--ok) } .dots .bad { stroke: var(--bad); stroke-width: 6 } .dots .hole { stroke: var(--bg); stroke-width: 2.6 }
+.dots li :is(b, span) { display: block } .dots span { color: var(--dim); font-size: .85rem; white-space: nowrap } figcaption { color: var(--dim); font-size: .9rem; margin-top: .9rem; line-height: 1.45 }
+.shot { margin: 2rem 0 } .shot button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in } .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px } .shot button:hover img { border-color: var(--dim) } .shot figcaption a { white-space: nowrap }
+/* A picture enlarged; on a phone it is wider than the screen and can be moved. */
+.shot [popover] { margin: auto; padding: 0; border: 0; max-width: 100vw; max-height: 100dvh; overflow: auto; background: var(--bg); border-radius: 12px } .shot [popover] button { width: max(56rem, min(96vw, 100rem)); cursor: zoom-out } .shot [popover]::backdrop { background: rgb(0 0 0 / .7) }
+.landing > section:not(.hero) { max-width: 50rem } .landing > section.three { max-width: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2.5rem } .three h2 { grid-column: 1 / -1 } .three h3 { margin-top: .5rem }
+.faq details { border-top: 1px solid var(--line); padding: .8rem 0 } .faq details:last-child { border-bottom: 1px solid var(--line) } summary { cursor: pointer; font-weight: 600 } .faq p { margin: .5rem 0 .25rem }
+
+.docs { display: grid; grid-template-columns: 11rem minmax(0, 46rem) minmax(0, 12rem); gap: 3rem; padding-top: 1.5rem } article { min-width: 0 } .crumbs { color: var(--dim); font-size: .9rem; margin: 0 }
+:is(.side, .toc) { position: sticky; top: 1.5rem; align-self: start; font-size: .95rem; max-height: calc(100vh - 3rem); overflow-y: auto } :is(.side, .toc) h2 { font-size: .85rem; letter-spacing: 0; color: var(--dim); font-weight: 600; margin: 0 0 .4rem } :is(.side, .toc) ul { list-style: none; margin: 0 0 1.5rem; padding: 0 } :is(.side, .toc) li { margin: .3rem 0; line-height: 1.35 } :is(.side, .toc) a { color: var(--ink); text-decoration: none } :is(.side, .toc) a:hover { text-decoration: underline }
+.side [aria-current] { font-weight: 650; color: var(--link) }
+.pages { list-style: none; padding: 0 } .pages li { margin: 1rem 0; color: var(--dim) } .pages a { display: block; font-weight: 600 }
+.turn { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line) } .turn span { display: block; color: var(--dim); font-size: .85rem } .turn .next { text-align: right; margin-left: auto }
+
+@media (max-width: 70rem) { .docs { grid-template-columns: 11rem minmax(0, 1fr) } .toc { display: none } }
+@media (max-width: 56rem) { .hero { grid-template-columns: minmax(0, 1fr); padding-top: 1.5rem } .landing > section.three { grid-template-columns: minmax(0, 1fr) } }
+@media (max-width: 46rem) {
+  .docs { grid-template-columns: minmax(0, 1fr); gap: 1.5rem } .side { position: static; max-height: none; order: 2; border-top: 1px solid var(--line); padding-top: 1.25rem }
+  table { font-size: .92rem } th, td { padding-right: .7rem; overflow-wrap: anywhere; min-width: 3.5rem }
+  .dots ol { grid-template-columns: repeat(3, minmax(0, 1fr)) } h1 { font-size: 1.9rem }
+}
+@media (forced-colors: active) { .dots .ok, .dots .bad { stroke: CanvasText } .dots .hole { stroke: Canvas } .button { border-color: ButtonText } }
+@media (min-width: 46.01rem) { td:first-child code { white-space: nowrap } }

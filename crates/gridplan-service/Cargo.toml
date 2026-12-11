@@ -1,0 +1,43 @@
+[package]
+name = "gridplan-service"
+description = "What a service beside gridplan needs: access, secrets, probes and metrics, refusals, a journal of events, MCP and a clean stop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://hupe1980.github.io/gridplan/"
+documentation = "https://docs.rs/gridplan-service"
+readme = "README.md"
+keywords = ["energy", "grid", "planning", "service", "mcp"]
+categories = ["web-programming::http-server"]
+include = ["/src", "/examples", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+publish = true
+
+[features]
+default = []
+## MCP over Streamable HTTP, without sessions.
+mcp = ["dep:rmcp"]
+
+[dependencies]
+axum = { workspace = true, features = ["http1", "json", "tokio"] }
+base64.workspace = true
+rmcp = { workspace = true, features = ["server", "transport-streamable-http-server"], optional = true }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle = "2"
+tokio = { workspace = true, features = ["net", "rt", "signal", "macros"] }
+
+[dev-dependencies]
+gridplan-events = { workspace = true, features = ["envelope"] }
+jiff.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+tower.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true

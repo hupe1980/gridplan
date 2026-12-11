@@ -1,0 +1,30 @@
+[package]
+name = "gridpland"
+description = "The reference service of gridplan: keeps a folder of streets answered, with a desk, REST and MCP"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+axum = { workspace = true, features = ["http1", "json", "query", "tokio"] }
+clap = { workspace = true, features = ["env"] }
+gridplan.workspace = true
+gridplan-core.workspace = true
+gridplan-events = { workspace = true, features = ["envelope"] }
+gridplan-service = { workspace = true, features = ["mcp"] }
+jiff.workspace = true
+rmcp = { workspace = true, features = ["server", "macros", "schemars"] }
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
+
+[dev-dependencies]
+tower.workspace = true
+
+[lints]
+workspace = true

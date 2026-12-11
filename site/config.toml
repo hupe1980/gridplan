@@ -1,0 +1,22 @@
+base_url = "https://hupe1980.github.io/gridplan"
+title = "gridplan"
+description = "Open-source low-voltage grid planning: until which year a street holds as heat pumps, cars and solar arrive, and which fix is the cheapest that lasts."
+default_language = "en"
+compile_sass = false
+build_search_index = false
+minify_html = true
+
+[markdown]
+external_links_target_blank = false
+smart_punctuation = false
+
+[markdown.highlighting]
+theme = "github-light"
+
+[link_checker]
+internal_level = "error"
+
+[extra]
+repository = "https://github.com/hupe1980/gridplan"
+crate = "https://crates.io/crates/gridplan"
+api = "https://docs.rs/gridplan-core"

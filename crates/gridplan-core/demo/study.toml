@@ -1,0 +1,71 @@
+# Musterstraße: an invented street. Change a figure and run it again.
+name = "Musterstraße"
+grid = "street.json"
+years = [2026, 2030, 2035, 2040, 2045]
+
+# One future in ten may break a limit. Your decision: there is no official figure.
+accept = 0.10
+seed = 1
+
+# Relative to the rated voltage, at every home and cabinet.
+[voltage]
+min = 0.90
+max = 1.10
+
+# Every load of the grid is one home. The last house of the first feeder has six flats.
+[homes]
+count = { 2124 = 6 }
+
+# The share of homes with a device. Replace these with your regional scenario.
+[growth.heat_pump]
+share = { 2026 = 0.10, 2030 = 0.30, 2045 = 0.80 }
+source = "erfunden, nur zur Vorführung"
+date = "2026-12"
+
+[growth.car]
+share = { 2026 = 0.10, 2030 = 0.35, 2045 = 0.90 }
+source = "erfunden, nur zur Vorführung"
+date = "2026-12"
+
+[growth.solar]
+share = { 2026 = 0.12, 2030 = 0.22, 2045 = 0.45 }
+source = "erfunden, nur zur Vorführung"
+date = "2026-12"
+
+# What is built costs your rates, laid and fitted. These are rates for 2030; replace them with yours.
+[prices]
+cable_m = 150                   # euros per metre of second cable: 25 for the cable, 125 for the trench
+transformer = { 400 = 30000 }   # euros by size in kVA, 10000 of them for fitting it; add your sizes
+regulated = 7500                # what a regulated transformer costs more
+source = "Agora Energiewende, Kosteneffizienter Ausbau des Verteilnetzes, Tabelle 4"
+date = "2026-10"
+
+# What could be done. Every fix is judged on the same futures, and these rules fit any street:
+# a second cable beside every feeder that breaks, over 65 % of the way to its last house, and a
+# transformer one size up in your price list. Name a node or a size instead if you know better:
+# second_cable_to = 116, transformer_kva = 400.
+[[fix]]
+name = "Zweites Kabel"
+second_cable = 0.65
+
+[[fix]]
+name = "Regelbarer Trafo"
+transformer_steps = 1
+regulated_voltage = 1.02
+
+[[fix]]
+name = "Kabel und Trafo"
+second_cable = 0.65
+transformer_steps = 1
+
+[[fix]]
+name = "Steuerung nach § 14a"
+limit_14a = true
+
+# What you decided, and why. Everybody who opens the street then sees it:
+# [decision]
+# fix = "Kabel und Trafo"
+# year = 2033                   # in service from
+# reason = "Der Trafo wird ohnehin erneuert"
+# by = "Netzplanung"            # a person or a team
+# date = "2026-12"
