@@ -4,7 +4,7 @@ members = ["crates/*", "services/*", "tools/gridplan-wasm"]
 default-members = ["crates/gridplan"]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 authors = ["hupe1980"]
@@ -35,15 +35,15 @@ axum = { version = "0.8", default-features = false }
 base64 = "0.22"
 clap = { version = "4.6", features = ["derive"] }
 flate2 = "1"
-gridflow = "0.10"
-gridplan = { version = "0.1.1", path = "crates/gridplan" }
-gridplan-core = { version = "0.1.1", path = "crates/gridplan-core" }
-gridplan-events = { version = "0.1.1", path = "crates/gridplan-events" }
-gridplan-service = { version = "0.1.1", path = "crates/gridplan-service" }
+gridflow = "0.13"
+gridplan = { version = "0.2.0", path = "crates/gridplan" }
+gridplan-core = { version = "0.2.0", path = "crates/gridplan-core" }
+gridplan-events = { version = "0.2.0", path = "crates/gridplan-events" }
+gridplan-service = { version = "0.2.0", path = "crates/gridplan-service" }
 jiff = { version = "1", default-features = false, features = ["std"] }
 rmcp = { version = "3.12", default-features = false }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
 tokio = "1"
 toml = "1"

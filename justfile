@@ -67,7 +67,7 @@ shots: reports
 homes folder="target/wpuq":
     uv run --script tools/checks/homes.py {{folder}}
 
-# The six low-voltage grids of SimBench, answered from their export. Needs the network once; not part of the gate.
+# The six low-voltage grids of SimBench, answered from their tables and from pandapower's file. Needs the network once; not part of the gate.
 grids folder="target/simbench":
     cargo build -p gridplan --release --locked
     uv run --script tools/checks/grids.py "$PWD/target/release/gridplan" {{folder}}

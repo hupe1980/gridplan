@@ -1,0 +1,15 @@
+id;type;vmSetp;vaSetp;vmR;vmMin;vmMax;substation;coordID;subnet;voltLvl
+MV1 Bus 1;busbar;1.0;0.0;20;NULL;NULL;NULL;coord_0;MV1;5
+LV1 Bus 0;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 1;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 2;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 3;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 4;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 5;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 6;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 7;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 8;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 9;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 10;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 11;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7
+LV1 Bus 12;busbar;NULL;NULL;0.4;NULL;NULL;NULL;coord_1;LV1;7

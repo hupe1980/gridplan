@@ -1,5 +1,25 @@
-doc-valid-idents = ["EnWG", ".."]
+doc-valid-idents = ["EnWG", "SimBench", ".."]
 allow-indexing-slicing-in-tests = true
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
+# The platform's elementary functions differ between systems in the last bit; squares, square roots
+# and the four operations do not (IEEE 754-2019, §5.4.1). The same answer natively and in the browser
+# needs them alone.
+disallowed-methods = [
+    { path = "num_complex::Complex::norm", reason = "uses the platform's hypot; use norm_sqr().sqrt()" },
+    { path = "num_complex::Complex::arg", reason = "uses the platform's atan2" },
+    { path = "num_complex::Complex::to_polar", reason = "uses the platform's hypot and atan2" },
+    { path = "num_complex::Complex::from_polar", reason = "uses the platform's sin and cos" },
+    { path = "f64::hypot", reason = "differs between platforms; use (x * x + y * y).sqrt()" },
+    { path = "f64::sin", reason = "differs between platforms" },
+    { path = "f64::cos", reason = "differs between platforms" },
+    { path = "f64::tan", reason = "differs between platforms" },
+    { path = "f64::atan2", reason = "differs between platforms" },
+    { path = "f64::exp", reason = "differs between platforms" },
+    { path = "f64::ln", reason = "differs between platforms" },
+    { path = "f64::log10", reason = "differs between platforms" },
+    { path = "f64::powf", reason = "differs between platforms" },
+    { path = "f64::powi", reason = "differs between platforms" },
+    { path = "f64::cbrt", reason = "differs between platforms" },
+]

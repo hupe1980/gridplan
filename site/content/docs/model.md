@@ -74,5 +74,7 @@ older houses, state a larger range with `growth.heat_pump.kw`.
 
 ## The same result everywhere
 
-The same grid, study and version give the same counts with any number of threads and in the browser. The
-last digits of a voltage may differ between processors.
+The same grid, study and version give the same result, to the last bit, with any number of threads, on
+any processor and in the browser. Tests hold it there: a fingerprint of the demonstration's findings is
+pinned and checked on Linux and macOS, and the browser module must agree with the program on all 7,500
+judgements of the demonstration.

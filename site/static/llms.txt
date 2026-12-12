@@ -9,15 +9,16 @@
 - Audience: planners at distribution system operators, municipal utilities and engineering consultancies.
 - Method: a probabilistic (Monte Carlo) hosting capacity analysis; every drawn future is judged with three-phase, unbalanced power flows.
 - Form: a command line program, a Rust library (`gridplan-core`) and a service with a web page, REST and MCP (`gridpland`). Licence: MIT or Apache-2.0.
-- Input: a grid in gridflow's JSON format (converted from pandapower or SimBench) and a study in TOML.
+- Input: a grid as pandapower's JSON, a folder of SimBench's CSV tables, or gridflow's JSON, and a study in TOML.
 - Output: text, JSON, or an HTML report in German that calculates again in the browser. For a folder of streets: which breaks first, and what has to be built by period (transformers, metres of cable, costs), as HTML and CSV.
+- Reproducible: the same grid, study and seed give the same result to the last bit on every platform and in the browser.
 - It plans only: it controls no device and monitors no grid. Low voltage; each street is judged alone.
 - It has not been compared with the measured voltage of a real street.
 
 ## Documentation
 
 - [Get started](https://hupe1980.github.io/gridplan/docs/start/): install, run the demonstration
-- [Your own grid](https://hupe1980.github.io/gridplan/docs/own-grid/): convert a grid, write its study, check it
+- [Your own grid](https://hupe1980.github.io/gridplan/docs/own-grid/): read pandapower's or SimBench's export, write its study, check it
 - [The study file](https://hupe1980.github.io/gridplan/docs/study/): every field and its limits, prices, the decision
 - [Many streets](https://hupe1980.github.io/gridplan/docs/area/): one set of assumptions, prices and fixes for a folder of grids, the order, and what has to be built by when
 - [The report](https://hupe1980.github.io/gridplan/docs/report/): how to read it and send it on

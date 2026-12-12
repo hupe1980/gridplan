@@ -176,7 +176,7 @@ impl Planner {
     /// Notes which files are there and whether they changed.
     fn look(&self) {
         let studies = files::studies(&self.folder);
-        let grids = files::files(&self.folder, "json").unwrap_or_default();
+        let grids = files::grids(&self.folder).unwrap_or_default();
         let grids: Vec<String> = grids.iter().map(|path| files::name(path)).collect();
         let mut state = self.state();
         let studies = match studies {
@@ -329,9 +329,17 @@ impl Planner {
         let refused = |failure: Failure| Unsaved::Refused(failure.into_problems());
         let (study, _) = files::study(&self.folder, text).map_err(refused)?;
         plain_grid(&study).map_err(refused)?;
-        let grid = files::read(&self.folder.join(&study.grid)).map_err(|_| {
-            refused(no_grid("the folder has no such file", "Im Ordner liegt keine solche Datei."))
+        let at = self.folder.join(&study.grid);
+        let grid = files::grid(&at).map_err(|failure| {
+            if !at.exists() {
+                return refused(no_grid("the folder has no such grid", "Im Ordner liegt kein solches Netz."));
+            }
+            // What is wrong with the grid, placed at its name in the study, not at the server's path.
+            let name = Text::new(study.grid.clone(), study.grid.clone());
+            let problems = failure.into_problems().into_iter();
+            Unsaved::Refused(problems.map(|p| Problem { place: name.clone(), message: p.message }).collect())
         })?;
+        let grid = grid.json().map_err(|p| refused(p.into()))?;
         Street::new(&grid, &study).map_err(|p| refused(p.into()))?;
         // From the look at the old file to the new one in its place, nobody else saves.
         let _alone = self.saving.lock().unwrap_or_else(PoisonError::into_inner);
@@ -423,6 +431,15 @@ impl State {
 
 /// What changes when a file does.
 fn stamp_of(path: &Path) -> String {
+    if path.is_dir() {
+        // A SimBench folder changes with any of its tables.
+        let tables = gridplan_core::import::simbench_tables();
+        return tables
+            .iter()
+            .map(|name| stamp_of(&path.join(format!("{name}.csv"))))
+            .collect::<Vec<_>>()
+            .join(",");
+    }
     let changed = std::fs::metadata(path).ok().and_then(|about| {
         let at = about.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
         Some(format!("{}@{}", about.len(), at.as_nanos()))

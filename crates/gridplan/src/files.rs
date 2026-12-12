@@ -2,6 +2,7 @@
 
 use crate::report;
 use gridplan_core::area::{self, Area, AreaStreet, Refused};
+use gridplan_core::import::{self, Format, Imported};
 use gridplan_core::{MAX_FILE_BYTES, Outcome, Problem, RunOptions, Street, Study, Text};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -110,14 +111,143 @@ pub fn read(path: &Path) -> Result<String, Failure> {
     String::from_utf8(bytes).map_err(|e| no_text(e).into())
 }
 
-/// A study file with the street it is about and the text of the grid file.
+/// A grid as its files hold it: one file, or the tables of a SimBench folder.
+pub enum GridFile {
+    /// A file in gridflow's or pandapower's format.
+    File(String),
+    /// SimBench's tables by name, those the folder has.
+    Tables(Vec<(&'static str, String)>),
+}
+
+impl GridFile {
+    /// Its format.
+    pub fn format(&self) -> Format {
+        match self {
+            GridFile::File(text) => Format::of(text),
+            GridFile::Tables(_) => Format::Simbench,
+        }
+    }
+
+    /// What the files hold, as parts of a fingerprint.
+    fn parts(&self) -> Vec<&[u8]> {
+        match self {
+            GridFile::File(text) => vec![text.as_bytes()],
+            GridFile::Tables(tables) => {
+                tables.iter().flat_map(|(name, text)| [name.as_bytes(), text.as_bytes()]).collect()
+            }
+        }
+    }
+
+    /// The grid in gridflow's JSON, with what its import filled in.
+    ///
+    /// # Errors
+    /// Everything an import cannot represent.
+    pub fn import(&self) -> Result<Imported, Vec<Problem>> {
+        match self {
+            GridFile::File(text) => import::grid(text),
+            GridFile::Tables(tables) => {
+                import::simbench(tables.iter().map(|(name, text)| (*name, text.as_str())))
+            }
+        }
+    }
+
+    /// The grid in gridflow's JSON.
+    ///
+    /// # Errors
+    /// Everything an import cannot represent.
+    pub fn json(&self) -> Result<String, Vec<Problem>> {
+        self.import().map(|imported| imported.json)
+    }
+}
+
+/// The street of a study on an imported grid, with what the import filled in among its hints.
+///
+/// # Errors
+/// Everything wrong with the grid or the study's statements about it.
+pub fn street(grid: &Imported, study: &Study) -> Result<Street, Vec<Problem>> {
+    let mut street = Street::new(&grid.json, study)?;
+    street.hints.extend(grid.assumed.iter().cloned());
+    Ok(street)
+}
+
+/// Reads the grid a study or a command names: a file, or a folder of SimBench's CSV tables. Each file
+/// and the tables together are bounded by [`MAX_FILE_BYTES`].
+///
+/// # Errors
+/// A file or table that cannot be read or is too large, a folder without SimBench's nodes.
+pub fn grid(path: &Path) -> Result<GridFile, Failure> {
+    if !path.is_dir() {
+        return Ok(GridFile::File(read(path)?));
+    }
+    let problem =
+        |en: String, de: String| Failure::from(Problem::new(path.display().to_string(), Text::new(en, de)));
+    let too_large = || {
+        let most = MAX_FILE_BYTES >> 20;
+        problem(
+            format!("its tables are larger than {most} MiB together"),
+            format!("Seine Tabellen sind zusammen größer als {most} MiB."),
+        )
+    };
+    let mut tables = Vec::new();
+    let mut size = 0;
+    for name in import::simbench_tables() {
+        let file = path.join(format!("{name}.csv"));
+        if file.is_file() {
+            // Counted before reading, so a folder of large tables is refused without being read. A
+            // table too large by itself is refused by `read`, with its name.
+            let len = fs::metadata(&file).map_or(0, |m| m.len());
+            if len <= MAX_FILE_BYTES {
+                size += len;
+                if size > MAX_FILE_BYTES {
+                    return Err(too_large());
+                }
+            }
+            tables.push((name, read(&file)?));
+        }
+    }
+    if !tables.iter().any(|(name, _)| *name == "Node") {
+        return Err(problem(
+            "is no grid: a folder needs SimBench's tables, Node.csv at least".into(),
+            "Ist kein Netz: Ein Ordner braucht die Tabellen von SimBench, mindestens Node.csv.".into(),
+        ));
+    }
+    if tables.iter().map(|(_, text)| text.len() as u64).sum::<u64>() > MAX_FILE_BYTES {
+        return Err(too_large());
+    }
+    Ok(GridFile::Tables(tables))
+}
+
+/// Where the study of a grid goes: beside the file with the ending `.toml`, beside a folder with its
+/// name and `.toml`.
+pub fn study_of(grid: &Path) -> PathBuf {
+    if grid.is_dir() {
+        // `.` and `..` have a name only as the folder they stand for.
+        let folder = grid.canonicalize().unwrap_or_else(|_| grid.to_path_buf());
+        folder.with_file_name(format!("{}.toml", name(&folder)))
+    } else {
+        grid.with_extension("toml")
+    }
+}
+
+/// A study file with the street it is about and the grid in gridflow's JSON.
 ///
 /// # Errors
 /// Everything wrong with the study or its grid.
-pub fn open(path: &Path) -> Result<(Street, Study, String), Failure> {
+pub fn open(path: &Path) -> Result<(Street, Study, String, Format), Failure> {
+    let file = path.display();
+    if path.is_dir() {
+        let message = Text::new(
+            format!(
+                "is a folder, not a study; for SimBench's tables write its study with `gridplan new {file}`"
+            ),
+            format!(
+                "Ist ein Ordner, keine Studie. Für Tabellen von SimBench schreibt `gridplan new {file}` die Studie."
+            ),
+        );
+        return Err(Problem::new(file.to_string(), message).into());
+    }
     let text = read(path)?;
     if text.trim_start().starts_with('{') {
-        let file = path.display();
         let message = Text::new(
             format!("is no study but looks like a grid; write its study with `gridplan new {file}`"),
             format!("Ist keine Studie, sondern wohl ein Netz. Seine Studie schreibt `gridplan new {file}`."),
@@ -126,8 +256,9 @@ pub fn open(path: &Path) -> Result<(Street, Study, String), Failure> {
     }
     let folder = path.parent().unwrap_or(Path::new(""));
     let (study, _) = study(folder, &text)?;
-    let grid = read(&folder.join(&study.grid))?;
-    Ok((Street::new(&grid, &study)?, study, grid))
+    let read = grid(&folder.join(&study.grid))?;
+    let imported = read.import()?;
+    Ok((street(&imported, &study)?, study, imported.json, read.format()))
 }
 
 /// The study a text states, with the text of the study in `folder` it is like, or an empty one.
@@ -166,11 +297,16 @@ pub fn follow(grids: &[PathBuf], like: &Path) -> Result<Vec<Result<PathBuf, Fail
     let (like, _) = study(folder, &text)?;
     let home = |path: &Path| path.parent().unwrap_or(Path::new("")).join(".").canonicalize().ok();
     let one = |grid: &PathBuf| {
+        let canonical = grid.canonicalize();
+        let grid = match &canonical {
+            Ok(folder) if grid.is_dir() => folder,
+            _ => grid,
+        };
         if home(grid) != home(&folder.join(&of)) {
             return Err(Failure::said(format!("put the grid beside {of}, which its study follows")));
         }
-        let to = grid.with_extension("toml");
-        create(&to, &gridplan_core::like(&read(grid)?, &name(grid), &like, &of)?)?;
+        let to = study_of(grid);
+        create(&to, &gridplan_core::like(&self::grid(grid)?.json()?, &name(grid), &like, &of)?)?;
         Ok(to)
     };
     Ok(grids.iter().map(one).collect())
@@ -196,6 +332,22 @@ pub fn is_plain(name: &str) -> bool {
 /// A folder that cannot be read.
 pub fn studies(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
     files(folder, "toml")
+}
+
+/// The grids in a folder, by name: JSON files, and folders with SimBench's `Node.csv`.
+///
+/// # Errors
+/// A folder that cannot be read.
+pub fn grids(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
+    let mut grids = files(folder, "json")?;
+    for entry in fs::read_dir(folder).map_err(|e| Failure::at(folder, &e))? {
+        let path = entry?.path();
+        if path.join("Node.csv").is_file() {
+            grids.push(path);
+        }
+    }
+    grids.sort();
+    Ok(grids)
 }
 
 /// The files in a folder with this ending, by name.
@@ -261,9 +413,13 @@ pub fn answer(path: &Path, report: bool, options: &RunOptions) -> Result<Answer,
         }
         let text = read(path)?;
         let (study, _) = study(folder, &text)?;
-        let grid = read(&folder.join(&study.grid))?;
+        let grid = grid(&folder.join(&study.grid))?;
+        let question = study.question();
+        let mut parts = vec![question.as_bytes()];
+        parts.extend(grid.parts());
+        parts.push(MODULE.as_bytes());
         let of = Mark {
-            question: fingerprint(&[study.question().as_bytes(), grid.as_bytes(), MODULE.as_bytes()]),
+            question: fingerprint(&parts),
             stated: fingerprint(&[json(&study)?.as_bytes(), PAGE.as_bytes()]),
         };
         let known =
@@ -273,9 +429,11 @@ pub fn answer(path: &Path, report: bool, options: &RunOptions) -> Result<Answer,
             Some((kept, false)) => kept,
             Some((kept, true)) => keep(folder, &file, &kept)?,
             None => {
-                let mut outcome = gridplan_core::run(&Street::new(&grid, &study)?, &study, options)?;
+                let imported = grid.import()?;
+                let json = &imported.json;
+                let mut outcome = gridplan_core::run(&street(&imported, &study)?, &study, options)?;
                 if report {
-                    let page = report::page(&outcome, Some(&grid))?;
+                    let page = report::page(&outcome, Some(json))?;
                     report::write(&to, &page).map_err(|e| Failure::at(&to, &e))?;
                 }
                 let report = report.then(|| of.clone());
@@ -320,7 +478,7 @@ fn restated(
     mut kept: Kept,
     of: &Mark,
     study: &Study,
-    grid: &str,
+    grid: &GridFile,
     page: Option<&Path>,
 ) -> Option<(Kept, bool)> {
     if kept.of.question != of.question {
@@ -336,7 +494,7 @@ fn restated(
         // A report of another question has other futures.
         let before = kept.report.as_ref().filter(|before| before.question == of.question)?;
         if before != of || !page.is_file() {
-            let new = report::restated(&read(page).ok()?, study, grid, &kept.outcome)?;
+            let new = report::restated(&read(page).ok()?, study, &grid.json().ok()?, &kept.outcome)?;
             report::write(page, &new).ok()?;
             kept.report = Some(of.clone());
             changed = true;
@@ -409,5 +567,11 @@ pub fn write(path: &Path, content: &str) -> Result<(), Error> {
 
 /// The last part of a path.
 pub fn name(path: &Path) -> String {
-    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+    let canonical = || path.canonicalize().ok().and_then(|p| p.file_name().map(ToOwned::to_owned));
+    path.file_name()
+        .map(ToOwned::to_owned)
+        .or_else(canonical)
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
 }

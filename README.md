@@ -48,7 +48,7 @@ $ gridpland musterstrasse
 
 The [documentation](https://hupe1980.github.io/gridplan/) is also in [site/content/docs](site/content/docs):
 
-- [Get started](site/content/docs/start.md), then [your own grid](site/content/docs/own-grid.md) from pandapower
+- [Get started](site/content/docs/start.md), then [your own grid](site/content/docs/own-grid.md) from pandapower or SimBench
 - [Many streets](site/content/docs/area.md): write assumptions and fixes once, answer a folder of grids
 - [The service](site/content/docs/service.md): desk, REST, events, and tools for assistants
 - [How it calculates](site/content/docs/model.md) and [how it was checked](site/content/docs/checks.md)

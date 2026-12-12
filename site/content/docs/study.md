@@ -88,7 +88,7 @@ limit_14a = true
 | Field | Meaning |
 |---|---|
 | `name` | What you call the street; the report's title. Optional |
-| `grid` | The grid file, relative to the study |
+| `grid` | The grid, relative to the study: a file of pandapower or gridflow, or a folder of SimBench's tables |
 | `like` | A study in the same folder. `years`, `accept`, `seed`, `voltage`, `prices` and the growth of each device come from it unless stated here. [Many streets](@/docs/area.md) |
 | `years` | The years examined, rising, at most 12 |
 | `accept` | The share of futures that may break a limit, above 0 and up to 0.5. Your decision: no official figure exists |

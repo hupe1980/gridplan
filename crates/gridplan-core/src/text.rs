@@ -74,7 +74,10 @@ fn hints(hints: &[Hint]) -> String {
     }
     let mut text = String::from("\n\nLook at these before you trust an answer; they may be right:");
     for hint in hints {
-        let _ = write!(text, "\n  {} (numbers {})", hint.text.en, numbers(&hint.elements));
+        let _ = write!(text, "\n  {}", hint.text.en);
+        if !hint.elements.is_empty() {
+            let _ = write!(text, " (numbers {})", numbers(&hint.elements));
+        }
     }
     text
 }
@@ -241,16 +244,23 @@ pub fn future(findings: &[Finding]) -> String {
     text
 }
 
+/// A count with its noun: "1 feeder", "2 feeders".
+fn counted(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
 /// The facts of a street, for checking that it was read as meant.
 pub fn street(street: &Street) -> String {
     let transformers = street.model.transformers.len();
     let loads = street.connections.iter().filter(|c| c.homes > 0).count();
     let mut text = format!(
-        "{} homes on {loads} loads, {} feeders, {transformers} transformers, {} low-voltage nodes; {} lines without a rating.",
-        street.homes(),
-        street.feeders,
-        street.judged.len(),
-        street.unrated.len(),
+        "{} on {}, {}, {}, {}; {} without a rating.",
+        counted(street.homes() as usize, "home", "homes"),
+        counted(loads, "load", "loads"),
+        counted(street.feeders, "feeder", "feeders"),
+        counted(transformers, "transformer", "transformers"),
+        counted(street.judged.len(), "low-voltage node", "low-voltage nodes"),
+        counted(street.unrated.len(), "line", "lines"),
     );
     let [heat_pumps, cars, solar] = Device::ALL.map(|d| street.have(d));
     if heat_pumps + cars + solar + street.roofs() > 0 {

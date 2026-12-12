@@ -17,8 +17,11 @@ assert_eq!(outcome.verdict.until, Some(2030));
 println!("{}", text::answer(&outcome));
 ```
 
-- The same study gives the same counts on every platform and with any number of threads.
+- The same study gives the same findings, to the last bit, on every platform, in WebAssembly and with any number
+  of threads.
 - The crate opens no file, reads no clock and builds for WebAssembly.
+- `import::grid` and `import::simbench` turn pandapower's file and SimBench's tables into the grid `Street::new`
+  reads, with a hint for each value they filled in, or name each row they cannot represent.
 - `Study::from_toml_like` reads a study that follows another one; `area` puts many answers in order.
 - An `Outcome` carries the study, every assumption with its source and every future.
 

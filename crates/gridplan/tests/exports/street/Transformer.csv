@@ -1,0 +1,2 @@
+id;nodeHV;nodeLV;type;tappos;autoTap;autoTapSide;loadingMax;substation;subnet;voltLvl
+LV1 Trafo 1;MV1 Bus 1;LV1 Bus 0;0.25 MVA 20/0.4 kV;0;NULL;NULL;NULL;NULL;LV1;6

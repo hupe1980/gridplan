@@ -13,7 +13,8 @@ $ gridplan report street.toml              # the answer as one HTML file that ca
 $ gridplan area .                          # every street in the folder: which first, what to build by when
 ```
 
-A study is a TOML file with the grid, the years, the share of broken futures you accept, how heat pumps, cars
+A grid is a file that pandapower writes, a folder of SimBench's tables or gridflow's JSON. A study is a TOML
+file with the grid, the years, the share of broken futures you accept, how heat pumps, cars
 and solar spread, and what could be built. Growth and costs need a source; without one the study is refused.
 
 The report works offline and opens no connection. It contains the grid unless it is written with

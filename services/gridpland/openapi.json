@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "gridpland",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "A folder of streets, kept answered. The same answers as `gridplan area` and `gridplan run`."
  },
  "paths": {

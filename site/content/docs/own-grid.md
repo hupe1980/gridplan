@@ -1,28 +1,25 @@
 +++
 title = "Your own grid"
-description = "Convert a grid from pandapower, let gridplan write its study, and check that it was read as you meant it."
+description = "Export a grid from pandapower or SimBench, let gridplan write its study, and check that it was read as you meant it."
 weight = 2
 [extra]
 group = "Use"
 +++
 
-## 1. Convert the grid
+## 1. Export the grid
 
-gridplan reads [gridflow's JSON format](https://hupe1980.github.io/gridflow/). gridflow's Python
-package writes it from a pandapower network:
+gridplan reads three formats as they are:
 
-```python
-# pip install gridflow pandapower
-import gridflow
-import pandapower
+- a file that pandapower writes with `pandapower.to_json`,
+- a folder of [SimBench's](https://simbench.de/en/) tables (`Node.csv`, `Line.csv` and the others), and
+- [gridflow's JSON format](https://hupe1980.github.io/gridflow/).
 
-net = pandapower.from_json("my_grid.json")  # or from_excel, or one of its converters
-grid = gridflow.Grid.from_pandapower(net)
-open("street.json", "w").write(grid.to_json())
-```
+pandapower converts from PowerFactory, CIM (CGMES), OpenDSS and others, so most grids reach one of
+them. What a format can say that gridplan cannot represent, such as a switch with an impedance or a
+second tap changer, is refused with its table, row and field. Nothing is left out unsaid.
 
 The lengths of the lines come along. With them a report draws the voltage over metres and says how long a
-second cable is. pandapower converts from PowerFactory, CIM (CGMES), OpenDSS and others. Take the low-voltage grid behind
+second cable is. Take the low-voltage grid behind
 one substation, with the transformer, and give every connection a load. Its power does not matter for
 homes.
 
@@ -33,6 +30,13 @@ $ gridplan new street.json
 Fill in street.toml, then run:
   gridplan check street.toml
 ```
+
+For a folder of SimBench's tables, `gridplan new street` writes `street.toml` beside the folder.
+
+Where an export leaves a value open, the import fills it in and every answer says so, one hint for
+each kind: the vector group of a SimBench transformer (Dyn5, as German distribution transformers
+are wound), the short-circuit power of the grid upstream, and zero-sequence values. Unbalanced
+voltages depend on them; if you know better, put the value in the export.
 
 `street.toml` contains what the grid tells. What only you can know is empty, and the study is refused
 until it is filled in: the share of futures you accept, and for each device its growth and a source.

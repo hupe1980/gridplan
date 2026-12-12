@@ -8,11 +8,6 @@ exclude-dev = true
 [advisories]
 unmaintained = "all"
 yanked = "deny"
-ignore = [
-    # An archived macro crate that runs at compile time only; drop the exception when faer's gemm
-    # moves off it. No known vulnerability.
-    { id = "RUSTSEC-2024-0436", reason = "paste, compile time only, via gridflow, faer and gemm; no release without it" },
-]
 
 [licenses]
 # Exactly what the graph needs; a new licence is added deliberately, never by wildcard.

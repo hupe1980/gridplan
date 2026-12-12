@@ -515,7 +515,7 @@ function rests() {
     el("h3", {}, "Gerechnet"),
     el("p", {}, `Jedes Urteil kommt aus vollen dreiphasigen Lastflüssen der Momente, die das Netz am stärksten belasten. Gezogen wird, bis das Urteil feststeht, höchstens 1.000 Zukünfte; „knapp“ heißt, dass es dann noch offen ist. Startwert ${study.seed}, gridplan ${versions.gridplan}, gridflow ${versions.gridflow}. Dieselbe Studie gibt überall dieselben Zahlen.`)];
   if (unrated.length) parts.push(el("p", {}, `Nicht beurteilt, weil das Netz keine Bemessung nennt: Kabel ${unrated.slice(0, 10).join(", ")}${unrated.length > 10 ? ` und ${unrated.length - 10} weitere` : ""}.`));
-  if (hints.length) parts.unshift(el("h3", {}, "Auffällig im Netz"), el("p", {}, "Das kann stimmen, ist aber unüblich. Sieh nach, bevor du dich auf die Antwort verlässt."), list(hints.map(({ text, elements }) => [text.de, `Nummern: ${elements.slice(0, 10).join(", ")}${elements.length > 10 ? ` und ${elements.length - 10} weitere` : ""}`])));
+  if (hints.length) parts.unshift(el("h3", {}, "Auffällig im Netz"), el("p", {}, "Das kann stimmen. Sieh nach, bevor du dich auf die Antwort verlässt."), list(hints.map(({ text, elements }) => [text.de, elements.length ? `Nummern: ${elements.slice(0, 10).join(", ")}${elements.length > 10 ? ` und ${elements.length - 10} weitere` : ""}` : ""])));
   $("rests").replaceChildren(...parts);
 }
 

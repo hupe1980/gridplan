@@ -115,11 +115,30 @@ pub(crate) fn refused(error: &gridflow::Error) -> Vec<Problem> {
     let whole = |de: String| vec![Problem::new(grid(), Text::new(printable(&error.to_string()), de))];
     match error {
         gridflow::Error::Invalid(problems) => problems.iter().map(of_gridflow).collect(),
+        gridflow::Error::Import { problems, .. } => of_import(problems),
         gridflow::Error::Limit { what, limit, actual } => {
             let what = if *what == "elements" { "Elemente" } else { "Bytes" };
             whole(format!("Das Netz hat {actual} {what}, höchstens {limit} sind möglich."))
         }
-        gridflow::Error::Parse { message, .. } => whole(unread(message).de),
+        // A file is read as gridflow's unless it says it is pandapower's, so what gridflow cannot
+        // read may be in no known format.
+        gridflow::Error::Parse { format: "gridflow", message } => vec![Problem::new(
+            grid(),
+            Text::new(
+                format!("is neither a file of pandapower nor gridflow's JSON: {}", printable(message)),
+                format!(
+                    "Das ist weder eine Datei von pandapower noch JSON von gridflow. {}",
+                    unread(message).de
+                ),
+            ),
+        )],
+        gridflow::Error::Parse { format, message } => vec![Problem::new(
+            grid(),
+            Text::new(
+                format!("cannot be read as {format}: {}", printable(message)),
+                format!("Lässt sich als {format} nicht lesen. {}", unread(message).de),
+            ),
+        )],
         gridflow::Error::NotConverged(_) => {
             whole("Der Lastfluss hat keine Lösung. Sieh dir Einheiten, Leitungen und Einspeisung an.".into())
         }
@@ -149,6 +168,83 @@ fn of_gridflow(problem: &gridflow::Problem) -> Problem {
         },
     );
     Problem { place, message: Text { en, de } }
+}
+
+/// What an import cannot represent, one problem per table, rule and field, named by its first row.
+fn of_import(problems: &[gridflow::ImportProblem]) -> Vec<Problem> {
+    let mut groups: Vec<Vec<&gridflow::ImportProblem>> = Vec::new();
+    for p in problems {
+        let same = |q: &&gridflow::ImportProblem| (q.table, q.rule, q.field) == (p.table, p.rule, p.field);
+        match groups.iter_mut().find(|all| same(&all[0])) {
+            Some(all) => all.push(p),
+            None => groups.push(vec![p]),
+        }
+    }
+    groups.into_iter().map(|all| of_imported(&all)).collect()
+}
+
+fn of_imported(all: &[&gridflow::ImportProblem]) -> Problem {
+    let problem = all[0];
+    let table = printable(problem.table);
+    let row = problem.index.map_or(String::new(), |row| format!(" {row}"));
+    let field = problem.field.map_or(String::new(), |field| format!(", {}", printable(field)));
+    let place = Text::new(format!("grid, {table}{row}{field}"), format!("Netz, {table}{row}{field}"));
+    let en = format!("{}; {}", printable(&problem.message), printable(&problem.fix));
+    let de = imported(problem.rule).map_or_else(
+        || format!("gridflow kann das nicht übernehmen. Die Meldung: „{en}“"),
+        |text| format!("{text} Die Meldung: „{}“", printable(&problem.message)),
+    );
+    let (en_more, de_more) = more_rows(all.iter().map(|p| p.index), &table);
+    Problem { place, message: Text { en: en + &en_more, de: de + &de_more } }
+}
+
+/// " (and 2 more rows of line)" for the rows besides the first, in English and German; empty without.
+pub(crate) fn more_rows(rows: impl Iterator<Item = Option<i64>>, table: &str) -> (String, String) {
+    let rows: std::collections::BTreeSet<Option<i64>> = rows.collect();
+    match rows.len().saturating_sub(1) {
+        0 => (String::new(), String::new()),
+        1 => (format!(" (and 1 more row of {table})"), format!(" (und 1 weitere Zeile von {table})")),
+        more => (
+            format!(" (and {more} more rows of {table})"),
+            format!(" (und {more} weitere Zeilen von {table})"),
+        ),
+    }
+}
+
+/// What a rule of gridflow's import of pandapower and SimBench says, by its stable name.
+fn imported(rule: &str) -> Option<&'static str> {
+    Some(match rule {
+        "unsupported_element" => {
+            "gridflow bildet diese Art Element nicht ab. Nimm es heraus oder setz es außer Betrieb."
+        }
+        "unknown_bus" | "unknown_node" => "Verweist auf einen Knoten, den es nicht gibt.",
+        "unknown_type" => "Verweist auf einen Typ, den es nicht gibt.",
+        "not_a_number" => "Hier steht Text, wo eine Zahl stehen muss.",
+        "not_finite" => "Hier fehlt ein Wert.",
+        "index_range" => "Die Nummer der Zeile ist keine ganze Zahl von 0 bis unter 10⁹.",
+        "duplicate_id" => "Diese Nummer hat schon ein anderes Element.",
+        "out_of_range" => "Liegt außerhalb des möglichen Bereichs.",
+        "conflicting_set_points" => "Erzeuger an einem Knoten halten verschiedene Spannungen.",
+        "conflicting_controllers" => "Zwei Regler wollen dasselbe Element regeln.",
+        "no_tap_changer" => "Der Regler braucht einen Trafo mit Stufen.",
+        "mixed_zip" => {
+            "Mischt konstante Leistung, Strom und Impedanz auf eine Weise, die gridflow nicht abbildet."
+        }
+        "impedance" => {
+            "Die Impedanz unterscheidet sich je Richtung oder verbindet verschiedene Nennspannungen."
+        }
+        "switch_impedance" => "Ein geschlossener Schalter zwischen zwei Knoten hat eine Impedanz.",
+        "phase_shifter" | "tap_table" | "step_table" | "second_tap" => {
+            "Diese Art Stufensteller bildet gridflow nicht ab."
+        }
+        "vector_group" => "Die Schaltgruppe passt nicht zu den Wicklungen oder zur Phasenverschiebung.",
+        "derating" => "Eine Abminderung der Bemessung bildet gridflow nicht ab.",
+        "negative_resistance" => {
+            "Das Ersatzschaltbild des Dreiwicklungstrafos hat einen negativen Widerstand."
+        }
+        "conductance" => "Hat einen Leitwert ohne Kapazität.",
+        _ => return None,
+    })
 }
 
 /// A kind of element in German, by gridflow's name for it.

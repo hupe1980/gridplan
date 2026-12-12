@@ -1,5 +1,5 @@
-// The module inside the report against the program: every future of the demonstration, every
-// fix. Usage: node parity.mjs <gridplan.wasm> <folder of the demonstration> <outcome.json>
+// The module inside the report against the program, bit for bit: every future of the
+// demonstration, every fix. Usage: node parity.mjs <gridplan.wasm> <folder of the demonstration> <outcome.json>
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -36,11 +36,6 @@ for (const { fix, cables, findings, verdict } of variants) {
   const ours = ask({ futures: { study, fix, cables, from: 1, to } });
   assert.equal(ours.length, findings.length);
   ours.forEach((finding, i) => {
-    for (const reading of ["lowest", "highest", "loading"]) {
-      const [a, b] = [finding[reading], findings[i][reading]];
-      assert.ok(Math.abs(a.value - b.value) < 1e-9, `${reading} ${a.value} ${b.value}`);
-      a.value = b.value;
-    }
     assert.deepEqual(finding, findings[i]);
   });
   assert.deepEqual(ask({ verdict: { study, findings } }), verdict);

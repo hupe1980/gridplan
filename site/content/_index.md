@@ -16,7 +16,7 @@ answer = "A worst case assumes that everything runs at once, at the worst place 
 
 [[extra.faq]]
 ask = "Which grid data does it need?"
-answer = "The low-voltage grid behind one substation: nodes, cables with resistance, reactance and rating, the transformer, and a load for every connection. Grids from pandapower, and what pandapower imports, convert in a few lines. If the zero-sequence values are missing, as in most exports, you state the size of the neutral instead."
+answer = "The low-voltage grid behind one substation: nodes, cables with resistance, reactance and rating, the transformer, and a load for every connection. It reads the JSON pandapower writes, SimBench's CSV tables and gridflow's JSON, without Python, and so every grid pandapower imports. What an export leaves open, such as a vector group, is filled in and named with the answer. If the zero-sequence values are missing, as in most exports, you state the size of the neutral instead."
 
 [[extra.faq]]
 ask = "Does my grid leave my computer?"
@@ -112,7 +112,8 @@ in the browser. There you decide for a street, with the reason, and see which on
 | Heat pump peaks, groups of 3 to 28 | the 20 coldest of 226 working days there | 7 to 19 % above |
 | Charging peaks, 20 to 150 cars | the study of VDE FNN and BDEW | within 15 % |
 | Voltage and loading | a calculation by hand | within 0.1 % |
-| Reading real exports | the six low-voltage grids of SimBench | all answered |
+| Reading real exports | the six low-voltage grids of SimBench, from pandapower's files and from SimBench's tables | the same answers |
+| The same result everywhere | Linux, macOS and the browser | to the last bit |
 
 [How each check is done, and what has not been checked](@/docs/checks.md)
 

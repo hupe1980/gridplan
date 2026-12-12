@@ -9,7 +9,7 @@ group = "Use"
 | Command | What it does |
 |---|---|
 | `gridplan demo [FOLDER]` | Writes an invented street, answers it and writes its report |
-| `gridplan new GRID` | Writes a study beside a grid, open where you decide |
+| `gridplan new GRID` | Writes a study beside a grid: a file of pandapower or gridflow, or a folder of SimBench's tables. What only you know stays open |
 | `gridplan new GRID… --like STUDY` | Writes a study for each grid that follows another one beside it |
 | `gridplan check STUDY` | Says what was read and what looks odd |
 | `gridplan run STUDY` | Answers on the terminal; `--json` prints the whole outcome |

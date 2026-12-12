@@ -1,0 +1,2 @@
+id;node;calc_type;dspf;pExtNet;qExtNet;pWardShunt;qWardShunt;rXWard;xXWard;vmXWard;subnet;voltLvl
+MV1 grid;MV1 Bus 1;vavm;1;NULL;NULL;NULL;NULL;NULL;NULL;NULL;MV1;5

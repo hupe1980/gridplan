@@ -47,9 +47,10 @@ The peak that 20, 50 and 150 chargers of 11 kW exceed once a year lies within 15
 
 ## Grids
 
-`just grids` converts the six low-voltage grids of
-[SimBench](https://simbench.de/en/) (Meinecke et al., Energies 13(12):3290, 2020), writes their studies with
-`gridplan new` and answers them with invented growth:
+`just grids` exports the six low-voltage grids of
+[SimBench](https://simbench.de/en/) (Meinecke et al., Energies 13(12):3290, 2020) as SimBench's tables and as
+pandapower's file, writes their studies with `gridplan new` and answers them with invented growth. Both
+exports give each grid the same verdict:
 
 | Grid | Homes | Solar systems | Cables filled in |
 |---|---|---|---|
@@ -71,7 +72,8 @@ This shows that exported grids are read and solved. It says nothing about the an
 - Judging only the worst moments gives the same broken limits as calculating all 864, for the demonstration
   with every fix, a ring with one-phase homes, and a street with solar systems and fixed loads.*
 - Twenty seeds give the demonstration the same year or say "close".*
-- The module in the report judges every future of the demonstration, with every fix, as the program does.*
+- The module in the report judges every future of the demonstration, with every fix, as the program does, bit
+  for bit.*
 
 ## Not checked
 

@@ -346,33 +346,27 @@ pub(crate) fn judge(
 
 /// Which result rows are judged.
 struct Rows {
-    /// (row of the phase, row of the neutral, base voltage, node, phase).
-    voltages: Vec<(usize, Option<usize>, f64, Id, Terminal)>,
-    voltage: Vec<gridflow::Complex64>,
+    /// (row of the phase, node, phase).
+    voltages: Vec<(usize, Id, Terminal)>,
+    /// Phase to neutral in per unit, as EN 50160:2010 §4.2 judges four-wire grids, scenario-major.
+    voltage: Vec<f64>,
     width: usize,
 }
 
 impl Rows {
     fn of(street: &Street, solved: &BatchSolution) -> Rows {
         let nodes = solved.nodes();
-        let neutral = |node: Id| {
-            (0..nodes.rows()).find(|r| nodes.node[*r] == node && nodes.terminal[*r] == Terminal::N)
-        };
         let voltages = (0..nodes.rows())
             .filter(|r| nodes.terminal[*r] != Terminal::N && street.judged.contains(&nodes.node[*r]))
-            .map(|r| (r, neutral(nodes.node[r]), nodes.base[r], nodes.node[r], nodes.terminal[r]))
+            .map(|r| (r, nodes.node[r], nodes.terminal[r]))
             .collect();
-        Rows { voltages, width: nodes.rows(), voltage: nodes.voltage }
+        Rows { voltages, width: nodes.rows(), voltage: nodes.u_neutral_pu() }
     }
 
     /// Every voltage of one scenario that is judged: node, phase, value.
-    fn values<'a>(
-        &'a self,
-        voltage: &'a [gridflow::Complex64],
-    ) -> impl Iterator<Item = (Id, Terminal, f64)> + 'a {
-        self.voltages.iter().filter_map(|(row, neutral, base, node, phase)| {
-            let reference = neutral.map_or_else(Default::default, |n| voltage[n]);
-            let value = (voltage[*row] - reference).norm() / base;
+    fn values<'a>(&'a self, voltage: &'a [f64]) -> impl Iterator<Item = (Id, Terminal, f64)> + 'a {
+        self.voltages.iter().filter_map(|(row, node, phase)| {
+            let value = voltage[*row];
             // A node without supply has no voltage to judge; homes there were refused before.
             (!value.is_nan() && value != 0.0).then_some((*node, *phase, value))
         })

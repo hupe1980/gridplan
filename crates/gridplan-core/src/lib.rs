@@ -26,6 +26,7 @@ mod draw;
 mod fix;
 mod hint;
 mod home;
+pub mod import;
 mod judge;
 mod price;
 mod problem;

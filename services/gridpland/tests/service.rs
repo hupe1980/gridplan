@@ -92,7 +92,7 @@ async fn what_changes_is_answered_again_and_nothing_else() {
     assert_eq!(now["streets"][0]["verdict"]["until"], 2026);
 
     // The answer is the command line's, and so are the files.
-    let (street, study, _) = gridplan::files::open(&at.folder.join("a.toml")).unwrap();
+    let (street, study, ..) = gridplan::files::open(&at.folder.join("a.toml")).unwrap();
     let outcome = gridplan_core::run(&street, &study, &RunOptions::default()).unwrap();
     assert_eq!(now["streets"][0]["verdict"], json!(outcome.verdict));
     assert!(["a.html", "area.html", "area.csv"].iter().all(|file| at.folder.join(file).is_file()));
@@ -188,6 +188,13 @@ async fn a_study_is_saved_only_if_it_is_accepted_and_current() {
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{outside}");
         assert_eq!(refusal["problems"][0]["place"]["en"], "grid", "{refusal}");
     }
+    // A folder that is no grid says why, at the grid's name, without the server's path.
+    std::fs::create_dir(at.folder.join("lines")).unwrap();
+    let (status, refusal) = save(&etag, &short().replace("street.json", "lines")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(refusal["problems"][0]["place"]["en"], "lines", "{refusal}");
+    assert!(refusal.to_string().contains("Node.csv"), "{refusal}");
+    assert!(!refusal.to_string().contains(&*at.folder.to_string_lossy()), "{refusal}");
     assert_eq!(on_disk(), short());
 
     let changed = format!("{}# changed\n", short());
@@ -520,4 +527,50 @@ async fn the_interface_is_as_described() {
     for (path, _) in reads {
         assert_eq!(at.get(&path.replace("{file}", "full.toml")).await.0, StatusCode::OK, "{path}");
     }
+}
+
+#[tokio::test]
+async fn a_folder_of_simbench_tables_is_a_grid_and_a_changed_table_a_change() {
+    let at = service("simbench", false, None);
+    let tables = concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/gridplan/tests/exports/street");
+    std::fs::create_dir(at.folder.join("lv")).unwrap();
+    for table in std::fs::read_dir(tables).unwrap() {
+        let table = table.unwrap().path();
+        std::fs::copy(&table, at.folder.join("lv").join(table.file_name().unwrap())).unwrap();
+    }
+    std::fs::create_dir(at.folder.join("photos")).unwrap();
+    at.settle();
+    assert_eq!(at.get("/api/v1/area").await.1["grids"], json!(["lv"]));
+
+    let grid = gridplan::files::grid(&at.folder.join("lv")).unwrap().json().unwrap();
+    let study = gridplan_core::starter(&grid, "lv", &[2026])
+        .unwrap()
+        .replace("accept = 0.0", "accept = 0.1")
+        .replace("source = \"\"", "source = \"invented\"")
+        .replace("date = \"\"", "date = \"2026-12\"")
+        .replace("share = { }", "share = { 2026 = 0.1 }");
+    std::fs::write(at.folder.join("lv.toml"), study).unwrap();
+    at.settle();
+    let now = at.get("/api/v1/area").await.1;
+    assert_eq!(now["grids"], json!([]));
+    assert_eq!(now["streets"].as_array().unwrap().len(), 2, "{now}");
+    assert_eq!(at.settle(), 0);
+
+    let loads = at.folder.join("lv/Load.csv");
+    let changed = std::fs::read_to_string(&loads).unwrap().replacen("0.002", "0.003", 1);
+    std::fs::write(loads, changed).unwrap();
+    at.planner.step();
+    assert_eq!(at.get("/api/v1/streets/lv.toml").await.1["current"], false);
+    assert_eq!(at.settle(), 1);
+
+    // What the tables hold and gridflow cannot represent is named by table, row and field, in both languages.
+    let lines = at.folder.join("lv/Line.csv");
+    let changed = std::fs::read_to_string(&lines).unwrap().replacen("NAYY 4x50 SE", "unheard of", 1);
+    std::fs::write(lines, changed).unwrap();
+    at.settle();
+    let refused = &at.get("/api/v1/area").await.1["refused"][0];
+    assert_eq!(refused["file"], "lv.toml");
+    let problem = &refused["problems"][0];
+    assert_eq!(problem["place"], json!({ "en": "grid, Line 0, type", "de": "Netz, Line 0, type" }));
+    assert!(problem["message"]["de"].as_str().unwrap().starts_with("Verweist auf einen Typ"), "{problem}");
 }

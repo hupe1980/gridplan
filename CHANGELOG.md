@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.0] - 2026-12-12
+
+Grids as they are exported, and the same result to the last bit everywhere.
+
+- A grid is the JSON `pandapower.to_json` writes, a folder of SimBench's CSV tables or gridflow's JSON, in
+  `gridplan new`, a study's `grid`, `gridplan area` and `gridpland`. No Python step. `gridplan check` names
+  the format. What an export holds that cannot be represented is refused by table, row and field, in English
+  and German; a changed table is a changed grid.
+- What an import fills in where an export leaves a value open is named with every answer, one hint for each
+  kind: a vector group (Dyn5), the short-circuit power upstream, zero-sequence values.
+- Results are the same to the last bit on every processor and in the browser. A test pins the
+  demonstration's findings; clippy refuses the platform's elementary functions.
+- gridflow 0.13; the unmaintained `paste` is gone.
+- `gridplan_core::import` reads exports. Changed: `gridplan::files::grid` returns a `GridFile`, and
+  `files::open` also returns the format.
+- `gridplan check` counts "1 transformer".
+- `just grids` answers the six SimBench grids from both exports.
+
 ## [0.1.1] - 2026-12-12
 
 - Install with `brew install hupe1980/tap/gridplan` or `cargo install gridplan --locked`; each release carries binaries

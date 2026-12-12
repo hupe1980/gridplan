@@ -2,7 +2,7 @@
 #![forbid(unsafe_code)]
 
 use clap::{Parser, Subcommand};
-use gridplan::files::{self, Failure, create, read};
+use gridplan::files::{self, Failure, create};
 use gridplan_core::area;
 use gridplan_core::{Outcome, Problem, RunOptions, Street, Study, Text, text};
 use std::fs;
@@ -31,7 +31,7 @@ enum Command {
     },
     /// Write a study beside a grid, filled with what the grid tells and open where you decide
     New {
-        /// The grid, in gridflow's JSON format; with --like also several
+        /// The grid: a file of gridflow or pandapower, or a folder of SimBench's tables; with --like also several
         #[arg(required = true)]
         grids: Vec<PathBuf>,
         /// Follow this study beside the grids: a change of its years, limits, growth, prices or fixes then reaches all
@@ -127,14 +127,16 @@ fn command(command: Command) -> Result<(), Failure> {
             let [grid] = grids.as_slice() else {
                 return Err(Failure::said("several grids need `--like` and a filled study"));
             };
-            let study = grid.with_extension("toml");
-            let text = gridplan_core::starter(&read(grid)?, &files::name(grid), &next_years())?;
+            let study = files::study_of(grid);
+            let text =
+                gridplan_core::starter(&files::grid(grid)?.json()?, &files::name(grid), &next_years())?;
             create(&study, &text)?;
             print(&format!("Fill in {0}, then run:\n  gridplan check {0}", study.display()))
         }
         Command::New { grids, like: Some(like) } => new_like(&grids, &like),
         Command::Check { study } => {
-            let (street, study) = open(&study)?;
+            let (street, study, _, format) = files::open(&study)?;
+            print(&format!("Read as a grid of {}.", format.name()))?;
             print(&text::street(&street))?;
             print(&format!(
                 "{} years, {} % accepted, seed {}.",
@@ -252,7 +254,7 @@ fn report(
     options: &RunOptions,
 ) -> Result<(), Failure> {
     let page = page.unwrap_or_else(|| path.with_extension("html"));
-    let (street, study, grid) = files::open(path)?;
+    let (street, study, grid, _) = files::open(path)?;
     let outcome = gridplan_core::run(&street, &study, options)?;
     let html = gridplan::report::page(&outcome, (!result_only).then_some(grid.as_str()))?;
     gridplan::report::write(&page, &html).map_err(|e| Failure::at(&page, &e))?;
@@ -268,7 +270,7 @@ fn answer(study: &Path, options: &RunOptions) -> Result<Outcome, Failure> {
 }
 
 fn open(path: &Path) -> Result<(Street, Study), Failure> {
-    files::open(path).map(|(street, study, _)| (street, study))
+    files::open(path).map(|(street, study, ..)| (street, study))
 }
 
 /// This year, then every fifth up to 2045.

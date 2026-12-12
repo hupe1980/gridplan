@@ -1,4 +1,5 @@
-//! The same study gives the same answer: with other threads, years, seeds and moments.
+//! The same study gives the same answer: with other threads, years, seeds and moments, and on
+//! every machine.
 #![allow(clippy::unwrap_used)]
 
 use gridplan_core::{Finding, RunOptions, Street, Study, demo, futures, lay, run};
@@ -131,4 +132,19 @@ fn the_chosen_moments_judge_like_all_moments() {
         }
         assert!(broken > 0 && (broken as usize) < all.len(), "{broken} of {} break", all.len());
     }
+}
+
+/// The findings of the demonstration, bit for bit: the same on every processor that runs this test
+/// (Linux in CI, macOS when developing) and, through `just parity`, in the browser. When a change
+/// is meant to change results, the new value is printed here.
+#[test]
+fn the_last_bit_is_the_same_on_every_machine() {
+    const PINNED: u64 = 0x9597_d69f_0afe_8599;
+    let (street, study) = demo_street();
+    let findings = futures(&street, &study, 1..=30, &RunOptions::default()).unwrap();
+    let text = serde_json::to_string(&findings).unwrap();
+    // FNV-1a, 64 bits: enough to tell two results apart, no dependency.
+    let hash =
+        text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+    assert_eq!(hash, PINNED, "the demonstration's findings changed: {hash:#018x}");
 }
