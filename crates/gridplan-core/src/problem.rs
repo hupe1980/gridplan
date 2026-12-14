@@ -104,10 +104,52 @@ pub(crate) fn unread(message: &str) -> Text {
         )
     } else if let Some(field) = named("missing field `") {
         format!("Das Feld „{field}“ fehlt.")
+    } else if let Some((found, wanted)) =
+        en.strip_prefix("invalid type: ").and_then(|m| m.split_once(", expected "))
+    {
+        let ([found_en, found_de], [wanted_en, wanted_de]) = (kind_found(found), kind_wanted(wanted));
+        return Text {
+            en: format!("give {wanted_en}, not {found_en}"),
+            de: format!("Gib {wanted_de} an, nicht {found_de}."),
+        };
     } else {
         format!("Das lässt sich nicht lesen. Die Meldung: „{en}“")
     };
     Text { en, de }
+}
+
+/// What a reader found instead, in words: `string "x"` is text "x".
+fn kind_found(found: &str) -> [String; 2] {
+    let found = found.replace('`', "");
+    for (kind, en, de) in [
+        ("string ", "text ", "Text "),
+        ("integer ", "", ""),
+        ("floating point ", "", ""),
+        ("boolean ", "", ""),
+        ("sequence", "a list", "eine Liste"),
+        ("map", "a table", "eine Tabelle"),
+    ] {
+        if let Some(rest) = found.strip_prefix(kind) {
+            return [format!("{en}{rest}"), format!("{de}{rest}")];
+        }
+    }
+    [found.clone(), found]
+}
+
+/// What a reader wanted, in words: `f64` is a number.
+fn kind_wanted(wanted: &str) -> [String; 2] {
+    let [en, de] = match wanted {
+        "f64" | "f32" | "a float" => ["a number", "eine Zahl"],
+        "u8" | "u16" | "u32" | "u64" | "usize" | "i8" | "i16" | "i32" | "i64" | "an integer" => {
+            ["a whole number", "eine ganze Zahl"]
+        }
+        "a string" => ["text in quotes", "Text in Anführungszeichen"],
+        "a boolean" => ["true or false", "true oder false"],
+        w if w.starts_with("a sequence") => ["a list in [ ]", "eine Liste in [ ]"],
+        w if w.starts_with("struct") || w.starts_with("a map") => ["a table", "eine Tabelle"],
+        w => return [w.to_owned(), w.to_owned()],
+    };
+    [en.to_owned(), de.to_owned()]
 }
 
 /// What gridflow refuses about a grid.

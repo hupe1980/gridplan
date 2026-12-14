@@ -1,9 +1,11 @@
 //! The answer in words.
 
 use crate::area::Plan;
-use crate::judge::{Finding, Limit, Reading, Season};
+use crate::judge::{Finding, Limit, Measured, Reading, Season};
+use crate::problem::printable;
 use crate::verdict::{FirstBreak, State, Verdict};
 use crate::{Device, Fixed, Hint, Outcome, Street};
+use std::collections::BTreeMap;
 use std::fmt::Write;
 
 /// The answer, the counts behind it and what was not judged.
@@ -20,6 +22,23 @@ pub fn answer(outcome: &Outcome) -> String {
             first.year
         );
         let _ = write!(text, "\nFirst: {}.", describe(first, outcome));
+        if let Some(lasting) = outcome.lasting.as_ref().filter(|l| l.year == first.year) {
+            let [middle, most] = lasting.longest.map(span);
+            let pass = match lasting.en50160 {
+                n if n == lasting.futures => format!("all {n} pass"),
+                0 => "none passes".into(),
+                n => format!("{n} pass"),
+            };
+            // EN 50160 judges voltage only: under an overload it says how the voltage fares.
+            let voltage = matches!(first.limit, Limit::LowVoltage | Limit::HighVoltage);
+            let test = if voltage { "" } else { " (it judges the voltage only)" };
+            let [low, high] = lasting.passing.map(|share| share * 100.0);
+            let _ = write!(
+                text,
+                "\nHow long: {middle} at a time in the middle of {} broken futures, {most} at most, at every step; {pass} EN 50160's weekly test{test}, so {low:.0} to {high:.0} % of all broken futures would.",
+                lasting.futures
+            );
+        }
     }
     text.push('\n');
     for year in years {
@@ -38,16 +57,7 @@ pub fn answer(outcome: &Outcome) -> String {
     text.push_str(&comparison(outcome));
     text.push_str(&decided(outcome));
     let _ = write!(text, "\n\n{} homes, {futures} futures, seed {}.", outcome.homes, outcome.study.seed);
-    if let Some(cable) = outcome.study.cable.as_ref().filter(|_| !outcome.filled.is_empty()) {
-        let _ = write!(
-            text,
-            "\nThe neutral of {} cables is taken as {} of a phase: {}, {}.",
-            outcome.filled.len(),
-            cable.neutral,
-            cable.source,
-            cable.date
-        );
-    }
+    text.push_str(&stated(outcome));
     if outcome.roofs > 0 {
         let _ = write!(text, "\n{} generators of the grid are read as solar systems.", outcome.roofs);
     }
@@ -56,6 +66,88 @@ pub fn answer(outcome: &Outcome) -> String {
         let _ = write!(text, "\nNot judged, because the grid gives no rating: lines {lines}.");
     }
     text.push_str(&hints(&outcome.hints));
+    text
+}
+
+/// What the study states beyond the grid: wiring, medium voltage, loading, tariff.
+fn stated(outcome: &Outcome) -> String {
+    let mut text = String::new();
+    if let (Some(cable), Some(earthing)) = (&outcome.study.cable, &outcome.study.earthing) {
+        let _ = write!(
+            text,
+            "\nFour-wire: every cable's neutral {} of a phase ({}, {}), earthed through {} Ω at every home, {} at the transformer, over earth of {} Ω·m ({}, {}).",
+            cable.neutral,
+            printable(&cable.source),
+            printable(&cable.date),
+            earthing.customer_ohm,
+            earthing.transformer_ohm.map_or("solidly".into(), |ohm| format!("{ohm} Ω")),
+            earthing.earth_ohm_m.unwrap_or(100.0),
+            printable(&earthing.source),
+            printable(&earthing.date)
+        );
+    } else if let Some(cable) = outcome.study.cable.as_ref().filter(|_| !outcome.filled.is_empty()) {
+        let _ = write!(
+            text,
+            "\nThe neutral of {} cables is taken as {} of a phase: {}, {}.",
+            outcome.filled.len(),
+            cable.neutral,
+            printable(&cable.source),
+            printable(&cable.date)
+        );
+    }
+    if let Some(mv) = &outcome.study.medium_voltage {
+        let _ = write!(
+            text,
+            "\nMedium voltage: {:.1} % on the cold days, {:.1} % on the clear day: {}, {}.",
+            mv.winter * 100.0,
+            mv.summer * 100.0,
+            printable(&mv.source),
+            printable(&mv.date)
+        );
+    }
+    if let Some(loading) = &outcome.study.loading {
+        let _ = write!(
+            text,
+            "\nLoading allowed: transformers {:.0} %, cables {:.0} % of their rating: {}, {}.",
+            loading.transformer * 100.0,
+            loading.cable * 100.0,
+            printable(&loading.source),
+            printable(&loading.date)
+        );
+    }
+    if let Some(feed_in) = &outcome.study.feed_in {
+        let _ = write!(
+            text,
+            "\nNew solar systems send at most {:.0} % of their rated power into the street{}: {}, {}.",
+            feed_in.solar * 100.0,
+            feed_in.years.map_or(String::new(), |years| format!(
+                " for {years} year{} after they arrive",
+                if years == 1 { "" } else { "s" }
+            )),
+            printable(&feed_in.source),
+            printable(&feed_in.date)
+        );
+    }
+    if let Some(reactive) = &outcome.study.reactive {
+        let _ = write!(
+            text,
+            "\nNew solar systems draw reactive power by cos φ(P), down to cos φ {:.2} at rated power: {}, {}.",
+            reactive.solar,
+            printable(&reactive.source),
+            printable(&reactive.date)
+        );
+    }
+    if let Some(tariff) = &outcome.study.tariff {
+        let _ = write!(
+            text,
+            "\n{:.0} % of cars wait for a cheap window from {}, their starts spread over {} min: {}, {}.",
+            tariff.share * 100.0,
+            printable(&tariff.from),
+            tariff.spread,
+            printable(&tariff.source),
+            printable(&tariff.date)
+        );
+    }
     text
 }
 
@@ -105,7 +197,7 @@ fn comparison(outcome: &Outcome) -> String {
         let cable = built(fixed);
         let missing = fixed.missing.as_ref().map_or(String::new(), |text| format!("; {}", text.en));
         let next = match &fixed.verdict.first_break {
-            Some(first) => format!("then {}", what(first, is_transformer(first, outcome))),
+            Some(first) => format!("then {}", what(first, is_transformer(first, outcome), &outcome.names)),
             None => "holds in every year examined".into(),
         };
         let bridge = if fixed.is_bridge() { "; a bridge, the duty to reinforce stays" } else { "" };
@@ -126,6 +218,18 @@ fn comparison(outcome: &Outcome) -> String {
                 text,
                 "\n\nNo fix is known to hold until {last} at a stated cost, bridges and close calls aside."
             );
+            let longest =
+                outcome.longest.as_ref().and_then(|name| outcome.fixes.iter().find(|f| &f.fix.name == name));
+            if let Some(fixed) = longest {
+                let (until, eur) =
+                    (fixed.verdict.until.unwrap_or_default(), fixed.price.as_ref().map_or(0.0, |p| p.eur));
+                let _ = write!(
+                    text,
+                    "\nLongest: {} until {until}, {} EUR; after that it needs more.",
+                    fixed.fix.name,
+                    euros(eur)
+                );
+            }
         }
     }
     text
@@ -184,9 +288,14 @@ fn headline(verdict: &Verdict) -> String {
     }
 }
 
+/// An element by its number, and by the name the export gives it.
+pub(crate) fn called(id: gridflow::Id, names: &BTreeMap<gridflow::Id, String>) -> String {
+    names.get(&id).map_or_else(|| id.to_string(), |name| format!("{id} \"{}\"", printable(name)))
+}
+
 /// What breaks, and where. `transformer` tells whether the element is one.
-pub(crate) fn what(first: &FirstBreak, transformer: bool) -> String {
-    let place = first.element.map_or(String::new(), |id| id.to_string());
+pub(crate) fn what(first: &FirstBreak, transformer: bool, names: &BTreeMap<gridflow::Id, String>) -> String {
+    let place = first.element.map_or(String::new(), |id| called(id, names));
     match first.limit {
         Limit::LowVoltage => format!("too low voltage at node {place}"),
         Limit::HighVoltage => format!("too high voltage at node {place}"),
@@ -207,11 +316,51 @@ fn describe(first: &FirstBreak, outcome: &Outcome) -> String {
         Season::Summer => ", on a clear summer day",
     });
     let time = first.minute.map_or(String::new(), |m| format!(" around {}", clock(m)));
-    format!("{}{season}{time}, in {} futures", what(first, is_transformer(first, outcome)), first.futures)
+    let what = what(first, is_transformer(first, outcome), &outcome.names);
+    format!("{what}{season}{time}, in {} futures", first.futures)
 }
 
-/// One future, year by year.
-pub fn future(findings: &[Finding]) -> String {
+/// A time in minutes: "40 min", "2 h", "2 h 10 min".
+pub fn span(minutes: u32) -> String {
+    match (minutes / 60, minutes % 60) {
+        (0, m) => format!("{m} min"),
+        (h, 0) => format!("{h} h"),
+        (h, m) => format!("{h} h {m} min"),
+    }
+}
+
+/// The name of a limit in a sentence.
+fn named(limit: Limit) -> &'static str {
+    match limit {
+        Limit::LowVoltage => "too low voltage",
+        Limit::HighVoltage => "too high voltage",
+        Limit::Overload => "overload",
+        Limit::NoSolution => "no solution",
+    }
+}
+
+/// How long limits stay broken in one future and year, calculated at every step.
+fn lasts(text: &mut String, measured: &Measured) {
+    if measured.spells.is_empty() {
+        let _ = writeln!(text, "      at every step    no limit breaks");
+    }
+    for spell in &measured.spells {
+        let (minutes, longest) = (span(spell.minutes), span(spell.longest));
+        let _ = writeln!(text, "      {:<16} {minutes}, at most {longest} at a time", named(spell.limit));
+    }
+    let passes = if measured.en50160 { "passes" } else { "fails" };
+    let _ = writeln!(
+        text,
+        "      EN 50160         {passes} the weekly test: {:.1} % of 10-minute values within 0.90 to 1.10 at the worst node",
+        measured.within * 100.0
+    );
+    if let Some(volts) = measured.neutral_v {
+        let _ = writeln!(text, "      neutral          rises to {volts:.1} V against earth at most");
+    }
+}
+
+/// One future, year by year, with what each year comes to at every step.
+pub fn future(findings: &[Finding], measured: &[Measured], names: &BTreeMap<gridflow::Id, String>) -> String {
     let mut text = String::new();
     for f in findings {
         let state = if f.broken.is_empty() { "holds" } else { "breaks" };
@@ -232,7 +381,7 @@ pub fn future(findings: &[Finding]) -> String {
                 let _ = writeln!(
                     text,
                     "      {name:<16} {value:>7.digits$}{unit}  at {}{phase}, {season} {}",
-                    r.element,
+                    called(r.element, names),
                     clock(r.at.minute)
                 );
             }
@@ -240,6 +389,9 @@ pub fn future(findings: &[Finding]) -> String {
         line("lowest voltage", "", f.lowest, 3, 1.0);
         line("highest voltage", "", f.highest, 3, 1.0);
         line("highest loading", " %", f.loading, 0, 100.0);
+        if let Some(measured) = measured.iter().find(|m| m.future == f.future && m.year == f.year) {
+            lasts(&mut text, measured);
+        }
     }
     text
 }
@@ -262,6 +414,13 @@ pub fn street(street: &Street) -> String {
         counted(street.judged.len(), "low-voltage node", "low-voltage nodes"),
         counted(street.unrated.len(), "line", "lines"),
     );
+    if let Some(source) = street.model.sources.iter().find(|s| s.status) {
+        let _ = write!(
+            text,
+            "\nMedium voltage from the grid file: {:.1} % at every moment, unless the study states it.",
+            source.u_ref_pu * 100.0
+        );
+    }
     let [heat_pumps, cars, solar] = Device::ALL.map(|d| street.have(d));
     if heat_pumps + cars + solar + street.roofs() > 0 {
         let _ = write!(
@@ -270,7 +429,9 @@ pub fn street(street: &Street) -> String {
             street.roofs()
         );
     }
-    if !street.filled.is_empty() {
+    if street.four_wire() {
+        text.push_str("\nFour-wire: voltages against the neutral, which one-phase loads raise.");
+    } else if !street.filled.is_empty() {
         let _ = write!(
             text,
             "\n{} cables get their zero-sequence impedance from the stated neutral.",

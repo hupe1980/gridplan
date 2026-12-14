@@ -1,6 +1,6 @@
 +++
 title = "Get started"
-description = "Install gridplan, answer an invented street and change a figure. It takes a few minutes."
+description = "Install gridplan, answer an invented street with the demonstration, and change a growth figure. It takes a few minutes."
 weight = 1
 [extra]
 group = "Use"
@@ -14,13 +14,13 @@ With Homebrew, on macOS with Apple silicon or on Linux:
 $ brew install hupe1980/tap/gridplan
 ```
 
-Anywhere else, from [crates.io](https://crates.io/crates/gridplan) with Rust 1.88 or later:
+Anywhere else, Windows included, from [crates.io](https://crates.io/crates/gridplan) with Rust 1.88 or later:
 
 ```console
 $ cargo install gridplan --locked
 ```
 
-Either way it is one program, `gridplan`, that needs nothing else at run time. Binaries for each release are
+Either way you get one program, `gridplan`, that needs nothing else at run time. Binaries for each release are
 also on [GitHub](https://github.com/hupe1980/gridplan/releases).
 
 ## Run the demonstration
@@ -34,18 +34,23 @@ First: too low voltage at node 124, on a cold day around 18:20, in 145 futures.
 Cheapest that holds until 2045: Kabel und Trafo.
 ```
 
-The folder `musterstrasse` now holds three files:
+The demonstration writes an invented street, Musterstraße, to the folder `musterstrasse` and answers it:
 
 | File | What it is |
 |---|---|
 | `street.json` | The grid: 50 connections, 55 homes, one transformer of 250 kVA |
 | `study.toml` | What is assumed, with sources, and four fixes |
-| `study.html` | The report. Open it in a browser |
+| `study.html` | The report. Open it in a browser; it needs no connection |
+
+The answer reads: the street holds until 2030. In 2035 more than the accepted 10 % of futures break a limit,
+first the voltage at the end of a feeder on a winter evening. Of the four fixes, a second cable together with a
+transformer of 400 kVA is the cheapest that holds until 2045. [The study file](@/docs/study.md) explains every line
+of `study.toml`.
 
 ## Change a figure
 
-Open `study.toml`, set `share = { 2026 = 0.10, 2030 = 0.35, 2045 = 0.90 }` of the cars to a lower
-figure for 2045, and write the report again:
+Open `study.toml`. Under `[growth.car]` it says `share = { 2026 = 0.10, 2030 = 0.35, 2045 = 0.90 }`: the share of
+homes with an electric car in each year. Lower the figure for 2045 and write the report again:
 
 ```console
 $ gridplan report musterstrasse/study.toml

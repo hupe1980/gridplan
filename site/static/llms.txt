@@ -7,13 +7,16 @@
 
 - Install: `brew install hupe1980/tap/gridplan`, or `cargo install gridplan --locked` (Rust 1.88 or later); the libraries `gridplan-core`, `gridplan-events` and `gridplan-service` are on crates.io, their API on docs.rs.
 - Audience: planners at distribution system operators, municipal utilities and engineering consultancies.
+- Languages: the documentation is in English and German (https://hupe1980.github.io/gridplan/de/docs/, the same pages under /de/); the report and the desk are in German, the command line in English.
 - Method: a probabilistic (Monte Carlo) hosting capacity analysis; every drawn future is judged with three-phase, unbalanced power flows.
 - Form: a command line program, a Rust library (`gridplan-core`) and a service with a web page, REST and MCP (`gridpland`). Licence: MIT or Apache-2.0.
-- Input: a grid as pandapower's JSON, a folder of SimBench's CSV tables, or gridflow's JSON, and a study in TOML.
+- Input: a grid as pandapower's JSON, a folder of SimBench's CSV tables, or gridflow's JSON, and a study in TOML. Elements keep the names the export gives them.
 - Output: text, JSON, or an HTML report in German that calculates again in the browser. For a folder of streets: which breaks first, and what has to be built by period (transformers, metres of cable, costs), as HTML and CSV.
 - Reproducible: the same grid, study and seed give the same result to the last bit on every platform and in the browser.
 - It plans only: it controls no device and monitors no grid. Low voltage; each street is judged alone.
-- It has not been compared with the measured voltage of a real street.
+- Status: experimental. It has not been compared with the measured voltage of a real street, and a rising neutral is seen only where a study states the earthing at a home (`[earthing]`, four-wire).
+- How long: for the first year that breaks, 20 broken futures are calculated at every 10-minute step: how long a limit stays broken, and EN 50160's weekly test.
+- Scenarios: a share of cars that waits for a cheap tariff window and starts together, beside charging on arrival.
 
 ## Documentation
 
@@ -25,8 +28,8 @@
 - [gridpland](https://hupe1980.github.io/gridplan/docs/service/): the service for a team, its REST and MCP interface, access
 - [Command line](https://hupe1980.github.io/gridplan/docs/cli/): commands, exit codes, use from Rust
 - [Background](https://hupe1980.github.io/gridplan/docs/background/): voltage, loading, phases, § 14a and § 14d EnWG, glossary
-- [How it calculates](https://hupe1980.github.io/gridplan/docs/model/): futures, days, verdict, assumptions
-- [How it was checked](https://hupe1980.github.io/gridplan/docs/checks/): measured homes, SimBench, hand calculation
+- [How it calculates](https://hupe1980.github.io/gridplan/docs/model/): futures, days, verdict, how long it lasts, tariffs, assumptions
+- [How it was checked](https://hupe1980.github.io/gridplan/docs/checks/): status, measured homes, SimBench, hand calculation, what is not checked
 
 ## Machine-readable
 

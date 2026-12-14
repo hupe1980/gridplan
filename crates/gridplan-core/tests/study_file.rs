@@ -34,7 +34,7 @@ fn ten_planted_mistakes_are_named_with_their_place() {
         ("2124 = 6", "2124 = 0", "homes.count.2124"),
         ("2124 = 6", "9999 = 6", "homes.count.9999"),
         ("2030 = 0.30", "203 = 0.30", "growth.heat_pump.share"),
-        ("accept = 0.10", "acept = 0.10", "line 7"),
+        ("accept = 0.10", "acept = 0.10", "line 7, acept"),
     ] {
         assert!(demo::STUDY.contains(right), "{right}");
         let found = places(read(&demo::STUDY.replacen(right, wrong, 1), demo::STREET));
@@ -50,6 +50,21 @@ fn all_problems_are_reported_at_once() {
         .replace("\"2026-12\"", "\"soon\"");
     let expected = ["accept", "voltage.min", "growth.heat_pump.date", "growth.car.date", "growth.solar.date"];
     assert_eq!(places(Study::from_toml(&study)), expected);
+}
+
+#[test]
+fn a_value_of_the_wrong_kind_is_named_by_line_and_field_in_plain_words() {
+    let wrong = demo::STUDY.replacen("min = 0.90", "min = \"low\"", 1);
+    let problem = &Study::from_toml(&wrong).unwrap_err()[0];
+    let line = wrong.lines().position(|l| l.contains("\"low\"")).unwrap() + 1;
+    assert_eq!(problem.place.en, format!("line {line}, voltage.min"));
+    assert_eq!(problem.place.de, format!("Zeile {line}, voltage.min"));
+    assert_eq!(problem.message.en, "give a number, not text \"low\"");
+    assert_eq!(problem.message.de, "Gib eine Zahl an, nicht Text \"low\".");
+    let wrong = demo::STUDY.replacen("seed = ", "seed = 1.5 #", 1);
+    let problem = &Study::from_toml(&wrong).unwrap_err()[0];
+    assert!(problem.place.en.ends_with(", seed"), "{problem}");
+    assert_eq!(problem.message.de, "Gib eine ganze Zahl an, nicht 1.5.");
 }
 
 #[test]

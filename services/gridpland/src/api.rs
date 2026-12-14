@@ -24,6 +24,9 @@ type Shared = State<Arc<Planner>>;
 pub fn router(planner: Arc<Planner>) -> Router {
     Router::new()
         .route("/", get(shell))
+        .route("/streets", get(shell))
+        .route("/open", get(shell))
+        .route("/assumptions", get(shell))
         .route("/street/{file}", get(shell))
         .route("/assets/{file}", get(asset))
         .route("/openapi.json", get(described))

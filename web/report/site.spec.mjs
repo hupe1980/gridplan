@@ -7,7 +7,9 @@ import { extname } from "node:path";
 const base = "https://hupe1980.github.io/gridplan/";
 const root = new URL("../../site/public/", import.meta.url);
 const types = { ".html": "text/html", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".txt": "text/plain", ".xml": "text/xml" };
-const pages = ["", "docs/", ...readdirSync(new URL("docs", root), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `docs/${d.name}/`)];
+const docs = readdirSync(new URL("docs", root), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `docs/${d.name}/`);
+const english = ["", "docs/", ...docs];
+const pages = [...english, ...english.map((name) => `de/${name}`)];
 
 const file = (url) => {
   const path = url.slice(base.length).replace(/[?#].*/, "");
@@ -26,7 +28,8 @@ test.beforeEach(async ({ context }) => {
 test("every internal link and picture leads somewhere", async ({ page }) => {
   for (const name of pages) {
     const failed = [];
-    page.on("requestfailed", (request) => failed.push(request.url()));
+    // A request the next page cancels is no missing file; a missing one fails through the route.
+    page.on("requestfailed", (request) => request.failure()?.errorText.includes("ERR_ABORTED") || failed.push(request.url()));
     await page.goto(base + name);
     const links = await page.evaluate(() => [...document.querySelectorAll("[href], [src], [srcset]")].flatMap((e) => ["href", "src", "srcset"].map((a) => e.getAttribute(a)).filter(Boolean)).map((link) => new URL(link, location.href).href));
     for (const link of links.filter((link) => link.startsWith(base))) {
@@ -53,6 +56,21 @@ test("every page says what it is, once", async ({ page }) => {
     }
     expect(await page.locator('link[rel="canonical"]').getAttribute("href")).toBe(base + name);
     for (const data of await page.locator('script[type="application/ld+json"]').allTextContents()) JSON.parse(data);
+  }
+});
+
+test("every page exists in English and German, and each names the other", async ({ page }) => {
+  for (const name of pages) {
+    await page.goto(base + name);
+    const german = name.startsWith("de/");
+    const en = base + name.replace(/^de\//, "");
+    const de = base + (german ? name : `de/${name}`);
+    await expect(page.locator("html")).toHaveAttribute("lang", german ? "de" : "en");
+    for (const [lang, href] of [["en", en], ["de", de], ["x-default", en]]) {
+      await expect(page.locator(`link[rel="alternate"][hreflang="${lang}"]`), `${name} ${lang}`).toHaveAttribute("href", href);
+    }
+    await page.getByRole("navigation", { name: german ? "Hauptmenü" : "Main" }).getByRole("link", { name: german ? "English" : "Deutsch" }).click();
+    await expect(page).toHaveURL(german ? en : de);
   }
 });
 

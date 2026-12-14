@@ -1,7 +1,7 @@
-{% set docs = get_section(path="docs/_index.md") %}
-<nav class="side" aria-label="Documentation">
+{% if lang == config.default_language %}{% set docs = get_section(path="docs/_index.md") %}{% else %}{% set docs = get_section(path="docs/_index." ~ lang ~ ".md") %}{% endif %}
+<nav class="side" aria-label="{{ trans(key='docs', lang=lang) }}">
 {% for group in ["Use", "Understand"] %}
-<h2>{{ group }}</h2>
+<h2>{{ trans(key=group, lang=lang) }}</h2>
 <ul>{% for other in docs.pages %}{% if other.extra.group == group %}<li><a href="{{ other.permalink | safe }}"{% if page and other.permalink == page.permalink %} aria-current="page"{% endif %}>{{ other.title }}</a></li>{% endif %}{% endfor %}</ul>
 {% endfor %}
 </nav>

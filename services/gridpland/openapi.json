@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "gridpland",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A folder of streets, kept answered. The same answers as `gridplan area` and `gridplan run`."
  },
  "paths": {
@@ -792,9 +792,136 @@
      "years",
      "accept",
      "voltage",
-     "growth"
+     "growth",
+     "four_wire"
     ],
     "properties": {
+     "medium_voltage": {
+      "type": "object",
+      "description": "Medium voltage by season, if stated: winter, summer, source, date.",
+      "required": [
+       "winter",
+       "summer",
+       "source",
+       "date"
+      ],
+      "properties": {
+       "winter": {
+        "type": "number"
+       },
+       "summer": {
+        "type": "number"
+       },
+       "source": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      }
+     },
+     "loading": {
+      "type": "object",
+      "description": "The loading allowed, if stated: transformer, cable, source, date.",
+      "required": [
+       "transformer",
+       "cable",
+       "source",
+       "date"
+      ],
+      "properties": {
+       "transformer": {
+        "type": "number"
+       },
+       "cable": {
+        "type": "number"
+       },
+       "source": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      }
+     },
+     "feed_in": {
+      "type": "object",
+      "description": "The cap on new solar systems' feed-in, if stated: solar, source, date.",
+      "required": [
+       "solar",
+       "source",
+       "date"
+      ],
+      "properties": {
+       "solar": {
+        "type": "number"
+       },
+       "years": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "For how many years after it arrives a system stays capped; without it, for good."
+       },
+       "source": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      }
+     },
+     "reactive": {
+      "type": "object",
+      "description": "The reactive power of new solar systems, if stated: solar (cos φ at rated power), source, date.",
+      "required": [
+       "solar",
+       "source",
+       "date"
+      ],
+      "properties": {
+       "solar": {
+        "type": "number"
+       },
+       "source": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      }
+     },
+     "tariff": {
+      "type": "object",
+      "description": "Cars that wait for a cheap window, if stated.",
+      "required": [
+       "share",
+       "from",
+       "spread",
+       "source",
+       "date"
+      ],
+      "properties": {
+       "share": {
+        "type": "number"
+       },
+       "from": {
+        "type": "string"
+       },
+       "spread": {
+        "type": "number"
+       },
+       "source": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      }
+     },
+     "four_wire": {
+      "type": "boolean",
+      "description": "Whether the streets are calculated four-wire."
+     },
      "years": {
       "type": "array",
       "items": {
@@ -1141,10 +1268,13 @@
      "transformers",
      "fixes",
      "cheapest",
+     "longest",
      "versions",
      "roofs",
      "filled",
-     "not_judged"
+     "not_judged",
+     "names",
+     "lasting"
     ],
     "properties": {
      "verdict": {
@@ -1191,6 +1321,126 @@
        "cable": {
         "type": "object"
        },
+       "medium_voltage": {
+        "type": "object",
+        "description": "Medium voltage where it feeds the street, relative to rated, on the cold days (winter) and the clear day (summer), 0.9 to 1.1, with source and date. Without it, the grid file's source voltage.",
+        "required": [
+         "winter",
+         "summer",
+         "source",
+         "date"
+        ],
+        "properties": {
+         "winter": {
+          "type": "number"
+         },
+         "summer": {
+          "type": "number"
+         },
+         "source": {
+          "type": "string"
+         },
+         "date": {
+          "type": "string"
+         }
+        }
+       },
+       "loading": {
+        "type": "object",
+        "description": "The highest loading for ten minutes relative to the rating, for transformers and cables, 0.5 to 2, with source and date. Without it, 1.",
+        "required": [
+         "transformer",
+         "cable",
+         "source",
+         "date"
+        ],
+        "properties": {
+         "transformer": {
+          "type": "number"
+         },
+         "cable": {
+          "type": "number"
+         },
+         "source": {
+          "type": "string"
+         },
+         "date": {
+          "type": "string"
+         }
+        }
+       },
+       "feed_in": {
+        "type": "object",
+        "description": "A cap on what new solar systems send into the street at their connection, relative to their rated power, 0 to 1, with source and date. Without it, they feed in all they make.",
+        "required": [
+         "solar",
+         "source",
+         "date"
+        ],
+        "properties": {
+         "solar": {
+          "type": "number"
+         },
+         "years": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "For how many years after it arrives a system stays capped; without it, for good."
+         },
+         "source": {
+          "type": "string"
+         },
+         "date": {
+          "type": "string"
+         }
+        }
+       },
+       "reactive": {
+        "type": "object",
+        "description": "The reactive power new solar systems draw by the cos φ(P) characteristic of VDE-AR-N 4105: none up to half their rated power, then a straight line to the cos φ given at rated power, 0.8 to 1, with source and date. Without it, they draw none.",
+        "required": [
+         "solar",
+         "source",
+         "date"
+        ],
+        "properties": {
+         "solar": {
+          "type": "number"
+         },
+         "source": {
+          "type": "string"
+         },
+         "date": {
+          "type": "string"
+         }
+        }
+       },
+       "earthing": {
+        "type": "object",
+        "description": "The street four-wire, TN-C-S: the earthing resistance at every home in ohms, at the transformer (solid without it), the earth's resistivity in Ω·m (100 without it), source and date. Needs cable.",
+        "required": [
+         "customer_ohm",
+         "source",
+         "date"
+        ],
+        "properties": {
+         "customer_ohm": {
+          "type": "number"
+         },
+         "transformer_ohm": {
+          "type": "number"
+         },
+         "earth_ohm_m": {
+          "type": "number"
+         },
+         "source": {
+          "type": "string"
+         },
+         "date": {
+          "type": "string"
+         }
+        }
+       },
        "homes": {
         "type": "object"
        },
@@ -1212,6 +1462,34 @@
        },
        "decision": {
         "$ref": "#/components/schemas/Decision"
+       },
+       "tariff": {
+        "type": "object",
+        "description": "Cars that wait for a cheap window: the share that waits, when it opens (HH:MM), over how many minutes their starts spread, source and date.",
+        "required": [
+         "share",
+         "from",
+         "spread",
+         "source",
+         "date"
+        ],
+        "properties": {
+         "share": {
+          "type": "number"
+         },
+         "from": {
+          "type": "string"
+         },
+         "spread": {
+          "type": "integer"
+         },
+         "source": {
+          "type": "string"
+         },
+         "date": {
+          "type": "string"
+         }
+        }
        }
       }
      },
@@ -1254,6 +1532,17 @@
        }
       ]
      },
+     "longest": {
+      "description": "Where no fix holds to the last year: the one with a cost that holds longest.",
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "versions": {
       "$ref": "#/components/schemas/Versions"
      },
@@ -1274,6 +1563,23 @@
        "type": "integer"
       },
       "description": "Lines without a rating."
+     },
+     "names": {
+      "type": "object",
+      "description": "The names the export gives the grid's elements, by id; empty for gridflow's JSON and in a report without the grid.",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "lasting": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Lasting"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -1444,6 +1750,7 @@
      "homes",
      "verdict",
      "transformer",
+     "named",
      "cheapest",
      "hints",
      "like",
@@ -1467,6 +1774,17 @@
      "transformer": {
       "type": "boolean",
       "description": "Whether the element that breaks first is a transformer."
+     },
+     "named": {
+      "description": "The name the export gives the element that breaks first.",
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "cheapest": {
       "anyOf": [
@@ -1654,7 +1972,7 @@
      },
      "decided": {
       "type": "boolean",
-      "description": "Whether somebody decided it. Otherwise it is the cheapest that lasts."
+      "description": "Whether somebody decided it. Otherwise it is the cheapest that lasts, or where none lasts the one that holds longest; ends then says so."
      },
      "year": {
       "type": "integer",
@@ -1871,6 +2189,48 @@
      "holding": {
       "type": "integer",
       "description": "Those that hold to the end, whatever year or period is chosen."
+     }
+    }
+   },
+   "Lasting": {
+    "type": "object",
+    "description": "How long a limit stays broken in the first year that does not hold, from up to 20 broken futures with the lowest numbers, each calculated at every 10-minute step with the full power flow.",
+    "required": [
+     "year",
+     "futures",
+     "longest",
+     "en50160",
+     "passing"
+    ],
+    "properties": {
+     "year": {
+      "type": "integer"
+     },
+     "futures": {
+      "type": "integer",
+      "description": "Futures calculated."
+     },
+     "longest": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "The longest time in minutes a limit stays broken without a break: in the middle future and at most."
+     },
+     "en50160": {
+      "type": "integer",
+      "description": "Futures whose voltage passes EN 50160's weekly test: 95 % of each season's 10-minute values within 0.90 to 1.10, all within 0.85 to 1.10."
+     },
+     "passing": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "The share of all broken futures that would pass the weekly test, as en50160 of futures fits it at 95 % (Clopper & Pearson)."
      }
     }
    }

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Problem } from "./words";
+import { number, type Problem } from "./words";
 
 /** A filled dot holds, an open ring breaks: the same marks as in the report. */
 export function Dot({ holds, label }: { holds: boolean; label?: string }) {
@@ -72,6 +72,84 @@ export function Note({ children }: { children: ReactNode }) {
     <p className="note" role="status">
       {children}
     </p>
+  );
+}
+
+/** The places of the desk: what the area holds, the streets to work through, what a person has to
+ * settle before it is counted, and what every answer assumes. */
+export type View = "overview" | "streets" | "open" | "assumptions";
+export const PATHS: Record<View, string> = {
+  overview: "/",
+  streets: "/streets",
+  open: "/open",
+  assumptions: "/assumptions",
+};
+export const viewOf = (path: string): View | undefined =>
+  (Object.entries(PATHS) as [View, string][]).find(([, at]) => at === path)?.[0];
+
+type Bar = {
+  here?: View;
+  /** The choice to keep when going elsewhere, such as `?find=dorf`. */
+  kept: string;
+  counts?: { streets: number; open: number };
+  /** Goes to a place without loading the page again; without it, a link loads it. */
+  go?: (view: View) => void;
+  /** The search, where the page answers it as one types; without it, a search opens the streets. */
+  find?: { value: string; set: (text: string) => void; scope?: string };
+};
+
+/** The bar above every page: where a planner can go, with what waits there, and the search. */
+export function Bar({ here, kept, counts, go, find }: Bar) {
+  const tab = (view: View, name: string, count?: number) => (
+    <a
+      href={PATHS[view] + kept}
+      aria-current={here === view ? "page" : undefined}
+      onClick={(event) => {
+        if (!go || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        go(view);
+      }}
+    >
+      {name}
+      {count !== undefined && " "}
+      {count !== undefined && (
+        <span className={view === "open" && count ? "count due" : "count"}>{number(count)}</span>
+      )}
+    </a>
+  );
+  return (
+    <header className="bar">
+      <a className="brand" href="/">
+        gridplan
+      </a>
+      <nav aria-label="Bereiche">
+        {tab("overview", "Überblick")}
+        {tab("streets", "Straßen", counts?.streets)}
+        {tab("open", "Zu klären", counts?.open)}
+        {tab("assumptions", "Annahmen")}
+      </nav>
+      {find ? (
+        <p className="find">
+          <input
+            type="search"
+            aria-label="Straße oder Teil des Namens suchen"
+            placeholder="Straße oder Bezirk suchen"
+            value={find.value}
+            onChange={(event) => find.set(event.target.value)}
+          />
+          {find.scope && <span aria-live="polite">{find.scope}</span>}
+        </p>
+      ) : (
+        <form className="find" action="/streets">
+          <input
+            type="search"
+            name="find"
+            aria-label="Straße oder Teil des Namens suchen"
+            placeholder="Straße oder Bezirk suchen"
+          />
+        </form>
+      )}
+    </header>
   );
 }
 

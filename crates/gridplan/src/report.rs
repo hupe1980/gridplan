@@ -34,6 +34,10 @@ pub fn page(outcome: &Outcome, grid: Option<&str>) -> Result<String, Error> {
     for fix in outcome["fixes"].as_array_mut().into_iter().flatten() {
         round(&mut fix["findings"]);
     }
+    // The names of a grid may be addresses: a report without the grid holds none of them.
+    if grid.is_none() {
+        outcome["names"] = json!({});
+    }
     written(&outcome, grid)
 }
 
@@ -178,6 +182,33 @@ fn allowed(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use gridplan_core::{RunOptions, Street, Study, demo, run};
+
+    /// The data a page holds.
+    fn data(page: &str) -> Value {
+        let packed = STANDARD.decode(page.split_once(DATA).unwrap().1.split_once('<').unwrap().0).unwrap();
+        let mut bytes = Vec::new();
+        GzDecoder::new(packed.as_slice()).read_to_end(&mut bytes).unwrap();
+        serde_json::from_slice(&bytes).unwrap()
+    }
+
+    #[test]
+    fn a_page_without_the_grid_holds_no_names_of_its_elements() {
+        let study = Study::from_toml(
+            &demo::STUDY.replace("years = [2026, 2030, 2035, 2040, 2045]", "years = [2045]"),
+        )
+        .unwrap();
+        let study = Study { fix: Vec::new(), decision: None, ..study };
+        let mut street = Street::new(demo::STREET, &study).unwrap();
+        street.names.insert(124, "Hauptstraße 12".into());
+        let outcome = run(&street, &study, &RunOptions::default()).unwrap();
+        let with = data(&page(&outcome, Some(demo::STREET)).unwrap());
+        assert_eq!(with["outcome"]["names"]["124"], "Hauptstraße 12");
+        let without = page(&outcome, None).unwrap();
+        assert_eq!(data(&without)["outcome"]["names"], json!({}));
+    }
+
     #[test]
     fn the_page_begins_with_the_mark_and_its_parts_end_no_element() {
         assert!(super::PAGE.starts_with(super::MARK) && super::AREA_PAGE.starts_with(super::MARK));

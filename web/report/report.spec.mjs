@@ -30,6 +30,11 @@ test("the stored answer stands at once, without a network", async ({ page }) => 
   await expect(page.locator("#compare")).toContainText("baut nichts");
   await expect(page.locator("#rests")).toContainText("Kabel und Trafo: 78.000 € aus 320 m Kabel zu je 150 €, Trafo 400 kVA 30.000 €.");
   await expect(page.locator("#rests")).toContainText("Regelbarer Trafo: 37.500 € aus Trafo 400 kVA 30.000 €, Regelung 7.500 €.");
+  const { futures, longest: [middle, most] } = outcome.lasting;
+  await expect(page.locator("#lasting")).toContainText(`Am Stück reißt eine Grenze typisch ${middle} Minuten, höchstens ${most} Minuten: ${futures} gerissene Zukünfte`);
+  await expect(page.locator("#lasting")).toContainText("Wochenprüfung der EN 50160");
+  await expect(page.locator("#lasting")).toContainText(/Unter allen gerissenen Zukünften wären es \d+ % bis \d+ %\./);
+  await expect(page.locator("#rests")).toContainText("ein lineares Modell");
   await expect(page.locator("#decided")).toBeHidden();
   await expect(page.locator("#holds-grid")).toContainText("enthält das Netz");
   expect(await page.evaluate(() => performance.now())).toBeLessThan(3_000);
@@ -44,12 +49,19 @@ test("a changed assumption is calculated here, and the same study gives the same
   }, value);
   const began = Date.now();
   await share("22");
-  // No old number while the new ones are drawn.
-  await expect(page.locator("#answer")).toHaveText("Wird neu gerechnet …");
+  // The old answer stays in place, dimmed and marked busy, while the new one is drawn.
+  await expect(page.locator("#top")).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("#was")).toHaveText("Rechnet neu …");
+  await expect(page.locator("#top")).toHaveAttribute("aria-busy", "false");
   await expect(page.locator("#answer")).toHaveText(/^Die Straße hält bis /);
+  // Beside it, the count against the file's.
+  await expect(page.locator("#was")).toHaveText(/^2035 reißen \d+ statt \d+ von 500 Zukünften\.$/);
   console.log(`recalculated in ${((Date.now() - began) / 1000).toFixed(1)} s`);
   await expect(page.locator("#changes")).toContainText("E-Autos 2045 22 % statt 90 %");
   await expect(page.locator("#toml")).toContainText("[growth.car]\nshare = { 2026 = 0.1");
+  // How long is asked once the street's verdict stands, for the changed study.
+  await expect.poll(() => page.evaluate(() => view.lasting?.futures ?? 0), { timeout: 60_000 }).toBeGreaterThan(0);
+  await expect(page.locator("#lasting")).toContainText("Wochenprüfung der EN 50160");
   // Fewer cars, so the last year breaks less often.
   const [now, before] = await page.evaluate(() => [view, stored].map(({ runs }) => runs[0].verdict.years[4]));
   expect(now.broken / now.futures).toBeLessThan(0.95 * (before.broken / before.futures));
@@ -67,8 +79,43 @@ test("a changed assumption is calculated here, and the same study gives the same
     view = { ...view, study: { ...study, seed: 99 } };
     return void calculate(study);
   });
+  await expect(page.locator("#top")).toHaveAttribute("aria-busy", "false");
   await expect(page.locator("#answer")).toHaveText(answer);
   expect(await counts(page)).toEqual(expected);
+});
+
+test("a cap on new solar systems can be asked, and the lines to paste say so", async ({ page }) => {
+  await open(page, "study.html");
+  await page.locator("#feed").evaluate((input) => {
+    input.value = "50";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(page.locator("#changes")).toContainText("neue Solaranlagen speisen höchstens 50 % ein statt alles");
+  await expect(page.locator("#top")).toHaveAttribute("aria-busy", "false", { timeout: 90_000 });
+  await expect(page.locator("#toml")).toContainText('[feed_in]\nsolar = 0.5\nsource = ""\ndate = ""');
+  expect(await page.evaluate(() => view.study.feed_in.source)).toBe("Was wäre, wenn im Bericht");
+});
+
+test("the reactive power of new solar systems can be asked, and the lines to paste say so", async ({ page }) => {
+  await open(page, "study.html");
+  await page.locator("#cos").evaluate((input) => {
+    input.value = "90";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(page.locator("#changes")).toContainText("neue Solaranlagen bei Nennleistung mit cos φ 0,90 statt 1");
+  await expect(page.locator("#top")).toHaveAttribute("aria-busy", "false", { timeout: 90_000 });
+  await expect(page.locator("#toml")).toContainText('[reactive]\nsolar = 0.9\nsource = ""\ndate = ""');
+  expect(await page.evaluate(() => view.study.reactive.source)).toBe("Was wäre, wenn im Bericht");
+});
+
+test("the sections are one click away, and stay in reach while reading", async ({ page }) => {
+  await open(page, "study.html");
+  const toc = page.getByRole("navigation", { name: "Abschnitte" });
+  await toc.getByRole("link", { name: "Grundlagen" }).click();
+  await expect(page.locator("#rests-title")).toBeInViewport();
+  await expect(toc).toBeInViewport();
+  await toc.getByRole("link", { name: "Antwort" }).click();
+  await expect(page.locator("#answer")).toBeInViewport();
 });
 
 test("only the accepted share changes: the drawn futures are kept", async ({ page }) => {
@@ -84,9 +131,27 @@ test("a future keeps its number in every cell and shows the street", async ({ pa
   await expect(page.locator("#story")).toContainText("Das hält nicht: zu niedrige Spannung.");
   expect(await page.locator("#compare circle.mark").count()).toBe(expected.length);
   await expect(page.locator("#street-plot polyline")).toHaveCount(3);
+  await expect(page.locator("#street-plot circle.mark")).toHaveCount(1);
+  await expect(page.locator("#street-plot text", { hasText: /^Knoten \d+$/ })).toHaveCount(1);
   const number = Number(await page.locator("#future").inputValue());
   const finding = outcome.findings.find((f) => f.future === number && f.year === 2035);
   await expect(page.locator("#story")).toContainText(`${finding.heat_pumps} Wärmepumpen, ${finding.cars} E-Autos`);
+  await expect(page.locator("#story")).toContainText("Jeder Zehn-Minuten-Schritt durchgerechnet: zu niedrige Spannung");
+  await expect(page.locator("#story")).toContainText("Wochenprüfung der EN 50160");
+  // A number outside the shown futures says so.
+  await page.locator("#future").fill("400");
+  await expect(page.locator("#future")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#story")).toContainText("Gezeigt sind die Zukünfte 1 bis 100");
+  await page.locator("#future").fill(String(number));
+  await expect(page.locator("#future")).toHaveAttribute("aria-invalid", "false");
+  // Opened on its own, a report has no way back to an area.
+  await expect(page.locator("#back")).toBeHidden();
+  // A click between dots chooses the year and keeps the future.
+  const other = page.locator("#compare button[data-row='0'][data-year='0'] svg");
+  const box = await other.boundingBox();
+  await other.click({ position: { x: (8 / 160) * box.width, y: (8.5 / 41) * box.height } });
+  await expect(page.locator("#compare button[data-row='0'][data-year='0']")).toHaveAttribute("aria-pressed", "true");
+  expect(Number(await page.locator("#future").inputValue())).toBe(number);
 });
 
 test("the comparison works by keyboard", async ({ page }) => {
@@ -123,6 +188,11 @@ test("names are text, and no script runs but the page's own", async ({ page }) =
   await expect(page.locator("img")).toHaveCount(0);
   expect(await page.title()).toContain("<img src=x");
   await expect(page.locator("#compare")).toContainText("</script><img src=x onerror=");
+  await expect(page.locator("#rests")).toContainText("Vieradrig, TN-C-S");
+  await expect(page.locator("#rests")).toContainText("über 10 Ω geerdet");
+  await expect(page.locator("#rests")).toContainText("am Trafo fest; Erde von 100 Ω·m.");
+  await page.locator("#worst").click();
+  await expect(page.locator("#story")).toContainText("Der Neutralleiter steigt gegen Erde auf höchstens");
   expect(heard).toEqual([]);
   // Even a script that got in would be refused.
   await page.evaluate(() => {

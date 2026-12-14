@@ -1,28 +1,28 @@
 {% extends "base.html" %}
-{% block title %}gridplan: until when does a low-voltage street hold?{% endblock %}
-{% block og_title %}Until when does this street hold?{% endblock %}
+{% block title %}{{ trans(key="home_title", lang=lang) }}{% endblock %}
+{% block og_title %}{{ trans(key="hero", lang=lang) }}{% endblock %}
 {% block kind %}website{% endblock %}
 {% block data %}
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[
-{"@type":"SoftwareApplication","name":"gridplan","description":{{ config.description | json_encode | safe }},"url":{{ config.base_url | json_encode | safe }},"applicationCategory":"EngineeringApplication","operatingSystem":"macOS, Linux, Windows","license":["https://spdx.org/licenses/MIT.html","https://spdx.org/licenses/Apache-2.0.html"],"isAccessibleForFree":true,"downloadUrl":{{ config.extra.crate | json_encode | safe }},"installUrl":{{ get_url(path='@/docs/start.md') | json_encode | safe }},"softwareHelp":{"@type":"CreativeWork","url":{{ get_url(path='@/docs/_index.md') | json_encode | safe }}},"sameAs":[{{ config.extra.repository | json_encode | safe }},{{ config.extra.crate | json_encode | safe }}],"programmingLanguage":"Rust","featureList":["Probabilistic (Monte Carlo) hosting capacity of low-voltage streets","Three-phase unbalanced power flow of every future","Heat pumps, electric cars and solar arriving year by year","Second cable, larger or regulated transformer and § 14a EnWG control compared with costs","Reads pandapower JSON, SimBench CSV and gridflow JSON","Offline HTML report that calculates again in the browser","Many streets: which breaks first and what to build by period"],"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"screenshot":{{ get_url(path='shots/report-light.webp') | json_encode | safe }}},
-{"@type":"WebSite","name":"gridplan","url":{{ config.base_url | json_encode | safe }},"inLanguage":"en"},
+{"@type":"SoftwareApplication","name":"gridplan","description":{{ config.description | json_encode | safe }},"url":{{ config.base_url | json_encode | safe }},"applicationCategory":"EngineeringApplication","operatingSystem":"macOS, Linux, Windows","license":["https://spdx.org/licenses/MIT.html","https://spdx.org/licenses/Apache-2.0.html"],"isAccessibleForFree":true,"downloadUrl":{{ config.extra.crate | json_encode | safe }},"installUrl":{{ get_url(path='@/docs/start.md') | json_encode | safe }},"softwareHelp":{"@type":"CreativeWork","url":{{ get_url(path='@/docs/_index.md') | json_encode | safe }}},"sameAs":[{{ config.extra.repository | json_encode | safe }},{{ config.extra.crate | json_encode | safe }}],"programmingLanguage":"Rust","featureList":[{% for n in [1,2,3,4,5,6,7] %}{{ trans(key="feature" ~ n, lang=lang) | json_encode | safe }}{% if not loop.last %},{% endif %}{% endfor %}],"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"screenshot":{{ get_url(path='shots/report-light.webp') | json_encode | safe }}},
+{"@type":"WebSite","name":"gridplan","url":{{ get_url(path="@/_index.md") | json_encode | safe }},"inLanguage":{{ lang | json_encode | safe }}},
 {"@type":"FAQPage","mainEntity":[{% for q in section.extra.faq %}{"@type":"Question","name":{{ q.ask | json_encode | safe }},"acceptedAnswer":{"@type":"Answer","text":{{ q.answer | json_encode | safe }}}}{% if not loop.last %},{% endif %}{% endfor %}]}]}</script>
 {% endblock %}
 {% block main %}
 <div class="landing">
 <section class="hero">
 <div>
-<h1>Until when does this street hold?</h1>
-<p class="lead">Heat pumps, electric cars and solar arrive one home at a time, and nobody knows in which. gridplan tells you until which year your low-voltage grid holds, what breaks first, and which fix is the cheapest that lasts.</p>
-<p class="actions"><a class="button" href="{{ get_url(path='demo.html') | safe }}">Open a live report</a><a class="button quiet" href="{{ get_url(path='@/docs/start.md') | safe }}">Get started</a></p>
+<h1>{{ trans(key="hero", lang=lang) }}</h1>
+<p class="lead">{{ trans(key="lead", lang=lang) }}</p>
+<p class="actions"><a class="button" href="{{ get_url(path='demo.html') | safe }}">{{ trans(key="open_report", lang=lang) }}</a><a class="button quiet" href="{{ get_url(path='@/docs/start.md') | safe }}">{{ trans(key="start", lang=lang) }}</a></p>
 <p class="install"><code>brew install hupe1980/tap/gridplan</code></p>
-<p class="note">Open source, MIT or Apache-2.0. Runs on your machine: no account, no upload.</p>
+<p class="note">{{ trans(key="note", lang=lang) }} <a href="{{ get_url(path='@/docs/checks.md') | safe }}#status">{{ trans(key="experimental", lang=lang) }}</a>.</p>
 </div>
 {% include "partials/dots.html" %}
 </section>
 {{ section.content | safe }}
-<section aria-labelledby="questions"><h2 id="questions">Questions</h2>
+<section aria-labelledby="questions"><h2 id="questions">{{ trans(key="questions", lang=lang) }}</h2>
 <div class="faq">{% for q in section.extra.faq %}<details><summary>{{ q.ask }}</summary><p>{{ q.answer }}</p></details>{% endfor %}</div></section>
-<section class="end"><h2>Ask about your own street</h2><p>The demonstration takes a minute. Your own grid needs its export and your growth figures.</p><p class="actions"><a class="button" href="{{ get_url(path='@/docs/start.md') | safe }}">Get started</a><a class="button quiet" href="{{ get_url(path='@/docs/own-grid.md') | safe }}">Bring your own grid</a></p></section>
+<section class="end"><h2>{{ trans(key="end", lang=lang) }}</h2><p>{{ trans(key="end_text", lang=lang) }}</p><p class="actions"><a class="button" href="{{ get_url(path='@/docs/start.md') | safe }}">{{ trans(key="start", lang=lang) }}</a><a class="button quiet" href="{{ get_url(path='@/docs/own-grid.md') | safe }}">{{ trans(key="own", lang=lang) }}</a></p></section>
 </div>
 {% endblock %}

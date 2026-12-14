@@ -49,7 +49,7 @@ async function answered(page: Page, desk: Desk) {
   page.on("request", (request) => {
     if (!request.url().startsWith(desk.url)) heard.push(request.url());
   });
-  await page.goto(desk.url);
+  await page.goto(`${desk.url}/streets`);
   await expect(page.locator("#order tbody tr")).toHaveCount(2);
   await expect(page.locator(".note")).toHaveCount(0);
   return heard;
@@ -57,7 +57,11 @@ async function answered(page: Page, desk: Desk) {
 
 test("streets appear in their order, and a name is never markup", async ({ page, desk }) => {
   const heard = await answered(page, desk);
+  await expect(page.locator(".bar [aria-current=page]")).toHaveText("Straßen 2");
+  await page.getByRole("link", { name: "Überblick" }).click();
+  await expect(page).toHaveURL(`${desk.url}/`);
   await expect(page.locator("h1")).toHaveText("2045 halten keine mehr von 2 Straßen.");
+  await page.goBack();
   await expect(page.locator("#order")).toContainText("<img src=x onerror");
   expect(await page.locator("img").count()).toBe(0);
   expect(heard).toEqual([]);
@@ -76,6 +80,8 @@ test("a saved study is answered again, a wrong one is not saved", async ({ page,
     "accept: Gib den Anteil der Zukünfte",
   );
   expect(readFileSync(join(desk.at, "study.toml"), "utf8")).toBe(text);
+  // The field the service names is marked.
+  await expect(page.getByLabel("Zugelassener Anteil")).toHaveAttribute("aria-invalid", "true");
 
   // Heat pumps and cars stay at a tenth of the homes: nothing breaks.
   const empty = text.replace(/2045 = 0\.[89]0/g, "2045 = 0.10").replace(/2030 = 0\.3[05]/g, "2030 = 0.10");
@@ -108,8 +114,9 @@ test("a text somebody else overtook is kept and not saved", async ({ page, desk 
 
 test("a year leads to its streets, to the next one and back", async ({ page, desk }) => {
   await answered(page, desk);
+  await page.getByRole("link", { name: "Überblick" }).click();
   await page.getByRole("button", { name: /^2045/ }).click();
-  await expect(page).toHaveURL(/\?year=2045$/);
+  await expect(page).toHaveURL(`${desk.url}/streets?year=2045`);
   await expect(page.locator("#order-title")).toHaveText("Alle Straßen · reißen zuerst 2045");
   await page.locator("#order tbody a").first().click();
   await expect(page.locator(".crumb")).toContainText("1 von 2");
@@ -117,7 +124,7 @@ test("a year leads to its streets, to the next one and back", async ({ page, des
   await expect(page.locator(".crumb")).toContainText("2 von 2");
   await expect(page.getByRole("link", { name: "Danach" })).toHaveCount(0);
   await page.getByRole("link", { name: "reißen zuerst 2045" }).click();
-  await expect(page).toHaveURL(`${desk.url}/?year=2045`);
+  await expect(page).toHaveURL(`${desk.url}/streets?year=2045`);
   await expect(page.locator("#order .left")).toContainText("zuletzt geöffnet");
 
   await page.getByRole("searchbox").fill("muster");
@@ -132,6 +139,19 @@ test("a figure is changed in the form and nothing else in the file", async ({ pa
   await answered(page, desk);
   await page.goto(`${desk.url}/street/study.toml`);
   const save = page.getByRole("button", { name: "Speichern und neu rechnen" });
+  await expect(save).toBeDisabled();
+  await page.getByLabel("Zugelassener Anteil").fill("120");
+  await expect(page.getByLabel("Zugelassener Anteil")).toHaveAttribute("aria-invalid", "true");
+  await page.getByLabel("Zugelassener Anteil").fill("12.5");
+  await expect(page.getByLabel("Zugelassener Anteil")).not.toHaveAttribute("aria-invalid");
+  // A changed text asks before the page is left; left anyway, the file is as it was.
+  let asked = false;
+  page.once("dialog", async (dialog) => {
+    asked = dialog.type() === "beforeunload";
+    await dialog.accept();
+  });
+  await page.reload();
+  expect(asked).toBe(true);
   await expect(save).toBeDisabled();
   await page.getByLabel("Zugelassener Anteil").fill("12.5");
   await page.getByLabel("E-Autos 2045").fill("40");
@@ -183,7 +203,7 @@ test("a decision is written, shown everywhere, changed and taken back", async ({
   await page.goto(desk.url);
   await expect(page.locator("#build tbody th")).toHaveText(["bis 2026", "2027 bis 2045", "nach 2045"]);
   await page.getByRole("button", { name: "nach 2045", exact: true }).click();
-  await expect(page).toHaveURL(/\?build=0$/);
+  await expect(page).toHaveURL(`${desk.url}/streets?build=0`);
   await expect(page.locator("#order tbody tr")).toHaveCount(1);
   await expect(page.locator("#order")).toContainText("beschlossen, ab 2046");
   await page.getByRole("button", { name: "nach 2045: aufheben" }).click();
@@ -206,14 +226,16 @@ test("open streets are worked through one after the other", async ({ page, desk 
   const text = readFileSync(join(desk.at, "study.toml"), "utf8");
   for (const name of ["Nord 1", "Nord 2", "Nord 3"])
     writeFileSync(join(desk.at, `${name}.toml`), text.replace('name = "Musterstraße"', `name = "${name}"`));
-  await page.goto(desk.url);
+  await page.goto(`${desk.url}/streets`);
   await expect(page.locator("#order tbody tr")).toHaveCount(5);
   await page.getByRole("searchbox").fill("nord");
-  await expect(page.locator(".scope")).toContainText("3 von 5 Straßen");
+  await expect(page.locator(".bar .find")).toContainText("3 von 5 Straßen");
+  // The overview keeps the search, and a period leads back to its streets.
+  await page.getByRole("link", { name: "Überblick" }).click();
   await page.getByRole("button", { name: "2027 bis 2045" }).click();
   await expect(page.locator("#order-title")).toBeInViewport();
   await page.getByRole("button", { name: "Noch zu entscheiden · 3" }).click();
-  await expect(page).toHaveURL(/\?find=nord&decided=false&build=2045$/);
+  await expect(page).toHaveURL(`${desk.url}/streets?find=nord&decided=false&build=2045`);
   await page.locator("#order tbody a").first().click();
   await page.getByRole("button", { name: "Kabel und Trafo beschließen" }).click();
   await expect(page.getByLabel("Warum diese?")).toBeFocused();
@@ -230,7 +252,7 @@ test("a building programme decides what was marked and names what it could not",
   const text = readFileSync(join(desk.at, "study.toml"), "utf8");
   for (const name of ["Nord 1", "Nord 2", "Nord 3"])
     writeFileSync(join(desk.at, `${name}.toml`), text.replace('name = "Musterstraße"', `name = "${name}"`));
-  await page.goto(`${desk.url}/?find=nord`);
+  await page.goto(`${desk.url}/streets?find=nord`);
   await expect(page.locator("#order tbody tr")).toHaveCount(3);
   await page.getByLabel("Alle auf dieser Seite markieren").check();
   await page.getByLabel("Nord 3 markieren").uncheck();
@@ -269,8 +291,8 @@ test("a programme takes all pages of a selection and can be stopped", async ({ p
   await page.route(/\/api\/v1\/area\?(?!.*limit=)/, (route) =>
     route.continue({ url: `${route.request().url()}&limit=2` }),
   );
-  await page.goto(`${desk.url}/?find=s%C3%BCd`);
-  await expect(page.locator(".scope")).toContainText("4 von 6 Straßen");
+  await page.goto(`${desk.url}/streets?find=s%C3%BCd`);
+  await expect(page.locator(".bar .find")).toContainText("4 von 6 Straßen");
   const form = page.locator(".programme");
   await page.getByLabel("Alle auf dieser Seite markieren").check();
   await expect(form).toContainText("2 Straßen markiert");
@@ -332,12 +354,31 @@ test("a programme takes all pages of a selection and can be stopped", async ({ p
 test("a grid without a study gets one that follows a street", async ({ page, desk }) => {
   await answered(page, desk);
   writeFileSync(join(desk.at, "Neubau.json"), readFileSync(join(desk.at, "street.json")));
+  // The bar counts what waits, and leads to it.
+  await page.getByRole("link", { name: "Zu klären 1" }).click();
+  await expect(page).toHaveURL(`${desk.url}/open`);
   await expect(page.getByRole("heading", { name: "1 Netz ohne Studie" })).toBeVisible();
   await page.getByLabel("Annahmen von").selectOption({ label: "Musterstraße" });
   await page.getByRole("button", { name: "Studie anlegen" }).click();
+  await expect(page.getByRole("heading", { name: "Nichts zu klären." })).toBeVisible();
+  await page.getByRole("link", { name: /^Straßen/ }).click();
   await expect(page.locator("#order")).toContainText("Neubau");
-  await expect(page.getByRole("heading", { name: "1 Netz ohne Studie" })).toHaveCount(0);
   expect(readFileSync(join(desk.at, "Neubau.toml"), "utf8")).toContain('like = "study.toml"');
+});
+
+test("the assumptions say what every answer rests on, and lead to where they are changed", async ({
+  page,
+  desk,
+}) => {
+  await answered(page, desk);
+  await page.getByRole("link", { name: "Annahmen" }).click();
+  await expect(page).toHaveURL(`${desk.url}/assumptions`);
+  await expect(page.locator("h1")).toHaveText("1 Straße rechnet mit denselben Annahmen, 1 mit anderen.");
+  await expect(page.locator(".assumed")).toContainText("Solaranlagen beziehen keine Blindleistung.");
+  await expect(page.locator(".assumed")).toContainText("Spannung 90 % bis 110 % der Nennspannung");
+  await expect(page.getByRole("region", { name: "Nicht mit denselben Annahmen" })).toContainText("trap");
+  await page.getByRole("region", { name: "Studien, denen andere folgen" }).getByRole("link").first().click();
+  await expect(page.locator(".crumb")).toBeVisible();
 });
 
 test("a street that follows another says so", async ({ page, desk }) => {
@@ -366,7 +407,8 @@ test("the report calculates and cannot call the service", async ({ page, desk })
     input.value = "20";
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await expect(page.locator("#answer")).toHaveText("Wird neu gerechnet …");
+  await expect(page.locator("#was")).toHaveText("Rechnet neu …");
+  await expect(page.locator("#top")).toHaveAttribute("aria-busy", "false");
   await expect(page.locator("#answer")).toHaveText(/^Die Straße hält /);
   const called = await page.evaluate(() =>
     fetch("/api/v1/area").then(
@@ -383,19 +425,25 @@ for (const colorScheme of ["light", "dark"] as const)
     const text = readFileSync(join(desk.at, "study.toml"), "utf8");
     writeFileSync(join(desk.at, "nord.toml"), text.replace('name = "Musterstraße"', 'name = "Nord"'));
     writeFileSync(join(desk.at, "Neubau.json"), readFileSync(join(desk.at, "street.json")));
-    await page.goto(desk.url);
+    await page.goto(`${desk.url}/streets`);
     await expect(page.locator("#order tbody tr")).toHaveCount(3);
-    for (const path of ["/", "/street/study.toml"])
+    for (const path of ["/", "/streets", "/open", "/assumptions", "/street/study.toml"])
       for (const width of [360, 1280]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(desk.url + path);
-        await expect(page.locator("#order")).toBeVisible();
         // With everything open that a click opens.
         if (path === "/") {
+          await expect(page.locator("#build")).toBeVisible();
+        } else if (path === "/assumptions") {
+          await expect(page.locator(".assumed")).toBeVisible();
+        } else if (path === "/open") {
           await expect(page.locator("#grids-title")).toBeVisible();
+        } else if (path === "/streets") {
+          await expect(page.locator("#order")).toBeVisible();
           await page.getByLabel("Nord markieren").check();
           await expect(page.locator(".programme")).toBeVisible();
         } else {
+          await expect(page.locator("#order")).toBeVisible();
           await page.getByRole("button", { name: "Maßnahme beschließen" }).click();
           await expect(page.getByLabel("Warum diese?")).toBeVisible();
         }

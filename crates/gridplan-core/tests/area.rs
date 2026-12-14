@@ -43,11 +43,14 @@ fn the_first_street_to_break_leads_and_its_costs_count_in_that_year() {
         assert_eq!(street.cheapest.as_ref().map(|f| &f.name), outcome.cheapest.as_ref());
     }
     assert_eq!(area.years.iter().map(|y| y.first).sum::<u32>(), 3);
-    let costs: f64 = area.streets.iter().filter_map(|s| Some(s.cheapest.as_ref()?.eur)).sum();
+    // A street without a fix that lasts counts with the one that holds longest.
+    let costs: f64 = area.streets.iter().filter_map(|s| Some(s.plan.as_ref()?.price.as_ref()?.eur)).sum();
     assert_eq!(area.years.iter().map(|y| y.eur).sum::<f64>(), costs);
-    let open = area.streets.iter().filter(|s| s.cheapest.is_none()).count() as u32;
-    assert!(open > 0);
-    assert_eq!(area.years.iter().map(|y| y.open).sum::<u32>(), open);
+    let longest = area.streets.iter().filter(|s| s.cheapest.is_none() && s.plan.is_some()).count();
+    assert!(longest > 0);
+    assert!(area.streets.iter().filter_map(|s| s.plan.as_ref()).any(|plan| plan.ends));
+    let open = area.streets.iter().filter(|s| s.plan.is_none() && s.verdict.first_break.is_some());
+    assert_eq!(area.years.iter().map(|y| y.open).sum::<u32>(), open.count() as u32);
     assert!(area.years.windows(2).all(|pair| pair[0].broken <= pair[1].broken));
 
     assert!(area.others.is_empty());

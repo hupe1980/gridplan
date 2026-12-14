@@ -16,7 +16,7 @@ export function Build({ periods, choice, choose }: Part) {
     <section aria-labelledby="build-title">
       <h2 id="build-title">Was muss gebaut werden?</h2>
       <p className="sub">
-        Je Straße die beschlossene Maßnahme, sonst die günstigste, die hält. Ein Zeitraum zeigt unten seine
+        Je Straße die beschlossene Maßnahme, sonst die günstigste, die hält. Ein Zeitraum öffnet seine
         Straßen. Mittelspannung, Hausanschlüsse und der Ersatz alter Anlagen fehlen.
       </p>
       <div className="frame">

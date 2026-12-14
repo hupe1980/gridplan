@@ -55,7 +55,7 @@ pub enum Request {
         /// The findings.
         findings: Vec<Finding>,
     },
-    /// The cheapest fix that holds to the last year.
+    /// The cheapest fix that holds to the last year, and where none does the one that holds longest.
     Cheapest {
         /// The study.
         study: Box<Study>,
@@ -77,6 +77,27 @@ pub enum Request {
         finding: Finding,
         /// The moment.
         at: Moment,
+    },
+    /// One future in one year at every step: how long each limit stays broken, and EN 50160.
+    Measure {
+        /// The study.
+        study: Box<Study>,
+        /// The fix.
+        fix: Option<usize>,
+        /// The nodes its second cables lead to by a rule, as `lay` said.
+        #[serde(default)]
+        cables: Vec<i64>,
+        /// The future.
+        future: u32,
+        /// The year.
+        year: u16,
+    },
+    /// How long a limit stays broken in the first year that does not hold, on the street as it is.
+    Lasting {
+        /// The study.
+        study: Box<Study>,
+        /// The street's findings so far.
+        findings: Vec<Finding>,
     },
 }
 
@@ -109,7 +130,9 @@ fn reply(opened: &mut Opened, request: Request) -> Result<serde_json::Value, Vec
     | Request::Futures { study, .. }
     | Request::Verdict { study, .. }
     | Request::Cheapest { study, .. }
-    | Request::Profile { study, .. }) = &request;
+    | Request::Profile { study, .. }
+    | Request::Measure { study, .. }
+    | Request::Lasting { study, .. }) = &request;
     let problems = study.problems();
     if !problems.is_empty() {
         return Err(problems);
@@ -137,11 +160,25 @@ fn reply(opened: &mut Opened, request: Request) -> Result<serde_json::Value, Vec
         }
         Request::Cheapest { study, without, fixes } => {
             let offers: Vec<_> = fixes.iter().map(|(verdict, eur)| (verdict, *eur)).collect();
-            serde_json::to_value(gridplan_core::cheapest(&study, &without, &offers))
+            let cheapest = gridplan_core::cheapest(&study, &without, &offers);
+            let longest = gridplan_core::longest(&study, &without, &offers);
+            Ok(serde_json::json!({ "cheapest": cheapest, "longest": longest }))
         }
         Request::Profile { study, fix, cables, finding, at } => {
             let street = opened.with(fix, &cables, &study)?;
             serde_json::to_value(gridplan_core::profile(street, &study, &finding, at))
+        }
+        Request::Measure { study, fix, cables, future, year } => {
+            let street = opened.with(fix, &cables, &study)?;
+            serde_json::to_value(
+                gridplan_core::measure(street, &study, future, year, &options()).map_err(|p| vec![p])?,
+            )
+        }
+        Request::Lasting { study, findings } => {
+            let street = opened.with(None, &[], &study)?;
+            let verdict = Verdict::of(&findings, &study.years, study.accept);
+            let found = gridplan_core::lasting(street, &study, &verdict, &findings, &options());
+            serde_json::to_value(found.map_err(|p| vec![p])?)
         }
     };
     value.map_err(problem)

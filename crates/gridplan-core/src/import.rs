@@ -4,6 +4,7 @@
 //! SimBench: Meinecke et al., Energies 13(12):3290 (2020).
 
 use gridflow::{Grid, Limits};
+use std::collections::BTreeMap;
 
 use crate::Hint;
 use crate::problem::{Problem, Text, more_rows, printable, refused};
@@ -65,11 +66,22 @@ pub struct Imported {
     pub json: String,
     /// One hint for each kind of value filled in, naming the rows.
     pub assumed: Vec<Hint>,
+    /// The names the export gives its elements, by id: what a planner finds again in a GIS.
+    pub names: BTreeMap<gridflow::Id, String>,
 }
+
+/// The longest name kept, in characters.
+const NAME_CHARS: usize = 80;
 
 impl Imported {
     fn of(grid: &Grid) -> Imported {
-        Imported { json: grid.to_json(), assumed: hints(grid.assumptions()) }
+        // A name is text from the file: kept without control characters, and short.
+        let name = |n: &gridflow::Name| (n.id, printable(&n.name).chars().take(NAME_CHARS).collect());
+        Imported {
+            json: grid.to_json(),
+            assumed: hints(grid.assumptions()),
+            names: grid.names().iter().map(name).collect(),
+        }
     }
 }
 
@@ -85,7 +97,7 @@ pub fn grid(text: &str) -> Result<Imported, Vec<Problem>> {
                 .map(|g| Imported::of(&g))
                 .map_err(|e| refused(&e))
         }
-        _ => Ok(Imported { json: text.to_owned(), assumed: Vec::new() }),
+        _ => Ok(Imported { json: text.to_owned(), ..Imported::default() }),
     }
 }
 

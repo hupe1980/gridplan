@@ -19,7 +19,7 @@ test("the area says which street comes first and opens its report", async ({ pag
   const heard = await open(page, "Musterstadt/area.html");
   await expect(page.locator("#answer")).toHaveText(/^2026 halten noch 10 von 12 Straßen, 2045 /);
   await expect(page.locator("#because")).toContainText("Zuerst: Dorfstraße, 2026.");
-  await expect(page.locator("#because")).toContainText("Bei 1 weiteren sind die Kosten unbekannt. Für 1 Straße ist keine Maßnahme bekannt.");
+  await expect(page.locator("#because")).toContainText("Bei 1 weiteren sind die Kosten unbekannt. Für 1 Straße hält keine Maßnahme bis 2045; gezählt ist die, die am längsten hält.");
   await expect(page.locator("#refused")).toContainText("Zechenweg.json: nicht gefunden");
   const row = (text) => page.locator("#order tbody tr", { hasText: text });
   await expect(row("Dorfstraße")).toContainText("beschlossen, ab 2028Damit hält die Straße nur bis 2030.Schon 2026 reißt eine Grenze, vor der Inbetriebnahme.");
@@ -28,6 +28,8 @@ test("the area says which street comes first and opens its report", async ({ pag
   await expect(page.locator("#order tbody tr")).toHaveCount(12);
   await page.getByRole("link", { name: "Dorfstraße" }).click();
   await expect(page.locator("#answer")).toHaveText(/^Die Straße hält schon 2026 nicht/);
+  await page.getByRole("link", { name: "← Alle Straßen" }).click();
+  await expect(page.locator("#answer")).toHaveText(/^2026 halten noch 10 von 12 Straßen/);
   expect(heard).toEqual([]);
 });
 
@@ -37,7 +39,7 @@ test("what has to be built stands by period, and what is missing from the sums b
   await expect(table.locator("tbody th")).toHaveText(["bis 2026", "2027 bis 2030", "2031 bis 2035", "2036 bis 2040", "2041 bis 2045"]);
   const cells = table.locator("tbody tr").nth(1).locator("td");
   await expect(cells).toHaveText(["5 Straßen3 beschlossen", "3 × 400 kVA90.000 €", "1.396 m209.325 €", "299.325 €", "1 Kabel unbekannter Länge, 1 Maßnahme ohne bekannte Kosten"]);
-  await expect(table.locator("tbody tr").first()).toContainText("1 Straße ohne bekannte Lösung");
+  await expect(table.locator("tbody tr").first()).toContainText("1 Straße1 × 400 kVA30.000 €480 m72.000 €102.000 €");
 });
 
 test("a name is never markup and a link stays in the folder", async ({ page }) => {

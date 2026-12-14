@@ -159,7 +159,7 @@ fn at_most(k: u32, n: u32, p: f64) -> f64 {
 }
 
 /// The exact 95 % interval of a share.
-fn range(k: u32, n: u32) -> [f64; 2] {
+pub(crate) fn range(k: u32, n: u32) -> [f64; 2] {
     let solve = |keep_low: &dyn Fn(f64) -> bool| {
         let (mut low, mut high) = (0.0, 1.0);
         for _ in 0..40 {

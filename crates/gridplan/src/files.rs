@@ -66,6 +66,21 @@ impl Failure {
     }
 }
 
+impl Failure {
+    /// The problems of one file, each with the file's name before its place.
+    #[must_use]
+    pub fn in_file(self, file: &str) -> Failure {
+        let within = |problem: Problem| {
+            let Problem { place, message } = problem;
+            Problem::new(Text::new(format!("{file}, {}", place.en), format!("{file}, {}", place.de)), message)
+        };
+        match self {
+            Failure::Input(problems) => Failure::Input(problems.into_iter().map(within).collect()),
+            other @ Failure::Other(_) => other,
+        }
+    }
+}
+
 impl From<Vec<Problem>> for Failure {
     fn from(problems: Vec<Problem>) -> Failure {
         Failure::Input(problems)
@@ -167,6 +182,7 @@ impl GridFile {
 pub fn street(grid: &Imported, study: &Study) -> Result<Street, Vec<Problem>> {
     let mut street = Street::new(&grid.json, study)?;
     street.hints.extend(grid.assumed.iter().cloned());
+    street.names.clone_from(&grid.names);
     Ok(street)
 }
 
@@ -255,7 +271,7 @@ pub fn open(path: &Path) -> Result<(Street, Study, String, Format), Failure> {
         return Err(Problem::new(file.to_string(), message).into());
     }
     let folder = path.parent().unwrap_or(Path::new(""));
-    let (study, _) = study(folder, &text)?;
+    let (study, _) = study(folder, &text).map_err(|failure| failure.in_file(&name(path)))?;
     let read = grid(&folder.join(&study.grid))?;
     let imported = read.import()?;
     Ok((street(&imported, &study)?, study, imported.json, read.format()))

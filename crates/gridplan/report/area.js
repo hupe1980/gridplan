@@ -34,6 +34,9 @@
     if (eur > 0) because.push(`${all.some(({ plan }) => plan?.decided) ? "Beschlossene und sonst günstigste" : "Die günstigsten"} Maßnahmen kosten für diese Straßen zusammen ${euro(eur)}.`);
     const unpriced = years.reduce((sum, year) => sum + year.no_cost, 0);
     if (unpriced > 0) because.push(`Bei ${number(unpriced)} weiteren sind die Kosten unbekannt.`);
+    // Where no fix lasts, the one that holds longest is counted: the lead says so.
+    const short = all.filter(({ plan }) => plan && !plan.decided && plan.ends).length;
+    if (short > 0) because.push(`Für ${streets(short)} hält keine Maßnahme bis ${last.year}; gezählt ist die, die am längsten hält.`);
     if (open > 0) because.push(`Für ${streets(open)} ist keine Maßnahme bekannt.`);
     return [title, because.join(" ")];
   };
@@ -70,7 +73,7 @@
     const rows = wanted.slice(0, MANY).map((street) => {
       const { verdict } = street;
       const first = verdict.first_break;
-      const page = `./${encodeURIComponent(street.file.replace(/\.toml$/, ".html"))}`;
+      const page = `./${encodeURIComponent(street.file.replace(/\.toml$/, ".html"))}#gebiet`;
       const cells = years.map((when) => {
         const count = verdict.years.find(({ year }) => year === when);
         if (!count) return el("td", { class: "year", "data-year": when }, "–");
@@ -81,12 +84,12 @@
       });
       const { plan } = street;
       const fix = plan ? [plan.name, el("small", {}, [plan.price ? euro(plan.price.eur) : plan.work.cable || plan.work.transformer_kva !== null ? "Kosten unbekannt" : "baut nichts", plan.decided && `beschlossen, ab ${plan.year}`].filter(Boolean).join(" · ")),
-        ...lacks(plan).map((lack) => el("small", {}, lack))] : [first ? "keine bekannt" : "nicht nötig"];
+        ...lacks(plan).map((lack) => el("small", {}, lack))] : [first ? "keine mit bekannten Kosten" : "nicht nötig"];
       const notes = [some(street.homes, "Haushalt", "Haushalte"), verdict.settled ? "" : "knapp", street.hints ? some(street.hints, "Auffälligkeit im Netz", "Auffälligkeiten im Netz") : ""];
       return el("tr", {},
         el("th", { scope: "row" }, reports ? el("a", { href: page }, street.name) : street.name, el("small", {}, notes.filter(Boolean).join(" · "))),
         ...cells,
-        el("td", { class: "first" }, first ? breakAt(first.limit, first.element, street.transformer) : "–"),
+        el("td", { class: "first" }, first ? breakAt(first.limit, first.element, street.transformer, street.named) : "–"),
         el("td", { class: "fix" }, ...fix));
     });
     $("order").replaceChildren(el("thead", {}, el("tr", {}, ...head.map((text) => el("th", { scope: "col" }, text)))), el("tbody", {}, ...rows));
@@ -101,7 +104,7 @@
     $("because").textContent = because;
     $("when").replaceChildren(...area.years.map((year) => el("li", {}, el("h3", {}, String(year.year)), picture(area.streets.length, year.broken),
       el("p", {}, el("b", {}, number(area.streets.length - year.broken)), ` von ${number(area.streets.length)} halten`),
-      el("small", {}, year.first ? `${number(year.first)} neu: ${year.eur > 0 ? euro(year.eur) : "keine Kosten bekannt"}${year.no_cost && year.eur > 0 ? `, ${number(year.no_cost)} ohne bekannte Kosten` : ""}${year.open ? `, ${number(year.open)} ohne bekannte Lösung` : ""}` : "nichts Neues"))));
+      el("small", {}, year.first ? `${number(year.first)} reißen neu, ihre Maßnahmen: ${year.eur > 0 ? euro(year.eur) : "keine Kosten bekannt"}${year.no_cost && year.eur > 0 ? `, ${number(year.no_cost)} ohne bekannte Kosten` : ""}${year.open ? `, ${number(year.open)} ohne bekannte Lösung` : ""}` : "nichts Neues"))));
     $("order-note").textContent = `Die Prozente sagen, in wie vielen der möglichen Zukünfte die Straße eine Grenze reißt.${reports ? " Ein Name öffnet den Bericht der Straße." : ""}`;
     const each = perDot(area.streets.length);
     if (each > 1) $("dot").textContent = `Jeder Punkt steht für ${number(each)} Straßen, die dringendste zuerst.`;
@@ -113,8 +116,8 @@
     $("refused").hidden = !area.refused.length;
     $("refused-list").replaceChildren(...area.refused.map(({ file, problems }) => el("li", {}, el("b", {}, file), ...problems.map(({ place, message }) => el("small", {}, `${place.de}: ${message.de}`)))));
     const parts = [];
-    if (area.others.length) parts.push(el("h3", {}, "Nicht mit denselben Annahmen"), el("p", {}, `Diese Studien nehmen anderes Wachstum, andere Grenzen oder andere Jahre an. Ihr Platz in der Reihenfolge sagt deshalb weniger: ${area.others.join(", ")}.`));
-    if (area.assumed) parts.push(el("h3", {}, area.others.length ? "Die meisten Straßen" : "Alle Straßen"), list([...growthOf(area.assumed), limitsOf(area.assumed)]));
+    if (area.others.length) parts.push(el("h3", {}, "Nicht mit denselben Annahmen"), el("p", {}, `Diese Studien nehmen anderes Wachstum, andere Grenzen, eine andere Mittelspannung, einen anderen Tarif, eine andere Einspeisung oder Blindleistung, eine andere Verdrahtung oder andere Jahre an. Ihr Platz in der Reihenfolge sagt deshalb weniger: ${area.others.join(", ")}.`));
+    if (area.assumed) parts.push(el("h3", {}, area.others.length ? "Die meisten Straßen" : "Alle Straßen"), list([...growthOf(area.assumed), ...mediumOf(area.assumed), ...feedOf(area.assumed), ...reactiveOf(area.assumed), limitsOf(area.assumed)]));
     parts.push(el("h3", {}, "Zu den Kosten"), el("p", {}, "Ohne Beschluss zählt eine Maßnahme in dem untersuchten Jahr, in dem ihre Straße zum ersten Mal nicht mehr hält, mit Beschluss in dem Jahr, ab dem sie in Betrieb ist. Planung und Bau müssen vorher beginnen. Die Beträge folgen den Studien, ohne Preissteigerung und ohne Abzinsung. Mittelspannung, Hausanschlüsse und der Ersatz alter Anlagen fehlen. Das ist kein Netzausbauplan nach § 14d EnWG, aber diese Mengen der Niederspannung können in einen eingehen."));
     if (area.versions) parts.push(el("p", { class: "sub" }, `gridplan ${area.versions.gridplan}, gridflow ${area.versions.gridflow}. Dieselben Studien geben überall dieselben Zahlen.`));
     $("rests").replaceChildren(...parts);

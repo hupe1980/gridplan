@@ -181,7 +181,17 @@ fn command(command: Command) -> Result<(), Failure> {
             let mut findings =
                 gridplan_core::futures(street, &study, number..=number, &RunOptions::default())?;
             findings.retain(|f| year.is_none_or(|y| f.year == y));
-            print(text::future(&findings).trim_end())?;
+            let mut measured = Vec::new();
+            for f in &findings {
+                measured.extend(gridplan_core::measure(
+                    street,
+                    &study,
+                    number,
+                    f.year,
+                    &RunOptions::default(),
+                )?);
+            }
+            print(text::future(&findings, &measured, &street.names).trim_end())?;
             let Some((file, finding)) = export.zip(findings.first()) else { return Ok(()) };
             let model = finding.lowest.and_then(|r| gridplan_core::snapshot(street, &study, finding, r.at));
             let model = model.ok_or_else(|| Failure::said("this future has no solution to export"))?;

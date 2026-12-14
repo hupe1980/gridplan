@@ -1,0 +1,1237 @@
+cargo test --workspace --locked
+   Compiling gridplan-core v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-core)
+   Compiling gridplan-events v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-events)
+   Compiling gridplan-service v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-service)
+   Compiling gridplan v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan)
+   Compiling gridpland v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/services/gridpland)
+   Compiling gridplan-wasm v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/tools/gridplan-wasm)
+    Finished `test` profile [optimized + debuginfo] target(s) in 20.16s
+     Running unittests src/lib.rs (target/debug/build/gridplan/e865672270f37c2f/out/gridplan-e865672270f37c2f)
+
+running 2 tests
+test report::tests::the_page_begins_with_the_mark_and_its_parts_end_no_element ... ok
+test report::tests::a_page_without_the_grid_holds_no_names_of_its_elements ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+     Running unittests src/main.rs (target/debug/build/gridplan/6a4633986798c70b/out/gridplan-6a4633986798c70b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs (target/debug/build/gridplan/b5592ba31572ecfd/out/cli-b5592ba31572ecfd)
+
+running 11 tests
+test the_documentation_shows_the_study_of_the_demonstration ... ok
+test bad_input_ends_with_2_and_every_problem ... ok
+test nothing_is_overwritten ... ok
+test a_new_study_is_filled_in_and_answered ... ok
+test many_grids_take_over_the_assumptions_of_one_study ... ok
+test only_a_report_is_replaced_by_a_report ... ok
+test an_area_is_answered_in_order_and_names_what_is_missing ... ok
+test an_exported_moment_gives_the_same_voltage_again ... ok
+test a_future_is_opened_with_a_fix ... ok
+test another_rate_changes_answer_and_report_to_those_of_a_calculation ... ok
+test the_demonstration_answers_and_can_be_run_again ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.34s
+
+     Running tests/exports.rs (target/debug/build/gridplan/465027eaca4a63a2/out/exports-465027eaca4a63a2)
+
+running 6 tests
+test a_name_from_an_export_is_printable_and_short ... ok
+test the_study_of_the_folder_one_stands_in_is_named_after_it ... ok
+test what_an_import_cannot_represent_is_named_by_table_row_and_field ... ok
+test a_grid_is_in_a_known_format_and_a_folder_of_bounded_size ... ok
+test a_changed_table_is_calculated_again ... ok
+test the_same_street_answers_the_same_from_pandapower_and_from_simbench ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running unittests src/lib.rs (target/debug/build/gridplan-core/bc313aed1c59f7f4/out/gridplan_core-bc313aed1c59f7f4)
+
+running 17 tests
+test draw::tests::a_key_always_gives_the_same_numbers ... ok
+test home::tests::a_car_that_waits_starts_when_the_window_opens_or_at_once_within_it ... ok
+test draw::tests::uniform_and_weighted_draws_have_the_right_means ... ok
+test problem::tests::what_a_reader_says_is_german_where_a_planner_meets_it ... ok
+test verdict::tests::a_year_is_settled_only_by_clear_counts ... ok
+test import::tests::what_an_import_fills_in_is_one_hint_for_each_kind ... ok
+test import::tests::the_format_is_told_by_the_content ... ok
+test import::tests::simbench_needs_its_nodes ... ok
+test price::tests::a_cost_is_the_sum_of_its_parts_or_names_what_is_missing ... ok
+test verdict::tests::the_exact_interval_matches_published_values ... ok
+test home::tests::a_device_that_has_arrived_stays ... ok
+test problem::tests::a_known_rule_is_german_and_an_unknown_one_is_quoted ... ok
+test home::tests::a_limit_holds_for_heat_pump_and_heating_element_together ... ok
+test verdict::tests::stopping_early_keeps_the_promised_error ... ok
+test home::tests::households_peak_like_measured_ones ... ok
+test home::tests::heat_pumps_peak_like_measured_ones_on_the_coldest_days ... ok
+test home::tests::cars_reach_the_published_peaks_within_15_percent ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/area.rs (target/debug/build/gridplan-core/a2fb96b650cc274f/out/area-a2fb96b650cc274f)
+
+running 3 tests
+test a_study_like_another_follows_it ... ok
+test other_assumptions_are_named_and_a_formula_stays_text ... ok
+test the_first_street_to_break_leads_and_its_costs_count_in_that_year ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.03s
+
+     Running tests/feed_in.rs (target/debug/build/gridplan-core/f145ab5a0e281767/out/feed_in-f145ab5a0e281767)
+
+running 6 tests
+test a_cap_out_of_range_is_refused_by_its_field ... ok
+test the_cap_is_asked_its_source_is_not_and_a_study_takes_it_from_the_one_it_follows ... ok
+test a_cap_lowers_the_summer_voltage_and_leaves_the_cold_days_alone ... ok
+test a_cap_that_ends_frees_the_systems_that_arrived_before_it ... ok
+test the_chosen_moments_judge_a_cap_like_all_of_them ... ok
+test the_answer_names_the_cap_and_without_it_says_solar_feeds_in_all ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.27s
+
+     Running tests/fixes.rs (target/debug/build/gridplan-core/499785b0ba67d0a3/out/fixes-499785b0ba67d0a3)
+
+running 10 tests
+test a_rule_says_one_thing_within_bounds ... ok
+test a_second_cable_agrees_with_the_formula ... ok
+test mistakes_in_fixes_are_named ... ok
+test a_rule_finds_the_feeders_that_need_a_cable ... ok
+test limits_buy_nothing_without_devices_to_limit ... ok
+test a_fix_that_does_nothing_stays_in_the_answer_with_its_reason ... ok
+test every_fix_meets_the_same_homes ... ok
+test a_fix_without_a_price_is_not_compared_by_price ... ok
+test limits_help_where_cars_are_the_cause_and_stay_a_bridge ... ok
+test a_cable_buys_nothing_where_the_transformer_is_too_small ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.83s
+
+     Running tests/four_wire.rs (target/debug/build/gridplan-core/3bec7da358d9e6c5/out/four_wire-3bec7da358d9e6c5)
+
+running 7 tests
+test an_earthing_out_of_range_or_without_its_neutral_is_refused ... ok
+test the_resistance_is_asked_the_source_is_not ... ok
+test a_four_wire_street_needs_an_earthed_star_point ... ok
+test a_four_wire_street_judges_against_the_neutral_and_says_how_far_it_rises ... ok
+test the_answer_states_the_four_wire_build ... ok
+test an_earthed_transformer_and_the_earth_move_the_neutral_and_are_named ... ok
+test the_chosen_moments_judge_a_four_wire_street_like_all_of_them ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.06s
+
+     Running tests/hand_calculation.rs (target/debug/build/gridplan-core/d873da6ee1df9efe/out/hand_calculation-d873da6ee1df9efe)
+
+running 3 tests
+test voltage_and_loading_agree_with_the_formula ... ok
+test a_limit_breaks_where_the_formula_says ... ok
+test a_load_the_cable_cannot_carry_breaks_the_future ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/hints.rs (target/debug/build/gridplan-core/1c325fd300ddf5ad/out/hints-1c325fd300ddf5ad)
+
+running 4 tests
+test homes_crowded_on_one_phase_are_one_hint ... ok
+test a_sound_grid_gives_no_hint ... ok
+test a_street_that_cannot_be_solved_says_what_looks_wrong ... ok
+test every_planted_mistake_is_named ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/lasting.rs (target/debug/build/gridplan-core/6d821f8cab77a297/out/lasting-6d821f8cab77a297)
+
+running 4 tests
+test a_year_the_study_does_not_have_is_none ... ok
+test a_street_that_holds_has_nothing_to_measure ... ok
+test a_measure_breaks_what_a_judgement_at_every_step_breaks ... ok
+test the_first_break_is_measured_on_a_bounded_sample_the_same_on_any_number_of_threads ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.92s
+
+     Running tests/loading.rs (target/debug/build/gridplan-core/a84668230012475a/out/loading-a84668230012475a)
+
+running 5 tests
+test a_limit_out_of_range_is_refused_by_its_field ... ok
+test the_limits_are_asked_the_source_is_not_and_a_study_takes_them_from_the_one_it_follows ... ok
+test a_transformer_allowed_more_breaks_less_and_the_rest_stays ... ok
+test the_answer_names_the_limits ... ok
+test the_chosen_moments_judge_stated_limits_like_all_of_them ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.75s
+
+     Running tests/medium_voltage.rs (target/debug/build/gridplan-core/a79bb53e240c104b/out/medium_voltage-a79bb53e240c104b)
+
+running 6 tests
+test a_medium_voltage_out_of_range_is_refused_by_its_field ... ok
+test it_is_asked_without_its_source_and_taken_from_the_study_followed ... ok
+test the_file_s_own_voltage_stated_changes_nothing ... ok
+test a_lower_winter_breaks_more_and_the_chosen_moments_judge_it_like_all_of_them ... ok
+test the_answer_names_it_and_without_it_the_assumption_says_it_stays ... ok
+test a_regulated_transformer_under_seasonal_medium_voltage_is_screened_as_it_is_judged ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.42s
+
+     Running tests/own_grid.rs (target/debug/build/gridplan-core/55dedb9c68847a24/out/own_grid-55dedb9c68847a24)
+
+running 9 tests
+test a_statement_about_a_home_that_is_none_is_refused ... ok
+test missing_zero_sequence_values_are_refused_with_what_to_write ... ok
+test an_exported_moment_holds_the_solar_system_as_a_generator ... ok
+test a_starter_is_open_where_the_planner_decides ... ok
+test a_load_far_above_the_others_is_named_until_the_study_explains_it ... ok
+test a_generator_feeds_in_with_the_sun_only ... ok
+test known_devices_are_in_every_future_and_part_of_the_share ... ok
+test a_full_neutral_gives_four_times_the_positive_sequence ... ok
+test the_chosen_moments_judge_like_all_with_generators_and_a_fixed_load ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.77s
+
+     Running tests/prices.rs (target/debug/build/gridplan-core/9f47227dc1c248ef/out/prices-9f47227dc1c248ef)
+
+running 8 tests
+test rates_are_taken_over_and_a_decision_never_is ... ok
+test a_fix_named_like_a_formula_stays_text_in_the_table ... ok
+test a_tariff_or_four_wire_variant_is_named_among_other_assumptions ... ok
+test a_cost_needs_every_figure_and_an_own_one_counts_before_the_rates ... ok
+test a_decision_is_checked_and_says_what_it_does_not_achieve ... ok
+test another_price_name_source_or_decision_restates_to_what_a_calculation_gives ... ok
+test where_no_fix_lasts_the_one_that_holds_longest_is_named_and_counted ... ok
+test the_periods_add_up_to_the_streets_and_count_what_is_missing ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.19s
+
+     Running tests/profile.rs (target/debug/build/gridplan-core/b814663788436788/out/profile-b814663788436788)
+
+running 3 tests
+test a_study_reads_the_same_from_json ... ok
+test the_way_to_a_house_is_the_length_or_else_the_resistance_of_its_cable ... ok
+test the_profile_holds_the_lowest_voltage_where_and_when_it_was_found ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/reactive.rs (target/debug/build/gridplan-core/7e7b1e8ee65e13fe/out/reactive-7e7b1e8ee65e13fe)
+
+running 6 tests
+test a_cos_phi_out_of_range_is_refused_by_its_field ... ok
+test the_cos_phi_is_asked_its_source_is_not_and_a_study_takes_it_from_the_one_it_follows ... ok
+test under_a_cap_the_systems_make_less_and_so_draw_less ... ok
+test reactive_power_lowers_the_summer_voltage_and_leaves_the_cold_days_alone ... ok
+test the_chosen_moments_judge_reactive_power_like_all_of_them ... ok
+test the_answer_names_the_cos_phi_and_without_it_says_solar_draws_none ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.03s
+
+     Running tests/repeatable.rs (target/debug/build/gridplan-core/3db87bb958163839/out/repeatable-3db87bb958163839)
+
+running 5 tests
+test the_last_bit_is_the_same_on_every_machine ... ok
+test a_future_is_the_same_whatever_is_drawn_beside_it ... ok
+test threads_change_nothing ... ok
+test the_chosen_moments_judge_like_all_moments ... ok
+test twenty_seeds_agree_or_say_close ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 36.91s
+
+     Running tests/study_file.rs (target/debug/build/gridplan-core/39501a8094efb8d9/out/study_file-39501a8094efb8d9)
+
+running 9 tests
+test a_home_without_supply_is_refused ... ok
+test a_value_of_the_wrong_kind_is_named_by_line_and_field_in_plain_words ... ok
+test a_source_is_required_and_holds_no_control_characters ... ok
+test all_problems_are_reported_at_once ... ok
+test ten_planted_mistakes_are_named_with_their_place ... ok
+test too_much_is_refused_before_work_starts ... ok
+test the_outcome_carries_everything_it_rests_on ... ok
+test a_line_without_rating_is_named_as_not_judged ... ok
+test damaged_files_never_crash ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.35s
+
+     Running tests/tariff.rs (target/debug/build/gridplan-core/8d027fb11bba108d/out/tariff-8d027fb11bba108d)
+
+running 7 tests
+test a_study_takes_the_tariff_of_the_one_it_follows_unless_it_states_its_own ... ok
+test a_tariff_out_of_range_is_refused_by_its_field ... ok
+test the_share_window_and_spread_are_asked_the_source_is_not ... ok
+test nobody_waiting_is_the_study_without_a_tariff ... ok
+test cars_that_wait_load_the_transformer_more_at_its_worst_moment ... ok
+test an_answer_under_a_tariff_says_so_with_source_and_date ... ok
+test where_an_overload_breaks_first_the_weekly_test_is_said_to_judge_the_voltage_only ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.67s
+
+     Running unittests src/lib.rs (target/debug/build/gridplan-events/cfa9fa75fbd8172f/out/gridplan_events-cfa9fa75fbd8172f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/catalogue.rs (target/debug/build/gridplan-events/a997e6f1f22a366b/out/catalogue-a997e6f1f22a366b)
+
+running 2 tests
+test a_schema_describes_what_is_sent ... ok
+test what_is_incomplete_or_another_type_is_refused ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/build/gridplan-service/49ea3634b56d29a7/out/gridplan_service-49ea3634b56d29a7)
+
+running 4 tests
+test ops::tests::the_numbers_are_open_metrics ... ok
+test secret::tests::a_secret_has_one_source_and_is_never_silently_empty ... ok
+test journal::tests::half_an_event_is_never_read_and_gone_after_a_restart ... ok
+test journal::tests::a_reader_that_stops_anywhere_misses_nothing ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/lib.rs (target/debug/build/gridplan-wasm/6cb59c93e1636ae2/out/gridplan_wasm-6cb59c93e1636ae2)
+
+running 1 test
+test tests::what_is_no_request_is_answered_with_a_problem ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/gridpland/ecd6503865480fcd/out/gridpland-ecd6503865480fcd)
+
+running 1 test
+test view::tests::a_page_is_never_larger_than_the_most ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/gridpland/fa6a1f37b7c6f5c9/out/gridpland-fa6a1f37b7c6f5c9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/service.rs (target/debug/build/gridpland/f3f5f94b24f0821d/out/service-f3f5f94b24f0821d)
+
+running 13 tests
+test foreign_hosts_origins_and_wrong_tokens_get_nothing ... ok
+test an_agent_reads_the_same_and_changes_nothing ... ok
+test nothing_outside_the_folder_is_read ... ok
+test a_study_is_saved_only_if_it_is_accepted_and_current ... ok
+test what_changes_is_answered_again_and_nothing_else ... ok
+test a_folder_of_simbench_tables_is_a_grid_and_a_changed_table_a_change ... ok
+test an_event_says_what_changed_and_nothing_twice ... ok
+test a_choice_is_found_paged_and_walked_through ... ok
+test followers_change_with_the_study_they_follow_and_a_restart_calculates_nothing ... ok
+test grids_without_a_study_are_named_and_get_one_and_nothing_is_replaced ... ok
+test a_rate_or_a_decision_reaches_everything_and_calculates_nothing ... ok
+test the_interface_is_as_described ... ok
+test a_choice_combines_its_counters_hold_and_a_decided_street_keeps_its_way_on ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.21s
+
+   Doc-tests gridplan
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gridplan_core
+
+running 1 test
+test crates/gridplan-core/src/lib.rs - (line 8) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.02s
+
+all doctests ran in 4.70s; merged doctests compilation took 0.49s
+   Doc-tests gridplan_events
+
+running 2 tests
+test crates/gridplan-events/src/envelope.rs - envelope (line 3) ... ok
+test crates/gridplan-events/src/lib.rs - (line 6) ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+all doctests ran in 0.48s; merged doctests compilation took 0.30s
+   Doc-tests gridplan_service
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gridplan_wasm
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gridpland
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+cargo +1.88.0 test --workspace --locked
+   Compiling gridplan-core v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-core)
+   Compiling gridplan-events v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-events)
+   Compiling gridplan-service v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-service)
+   Compiling gridplan v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan)
+   Compiling gridpland v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/services/gridpland)
+   Compiling gridplan-wasm v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/tools/gridplan-wasm)
+    Finished `test` profile [optimized + debuginfo] target(s) in 22.06s
+     Running unittests src/lib.rs (target/debug/deps/gridplan-59aa00e3e61565af)
+
+running 2 tests
+test report::tests::the_page_begins_with_the_mark_and_its_parts_end_no_element ... ok
+test report::tests::a_page_without_the_grid_holds_no_names_of_its_elements ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running unittests src/main.rs (target/debug/deps/gridplan-7d4818039c867995)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs (target/debug/deps/cli-2c7f61c85b20e38e)
+
+running 11 tests
+test the_documentation_shows_the_study_of_the_demonstration ... ok
+test bad_input_ends_with_2_and_every_problem ... ok
+test nothing_is_overwritten ... ok
+test a_new_study_is_filled_in_and_answered ... ok
+test many_grids_take_over_the_assumptions_of_one_study ... ok
+test only_a_report_is_replaced_by_a_report ... ok
+test an_area_is_answered_in_order_and_names_what_is_missing ... ok
+test an_exported_moment_gives_the_same_voltage_again ... ok
+test a_future_is_opened_with_a_fix ... ok
+test another_rate_changes_answer_and_report_to_those_of_a_calculation ... ok
+test the_demonstration_answers_and_can_be_run_again ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.83s
+
+     Running tests/exports.rs (target/debug/deps/exports-c731c206276ab83f)
+
+running 6 tests
+test a_name_from_an_export_is_printable_and_short ... ok
+test the_study_of_the_folder_one_stands_in_is_named_after_it ... ok
+test what_an_import_cannot_represent_is_named_by_table_row_and_field ... ok
+test a_grid_is_in_a_known_format_and_a_folder_of_bounded_size ... ok
+test a_changed_table_is_calculated_again ... ok
+test the_same_street_answers_the_same_from_pandapower_and_from_simbench ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+     Running unittests src/lib.rs (target/debug/deps/gridplan_core-26326ba62eb619c1)
+
+running 17 tests
+test draw::tests::a_key_always_gives_the_same_numbers ... ok
+test home::tests::a_car_that_waits_starts_when_the_window_opens_or_at_once_within_it ... ok
+test draw::tests::uniform_and_weighted_draws_have_the_right_means ... ok
+test problem::tests::what_a_reader_says_is_german_where_a_planner_meets_it ... ok
+test verdict::tests::a_year_is_settled_only_by_clear_counts ... ok
+test import::tests::what_an_import_fills_in_is_one_hint_for_each_kind ... ok
+test price::tests::a_cost_is_the_sum_of_its_parts_or_names_what_is_missing ... ok
+test import::tests::the_format_is_told_by_the_content ... ok
+test import::tests::simbench_needs_its_nodes ... ok
+test verdict::tests::the_exact_interval_matches_published_values ... ok
+test problem::tests::a_known_rule_is_german_and_an_unknown_one_is_quoted ... ok
+test home::tests::a_device_that_has_arrived_stays ... ok
+test home::tests::a_limit_holds_for_heat_pump_and_heating_element_together ... ok
+test verdict::tests::stopping_early_keeps_the_promised_error ... ok
+test home::tests::households_peak_like_measured_ones ... ok
+test home::tests::heat_pumps_peak_like_measured_ones_on_the_coldest_days ... ok
+test home::tests::cars_reach_the_published_peaks_within_15_percent ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/area.rs (target/debug/deps/area-e043e59848013b9d)
+
+running 3 tests
+test a_study_like_another_follows_it ... ok
+test other_assumptions_are_named_and_a_formula_stays_text ... ok
+test the_first_street_to_break_leads_and_its_costs_count_in_that_year ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.69s
+
+     Running tests/feed_in.rs (target/debug/deps/feed_in-a4855e66845228e8)
+
+running 6 tests
+test a_cap_out_of_range_is_refused_by_its_field ... ok
+test the_cap_is_asked_its_source_is_not_and_a_study_takes_it_from_the_one_it_follows ... ok
+test a_cap_lowers_the_summer_voltage_and_leaves_the_cold_days_alone ... ok
+test a_cap_that_ends_frees_the_systems_that_arrived_before_it ... ok
+test the_chosen_moments_judge_a_cap_like_all_of_them ... ok
+test the_answer_names_the_cap_and_without_it_says_solar_feeds_in_all ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.24s
+
+     Running tests/fixes.rs (target/debug/deps/fixes-6e77723c0933dc6b)
+
+running 10 tests
+test a_rule_says_one_thing_within_bounds ... ok
+test a_second_cable_agrees_with_the_formula ... ok
+test mistakes_in_fixes_are_named ... ok
+test a_rule_finds_the_feeders_that_need_a_cable ... ok
+test limits_buy_nothing_without_devices_to_limit ... ok
+test a_fix_that_does_nothing_stays_in_the_answer_with_its_reason ... ok
+test every_fix_meets_the_same_homes ... ok
+test a_fix_without_a_price_is_not_compared_by_price ... ok
+test limits_help_where_cars_are_the_cause_and_stay_a_bridge ... ok
+test a_cable_buys_nothing_where_the_transformer_is_too_small ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.57s
+
+     Running tests/four_wire.rs (target/debug/deps/four_wire-27c882264453e3e4)
+
+running 7 tests
+test an_earthing_out_of_range_or_without_its_neutral_is_refused ... ok
+test the_resistance_is_asked_the_source_is_not ... ok
+test a_four_wire_street_needs_an_earthed_star_point ... ok
+test a_four_wire_street_judges_against_the_neutral_and_says_how_far_it_rises ... ok
+test the_answer_states_the_four_wire_build ... ok
+test the_chosen_moments_judge_a_four_wire_street_like_all_of_them ... ok
+test an_earthed_transformer_and_the_earth_move_the_neutral_and_are_named ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.95s
+
+     Running tests/hand_calculation.rs (target/debug/deps/hand_calculation-4cd48828f7df28e7)
+
+running 3 tests
+test voltage_and_loading_agree_with_the_formula ... ok
+test a_limit_breaks_where_the_formula_says ... ok
+test a_load_the_cable_cannot_carry_breaks_the_future ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/hints.rs (target/debug/deps/hints-78bb3c51bc3f87b0)
+
+running 4 tests
+test homes_crowded_on_one_phase_are_one_hint ... ok
+test a_sound_grid_gives_no_hint ... ok
+test a_street_that_cannot_be_solved_says_what_looks_wrong ... ok
+test every_planted_mistake_is_named ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/lasting.rs (target/debug/deps/lasting-f2f49651605a603f)
+
+running 4 tests
+test a_year_the_study_does_not_have_is_none ... ok
+test a_street_that_holds_has_nothing_to_measure ... ok
+test a_measure_breaks_what_a_judgement_at_every_step_breaks ... ok
+test the_first_break_is_measured_on_a_bounded_sample_the_same_on_any_number_of_threads ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.01s
+
+     Running tests/loading.rs (target/debug/deps/loading-01d3dd822cd7a3db)
+
+running 5 tests
+test a_limit_out_of_range_is_refused_by_its_field ... ok
+test the_limits_are_asked_the_source_is_not_and_a_study_takes_them_from_the_one_it_follows ... ok
+test a_transformer_allowed_more_breaks_less_and_the_rest_stays ... ok
+test the_answer_names_the_limits ... ok
+test the_chosen_moments_judge_stated_limits_like_all_of_them ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.22s
+
+     Running tests/medium_voltage.rs (target/debug/deps/medium_voltage-1ef9047d584835b6)
+
+running 6 tests
+test a_medium_voltage_out_of_range_is_refused_by_its_field ... ok
+test it_is_asked_without_its_source_and_taken_from_the_study_followed ... ok
+test the_file_s_own_voltage_stated_changes_nothing ... ok
+test a_lower_winter_breaks_more_and_the_chosen_moments_judge_it_like_all_of_them ... ok
+test a_regulated_transformer_under_seasonal_medium_voltage_is_screened_as_it_is_judged ... ok
+test the_answer_names_it_and_without_it_the_assumption_says_it_stays ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.07s
+
+     Running tests/own_grid.rs (target/debug/deps/own_grid-099976ea31917f43)
+
+running 9 tests
+test a_statement_about_a_home_that_is_none_is_refused ... ok
+test missing_zero_sequence_values_are_refused_with_what_to_write ... ok
+test a_starter_is_open_where_the_planner_decides ... ok
+test an_exported_moment_holds_the_solar_system_as_a_generator ... ok
+test a_load_far_above_the_others_is_named_until_the_study_explains_it ... ok
+test a_generator_feeds_in_with_the_sun_only ... ok
+test known_devices_are_in_every_future_and_part_of_the_share ... ok
+test a_full_neutral_gives_four_times_the_positive_sequence ... ok
+test the_chosen_moments_judge_like_all_with_generators_and_a_fixed_load ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.59s
+
+     Running tests/prices.rs (target/debug/deps/prices-c25005b03ca76cfc)
+
+running 8 tests
+test rates_are_taken_over_and_a_decision_never_is ... ok
+test a_fix_named_like_a_formula_stays_text_in_the_table ... ok
+test a_tariff_or_four_wire_variant_is_named_among_other_assumptions ... ok
+test another_price_name_source_or_decision_restates_to_what_a_calculation_gives ... ok
+test a_cost_needs_every_figure_and_an_own_one_counts_before_the_rates ... ok
+test a_decision_is_checked_and_says_what_it_does_not_achieve ... ok
+test where_no_fix_lasts_the_one_that_holds_longest_is_named_and_counted ... ok
+test the_periods_add_up_to_the_streets_and_count_what_is_missing ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.02s
+
+     Running tests/profile.rs (target/debug/deps/profile-9dae535997c30c4d)
+
+running 3 tests
+test a_study_reads_the_same_from_json ... ok
+test the_way_to_a_house_is_the_length_or_else_the_resistance_of_its_cable ... ok
+test the_profile_holds_the_lowest_voltage_where_and_when_it_was_found ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/reactive.rs (target/debug/deps/reactive-681fcee8c8026aa0)
+
+running 6 tests
+test a_cos_phi_out_of_range_is_refused_by_its_field ... ok
+test the_cos_phi_is_asked_its_source_is_not_and_a_study_takes_it_from_the_one_it_follows ... ok
+test under_a_cap_the_systems_make_less_and_so_draw_less ... ok
+test reactive_power_lowers_the_summer_voltage_and_leaves_the_cold_days_alone ... ok
+test the_chosen_moments_judge_reactive_power_like_all_of_them ... ok
+test the_answer_names_the_cos_phi_and_without_it_says_solar_draws_none ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.13s
+
+     Running tests/repeatable.rs (target/debug/deps/repeatable-2cd8f2dc8fa2a582)
+
+running 5 tests
+test the_last_bit_is_the_same_on_every_machine ... ok
+test a_future_is_the_same_whatever_is_drawn_beside_it ... ok
+test threads_change_nothing ... ok
+test the_chosen_moments_judge_like_all_moments ... ok
+test twenty_seeds_agree_or_say_close ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 37.89s
+
+     Running tests/study_file.rs (target/debug/deps/study_file-503c1e014a8594d6)
+
+running 9 tests
+test all_problems_are_reported_at_once ... ok
+test a_value_of_the_wrong_kind_is_named_by_line_and_field_in_plain_words ... ok
+test a_source_is_required_and_holds_no_control_characters ... ok
+test a_home_without_supply_is_refused ... ok
+test ten_planted_mistakes_are_named_with_their_place ... ok
+test too_much_is_refused_before_work_starts ... ok
+test damaged_files_never_crash ... ok
+test a_line_without_rating_is_named_as_not_judged ... ok
+test the_outcome_carries_everything_it_rests_on ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.76s
+
+     Running tests/tariff.rs (target/debug/deps/tariff-441ea491130520e3)
+
+running 7 tests
+test a_study_takes_the_tariff_of_the_one_it_follows_unless_it_states_its_own ... ok
+test a_tariff_out_of_range_is_refused_by_its_field ... ok
+test the_share_window_and_spread_are_asked_the_source_is_not ... ok
+test nobody_waiting_is_the_study_without_a_tariff ... ok
+test cars_that_wait_load_the_transformer_more_at_its_worst_moment ... ok
+test an_answer_under_a_tariff_says_so_with_source_and_date ... ok
+test where_an_overload_breaks_first_the_weekly_test_is_said_to_judge_the_voltage_only ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.80s
+
+     Running unittests src/lib.rs (target/debug/deps/gridplan_events-dd25a44280e10874)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/catalogue.rs (target/debug/deps/catalogue-092978cb2e6efc6a)
+
+running 2 tests
+test a_schema_describes_what_is_sent ... ok
+test what_is_incomplete_or_another_type_is_refused ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/gridplan_service-6a2e0254cdeffbad)
+
+running 4 tests
+test ops::tests::the_numbers_are_open_metrics ... ok
+test secret::tests::a_secret_has_one_source_and_is_never_silently_empty ... ok
+test journal::tests::half_an_event_is_never_read_and_gone_after_a_restart ... ok
+test journal::tests::a_reader_that_stops_anywhere_misses_nothing ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/lib.rs (target/debug/deps/gridplan_wasm-6d23384bcb3ee613)
+
+running 1 test
+test tests::what_is_no_request_is_answered_with_a_problem ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/gridpland-ef77356412eb7df1)
+
+running 1 test
+test view::tests::a_page_is_never_larger_than_the_most ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/deps/gridpland-553da9bec895ee83)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/service.rs (target/debug/deps/service-e72914c5bf4c4e5c)
+
+running 13 tests
+test foreign_hosts_origins_and_wrong_tokens_get_nothing ... ok
+test nothing_outside_the_folder_is_read ... ok
+test an_agent_reads_the_same_and_changes_nothing ... ok
+test what_changes_is_answered_again_and_nothing_else ... ok
+test a_study_is_saved_only_if_it_is_accepted_and_current ... ok
+test an_event_says_what_changed_and_nothing_twice ... ok
+test a_folder_of_simbench_tables_is_a_grid_and_a_changed_table_a_change ... ok
+test a_choice_is_found_paged_and_walked_through ... ok
+test followers_change_with_the_study_they_follow_and_a_restart_calculates_nothing ... ok
+test grids_without_a_study_are_named_and_get_one_and_nothing_is_replaced ... ok
+test a_rate_or_a_decision_reaches_everything_and_calculates_nothing ... ok
+test the_interface_is_as_described ... ok
+test a_choice_combines_its_counters_hold_and_a_decided_street_keeps_its_way_on ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.31s
+
+   Doc-tests gridplan
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gridplan_core
+
+running 1 test
+test crates/gridplan-core/src/lib.rs - (line 8) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.01s
+
+   Doc-tests gridplan_events
+
+running 2 tests
+test crates/gridplan-events/src/lib.rs - (line 6) ... ok
+test crates/gridplan-events/src/envelope.rs - envelope (line 3) ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gridplan_service
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gridplan_wasm
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests gridpland
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+cargo fmt --all -- --check
+cargo clippy --workspace --locked --all-targets -- -D warnings
+    Checking gridplan-core v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-core)
+    Checking gridplan-events v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-events)
+    Checking gridplan-service v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-service)
+    Checking gridplan v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan)
+    Checking gridplan-wasm v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/tools/gridplan-wasm)
+    Checking gridpland v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/services/gridpland)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 2.81s
+cargo deny check
+warning[duplicate]: found 2 duplicate entries for crate 'base64'
+   ┌─ /Users/hupe/Workspaces/hupe1980/gridplan/Cargo.lock:12:1
+   │  
+12 │ ╭ base64 0.22.1 registry+https://github.com/rust-lang/crates.io-index
+13 │ │ base64 0.23.1 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ base64 v0.22.1
+     ├── gridplan v0.3.0
+     │   └── gridpland v0.3.0
+     └── gridplan-service v0.3.0
+         └── gridpland v0.3.0 (*)
+   ├ base64 v0.23.1
+     └── rmcp v3.13.0
+         ├── gridplan-service v0.3.0
+         │   └── gridpland v0.3.0
+         └── gridpland v0.3.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'block-buffer'
+   ┌─ /Users/hupe/Workspaces/hupe1980/gridplan/Cargo.lock:14:1
+   │  
+14 │ ╭ block-buffer 0.10.4 registry+https://github.com/rust-lang/crates.io-index
+15 │ │ block-buffer 0.12.2 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰─────────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ block-buffer v0.10.4
+     └── digest v0.10.7
+         └── sha2 v0.10.9
+             ├── gridplan v0.3.0
+             │   └── gridpland v0.3.0
+             └── gridplan-service v0.3.0
+                 └── gridpland v0.3.0 (*)
+   ├ block-buffer v0.12.2
+     └── digest v0.11.3
+         └── sha2 v0.11.3
+             └── rmcp v3.13.0
+                 ├── gridplan-service v0.3.0
+                 │   └── gridpland v0.3.0
+                 └── gridpland v0.3.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'cpufeatures'
+   ┌─ /Users/hupe/Workspaces/hupe1980/gridplan/Cargo.lock:26:1
+   │  
+26 │ ╭ cpufeatures 0.2.17 registry+https://github.com/rust-lang/crates.io-index
+27 │ │ cpufeatures 0.3.2 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ cpufeatures v0.2.17
+     └── sha2 v0.10.9
+         ├── gridplan v0.3.0
+         │   └── gridpland v0.3.0
+         └── gridplan-service v0.3.0
+             └── gridpland v0.3.0 (*)
+   ├ cpufeatures v0.3.2
+     ├── chacha20 v0.10.2
+     │   └── rand v0.10.5
+     │       └── rmcp v3.13.0
+     │           ├── gridplan-service v0.3.0
+     │           │   └── gridpland v0.3.0
+     │           └── gridpland v0.3.0 (*)
+     └── sha2 v0.11.3
+         └── rmcp v3.13.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'crypto-common'
+   ┌─ /Users/hupe/Workspaces/hupe1980/gridplan/Cargo.lock:29:1
+   │  
+29 │ ╭ crypto-common 0.1.7 registry+https://github.com/rust-lang/crates.io-index
+30 │ │ crypto-common 0.2.2 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰─────────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ crypto-common v0.1.7
+     └── digest v0.10.7
+         └── sha2 v0.10.9
+             ├── gridplan v0.3.0
+             │   └── gridpland v0.3.0
+             └── gridplan-service v0.3.0
+                 └── gridpland v0.3.0 (*)
+   ├ crypto-common v0.2.2
+     └── digest v0.11.3
+         └── sha2 v0.11.3
+             └── rmcp v3.13.0
+                 ├── gridplan-service v0.3.0
+                 │   └── gridpland v0.3.0
+                 └── gridpland v0.3.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'digest'
+   ┌─ /Users/hupe/Workspaces/hupe1980/gridplan/Cargo.lock:34:1
+   │  
+34 │ ╭ digest 0.10.7 registry+https://github.com/rust-lang/crates.io-index
+35 │ │ digest 0.11.3 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ digest v0.10.7
+     └── sha2 v0.10.9
+         ├── gridplan v0.3.0
+         │   └── gridpland v0.3.0
+         └── gridplan-service v0.3.0
+             └── gridpland v0.3.0 (*)
+   ├ digest v0.11.3
+     └── sha2 v0.11.3
+         └── rmcp v3.13.0
+             ├── gridplan-service v0.3.0
+             │   └── gridpland v0.3.0
+             └── gridpland v0.3.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'sha2'
+    ┌─ /Users/hupe/Workspaces/hupe1980/gridplan/Cargo.lock:111:1
+    │  
+111 │ ╭ sha2 0.10.9 registry+https://github.com/rust-lang/crates.io-index
+112 │ │ sha2 0.11.3 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰─────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ sha2 v0.10.9
+      ├── gridplan v0.3.0
+      │   └── gridpland v0.3.0
+      └── gridplan-service v0.3.0
+          └── gridpland v0.3.0 (*)
+    ├ sha2 v0.11.3
+      └── rmcp v3.13.0
+          ├── gridplan-service v0.3.0
+          │   └── gridpland v0.3.0
+          └── gridpland v0.3.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'syn'
+    ┌─ /Users/hupe/Workspaces/hupe1980/gridplan/Cargo.lock:121:1
+    │  
+121 │ ╭ syn 2.0.119 registry+https://github.com/rust-lang/crates.io-index
+122 │ │ syn 3.0.10 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ syn v2.0.119
+      └── tracing-attributes v0.1.31
+          └── tracing v0.1.44
+              └── rmcp v3.13.0
+                  ├── gridplan-service v0.3.0
+                  │   └── gridpland v0.3.0
+                  └── gridpland v0.3.0 (*)
+    ├ syn v3.0.10
+      ├── async-trait v0.1.92
+      │   └── rmcp v3.13.0
+      │       ├── gridplan-service v0.3.0
+      │       │   └── gridpland v0.3.0
+      │       └── gridpland v0.3.0 (*)
+      ├── clap_derive v4.6.9
+      │   └── clap v4.6.10
+      │       ├── gridplan v0.3.0
+      │       │   └── gridpland v0.3.0 (*)
+      │       └── gridpland v0.3.0 (*)
+      ├── darling_core v0.24.1
+      │   ├── darling v0.24.1
+      │   │   └── rmcp-macros v3.13.0
+      │   │       └── rmcp v3.13.0 (*)
+      │   └── darling_macro v0.24.1
+      │       └── darling v0.24.1 (*)
+      ├── darling_macro v0.24.1 (*)
+      ├── futures-macro v0.3.34
+      │   └── futures-util v0.3.34
+      │       ├── axum v0.8.9
+      │       │   ├── gridplan-service v0.3.0 (*)
+      │       │   └── gridpland v0.3.0 (*)
+      │       ├── futures v0.3.34
+      │       │   └── rmcp v3.13.0 (*)
+      │       ├── futures-executor v0.3.34
+      │       │   └── futures v0.3.34 (*)
+      │       ├── sse-stream v0.2.6
+      │       │   └── rmcp v3.13.0 (*)
+      │       └── tower v0.5.3
+      │           └── axum v0.8.9 (*)
+      ├── ref-cast-impl v1.0.27
+      │   └── ref-cast v1.0.27
+      │       └── schemars v1.2.3
+      │           └── rmcp v3.13.0 (*)
+      ├── rmcp-macros v3.13.0 (*)
+      ├── schemars_derive v1.2.3
+      │   └── schemars v1.2.3 (*)
+      ├── serde_derive v1.0.230
+      │   └── serde v1.0.230
+      │       ├── cloudevents-kit v0.2.0
+      │       │   └── gridplan-events v0.3.0
+      │       │       └── gridpland v0.3.0 (*)
+      │       ├── gridflow v0.15.0
+      │       │   └── gridplan-core v0.3.0
+      │       │       ├── gridplan v0.3.0 (*)
+      │       │       ├── gridplan-wasm v0.3.0
+      │       │       └── gridpland v0.3.0 (*)
+      │       ├── gridplan v0.3.0 (*)
+      │       ├── gridplan-core v0.3.0 (*)
+      │       ├── gridplan-events v0.3.0 (*)
+      │       ├── gridplan-service v0.3.0 (*)
+      │       ├── gridplan-wasm v0.3.0 (*)
+      │       ├── gridpland v0.3.0 (*)
+      │       ├── rmcp v3.13.0 (*)
+      │       ├── schemars v1.2.3 (*)
+      │       └── serde_urlencoded v0.7.1
+      │           └── axum v0.8.9 (*)
+      ├── serde_derive_internals v0.30.0
+      │   └── schemars_derive v1.2.3 (*)
+      ├── thiserror-impl v2.0.21
+      │   └── thiserror v2.0.21
+      │       └── rmcp v3.13.0 (*)
+      └── tokio-macros v2.7.2
+          └── tokio v1.54.1
+              ├── axum v0.8.9 (*)
+              ├── gridplan-service v0.3.0 (*)
+              ├── gridpland v0.3.0 (*)
+              ├── hyper v1.13.1
+              │   ├── axum v0.8.9 (*)
+              │   └── hyper-util v0.1.22
+              │       └── axum v0.8.9 (*)
+              ├── hyper-util v0.1.22 (*)
+              ├── rmcp v3.13.0 (*)
+              ├── tokio-stream v0.1.19
+              │   └── rmcp v3.13.0 (*)
+              ├── tokio-util v0.7.20
+              │   └── rmcp v3.13.0 (*)
+              └── tower v0.5.3 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-link'
+    ┌─ /Users/hupe/Workspaces/hupe1980/gridplan/Cargo.lock:149:1
+    │  
+149 │ ╭ windows-link 0.2.1 registry+https://github.com/rust-lang/crates.io-index
+150 │ │ windows-link 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-link v0.2.1
+      └── windows-sys v0.61.2
+          ├── errno v0.3.15
+          │   └── signal-hook-registry v1.4.9
+          │       └── tokio v1.54.1
+          │           ├── axum v0.8.9
+          │           │   ├── gridplan-service v0.3.0
+          │           │   │   └── gridpland v0.3.0
+          │           │   └── gridpland v0.3.0 (*)
+          │           ├── gridplan-service v0.3.0 (*)
+          │           ├── gridpland v0.3.0 (*)
+          │           ├── hyper v1.13.1
+          │           │   ├── axum v0.8.9 (*)
+          │           │   └── hyper-util v0.1.22
+          │           │       └── axum v0.8.9 (*)
+          │           ├── hyper-util v0.1.22 (*)
+          │           ├── rmcp v3.13.0
+          │           │   ├── gridplan-service v0.3.0 (*)
+          │           │   └── gridpland v0.3.0 (*)
+          │           ├── tokio-stream v0.1.19
+          │           │   └── rmcp v3.13.0 (*)
+          │           ├── tokio-util v0.7.20
+          │           │   └── rmcp v3.13.0 (*)
+          │           └── tower v0.5.3
+          │               └── axum v0.8.9 (*)
+          ├── mio v1.2.5
+          │   └── tokio v1.54.1 (*)
+          ├── socket2 v0.6.5
+          │   └── tokio v1.54.1 (*)
+          └── tokio v1.54.1 (*)
+    ├ windows-link v0.101.0
+      └── windows-sys v0.101.0
+          ├── anstyle-query v1.1.6
+          │   └── anstream v1.0.1
+          │       └── clap_builder v4.6.10
+          │           └── clap v4.6.10
+          │               ├── gridplan v0.3.0
+          │               │   └── gridpland v0.3.0
+          │               └── gridpland v0.3.0 (*)
+          └── anstyle-wincon v3.0.12
+              └── anstream v1.0.1 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-sys'
+    ┌─ /Users/hupe/Workspaces/hupe1980/gridplan/Cargo.lock:151:1
+    │  
+151 │ ╭ windows-sys 0.61.2 registry+https://github.com/rust-lang/crates.io-index
+152 │ │ windows-sys 0.101.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰─────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-sys v0.61.2
+      ├── errno v0.3.15
+      │   └── signal-hook-registry v1.4.9
+      │       └── tokio v1.54.1
+      │           ├── axum v0.8.9
+      │           │   ├── gridplan-service v0.3.0
+      │           │   │   └── gridpland v0.3.0
+      │           │   └── gridpland v0.3.0 (*)
+      │           ├── gridplan-service v0.3.0 (*)
+      │           ├── gridpland v0.3.0 (*)
+      │           ├── hyper v1.13.1
+      │           │   ├── axum v0.8.9 (*)
+      │           │   └── hyper-util v0.1.22
+      │           │       └── axum v0.8.9 (*)
+      │           ├── hyper-util v0.1.22 (*)
+      │           ├── rmcp v3.13.0
+      │           │   ├── gridplan-service v0.3.0 (*)
+      │           │   └── gridpland v0.3.0 (*)
+      │           ├── tokio-stream v0.1.19
+      │           │   └── rmcp v3.13.0 (*)
+      │           ├── tokio-util v0.7.20
+      │           │   └── rmcp v3.13.0 (*)
+      │           └── tower v0.5.3
+      │               └── axum v0.8.9 (*)
+      ├── mio v1.2.5
+      │   └── tokio v1.54.1 (*)
+      ├── socket2 v0.6.5
+      │   └── tokio v1.54.1 (*)
+      └── tokio v1.54.1 (*)
+    ├ windows-sys v0.101.0
+      ├── anstyle-query v1.1.6
+      │   └── anstream v1.0.1
+      │       └── clap_builder v4.6.10
+      │           └── clap v4.6.10
+      │               ├── gridplan v0.3.0
+      │               │   └── gridpland v0.3.0
+      │               └── gridpland v0.3.0 (*)
+      └── anstyle-wincon v3.0.12
+          └── anstream v1.0.1 (*)
+
+advisories ok, bans ok, licenses ok, sources ok
+cargo build -p gridplan --release --locked
+   Compiling gridplan-core v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-core)
+   Compiling gridplan v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan)
+    Finished `release` profile [optimized] target(s) in 50.55s
+node web/report/make.mjs "$PWD/target/release/gridplan"
+node tools/gridplan-wasm/parity.mjs crates/gridplan/report/gridplan.wasm web/report/reports web/report/reports/outcome.json
+7500 judgements agree with the program (12.8 s on one core)
+cd web/report && npm ci --silent && npm run check && npx playwright test report.spec area.spec
+
+> check
+> tsc
+
+
+Running 28 tests using 2 workers
+
+  ✓   1 area.spec.mjs:36:1 › what has to be built stands by period, and what is missing from the sums beside them (219ms)
+  ✓   2 area.spec.mjs:18:1 › the area says which street comes first and opens its report (372ms)
+  ✓   3 area.spec.mjs:45:1 › a name is never markup and a link stays in the folder (205ms)
+  ✓   4 area.spec.mjs:57:1 › many streets stay readable and can be searched (488ms)
+  ✓   5 area.spec.mjs:81:5 › no accessibility violation at 360 px, light (656ms)
+  ✓   6 area.spec.mjs:81:5 › no accessibility violation at 1280 px, light (657ms)
+  ✓   7 area.spec.mjs:81:5 › no accessibility violation at 360 px, dark (640ms)
+  ✓   9 report.spec.mjs:25:1 › the stored answer stands at once, without a network (197ms)
+  ✓   8 area.spec.mjs:81:5 › no accessibility violation at 1280 px, dark (644ms)
+recalculated in 3.3 s
+  ✓  11 report.spec.mjs:87:1 › a cap on new solar systems can be asked, and the lines to paste say so (4.8s)
+  ✓  10 report.spec.mjs:44:1 › a changed assumption is calculated here, and the same study gives the same counts (6.1s)
+  ✓  13 report.spec.mjs:111:1 › the sections are one click away, and stay in reach while reading (1.7s)
+  ✓  12 report.spec.mjs:99:1 › the reactive power of new solar systems can be asked, and the lines to paste say so (2.8s)
+  ✓  15 report.spec.mjs:128:1 › a future keeps its number in every cell and shows the street (2.2s)
+  ✓  16 report.spec.mjs:157:1 › the comparison works by keyboard (221ms)
+  ✓  14 report.spec.mjs:121:1 › only the accepted share changes: the drawn futures are kept (2.7s)
+  ✓  18 report.spec.mjs:186:1 › names are text, and no script runs but the page's own (479ms)
+  ✓  19 report.spec.mjs:206:1 › the page can open no connection (180ms)
+  ✓  17 report.spec.mjs:167:1 › a fix that does nothing here says why, and a rule is laid anew (995ms)
+  ✓  20 report.spec.mjs:218:1 › a report of the result only holds no grid and says so (182ms)
+  ✓  21 report.spec.mjs:237:5 › accessible in light at 360 px (1.3s)
+  ✓  22 report.spec.mjs:237:5 › accessible in light at 1280 px (1.3s)
+  ✓  23 report.spec.mjs:237:5 › accessible in dark at 360 px (1.3s)
+  ✓  24 report.spec.mjs:237:5 › accessible in dark at 1280 px (1.3s)
+  ✓  25 report.spec.mjs:252:1 › on paper there are no controls, and the numbers are open (189ms)
+  ✓  26 report.spec.mjs:260:1 › one year of an exported grid holds, and what was odd, filled in or there already is named (462ms)
+  ✓  27 report.spec.mjs:274:3 › twelve years and eight fixes fit at 360 px (437ms)
+  ✓  28 report.spec.mjs:274:3 › twelve years and eight fixes fit at 1280 px (462ms)
+
+  28 passed (17.6s)
+cd web/desk && npm ci --silent && npm run generate && npm run check && npm run build
+
+> generate
+> openapi-typescript ../../services/gridpland/openapi.json -o src/schema.ts
+
+✨ openapi-typescript 7.13.0
+🚀 ../../services/gridpland/openapi.json → src/schema.ts [30.3ms]
+
+> check
+> tsc && biome ci .
+
+[0m[34mChecked 20 files in 17[0m[0m[2m[34mms[0m[0m[34m.[0m[0m[34m No fixes applied.[0m
+
+> build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 29 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html         0.50 kB │ gzip:  0.29 kB
+dist/assets/desk.css   16.28 kB │ gzip:  4.10 kB
+dist/assets/desk.js   264.22 kB │ gzip: 83.28 kB
+
+✓ built in 151ms
+git diff --exit-code --stat -- web/desk/dist web/desk/src/schema.ts
+test -z "$(git ls-files --others --exclude-standard web/desk/dist)" || echo "note: web/desk/dist is not committed yet"
+cargo build -p gridpland --release --locked
+   Compiling gridplan-core v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-core)
+   Compiling gridplan-events v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-events)
+   Compiling gridplan-service v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan-service)
+   Compiling gridplan v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/crates/gridplan)
+   Compiling gridpland v0.3.0 (/Users/hupe/Workspaces/hupe1980/gridplan/services/gridpland)
+    Finished `release` profile [optimized] target(s) in 55.40s
+cd web/desk && npm test
+
+> test
+> playwright test
+
+
+Running 15 tests using 1 worker
+
+
+  ✓   1 tests/desk.spec.ts:58:1 › streets appear in their order, and a name is never markup (4.7s)
+answered again in 2.3 s
+  ✓   2 tests/desk.spec.ts:70:1 › a saved study is answered again, a wrong one is not saved (6.9s)
+
+  ✓   3 tests/desk.spec.ts:97:1 › a text somebody else overtook is kept and not saved (10.8s)
+
+  ✓   4 tests/desk.spec.ts:115:1 › a year leads to its streets, to the next one and back (5.7s)
+
+  ✓   5 tests/desk.spec.ts:137:1 › a figure is changed in the form and nothing else in the file (5.0s)
+
+  ✓   6 tests/desk.spec.ts:170:1 › a decision is written, shown everywhere, changed and taken back (15.1s)
+
+  ✓   7 tests/desk.spec.ts:225:1 › open streets are worked through one after the other (13.3s)
+
+  ✓   8 tests/desk.spec.ts:251:1 › a building programme decides what was marked and names what it could not (8.4s)
+
+  ✓   9 tests/desk.spec.ts:285:1 › a programme takes all pages of a selection and can be stopped (10.3s)
+
+  ✓  10 tests/desk.spec.ts:354:1 › a grid without a study gets one that follows a street (15.9s)
+
+  ✓  11 tests/desk.spec.ts:369:1 › the assumptions say what every answer rests on, and lead to where they are changed (5.6s)
+
+  ✓  12 tests/desk.spec.ts:384:1 › a street that follows another says so (11.0s)
+
+  ✓  13 tests/desk.spec.ts:402:1 › the report calculates and cannot call the service (9.4s)
+
+  ✓  14 tests/desk.spec.ts:423:3 › no accessibility violation, light (15.6s)
+
+  ✓  15 tests/desk.spec.ts:423:3 › no accessibility violation, dark (16.1s)
+
+  15 passed (2.8m)
+cp web/report/reports/study.html site/static/demo.html
+rm -rf site/static/area && mkdir site/static/area && cp web/report/reports/Musterstadt/*.html site/static/area/
+rm -rf site/static/schemas && mkdir -p site/static/schemas/events && cp -R crates/gridplan-events/schemas/v1 site/static/schemas/events/v1
+cd site && zola check --skip-external-links && zola build
+Checking site...
+-> Site content: 20 pages (0 orphan), 3 sections
+Done in 80ms.
+
+Building site...
+-> Creating 20 pages (0 orphan) and 3 sections
+Done in 94ms.
+
+cd web/report && npm ci --silent && npx playwright test site
+
+Running 9 tests using 2 workers
+
+  ✓  1 site.spec.mjs:43:1 › every page says what it is, once (2.3s)
+  ✓  3 site.spec.mjs:61:1 › every page exists in English and German, and each names the other (4.7s)
+  ✓  4 site.spec.mjs:76:1 › the first page is small (36ms)
+  ✓  5 site.spec.mjs:81:1 › a picture grows, closes again, and the live report opens (524ms)
+  ✘  2 site.spec.mjs:28:1 › every internal link and picture leads somewhere (1.7s)
+  ✓  6 site.spec.mjs:98:5 › the documentation is accessible and fits, light, 360 px (11.1s)
+  ✓  7 site.spec.mjs:98:5 › the documentation is accessible and fits, light, 1280 px (13.6s)
+  ✓  8 site.spec.mjs:98:5 › the documentation is accessible and fits, dark, 360 px (12.7s)
+  ✓  9 site.spec.mjs:98:5 › the documentation is accessible and fits, dark, 1280 px (12.2s)
+
+
+  1) site.spec.mjs:28:1 › every internal link and picture leads somewhere ──────────────────────────
+
+    Error: de/docs/model/
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 3
+
+    - Array []
+    + Array [
+    +   "https://hupe1980.github.io/gridplan/favicon.svg",
+    + ]
+
+      37 |       if (anchor) expect(readFileSync(file(link), "utf8"), `${name} → ${link}`).toMatch(new RegExp(`id="?${anchor}["\\s>]`));
+      38 |     }
+    > 39 |     expect(failed, name).toEqual([]);
+         |                          ^
+      40 |   }
+      41 | });
+      42 |
+        at /Users/hupe/Workspaces/hupe1980/gridplan/web/report/site.spec.mjs:39:26
+
+    Error Context: test-results/site-every-internal-link-and-picture-leads-somewhere/error-context.md
+
+  1 failed
+    site.spec.mjs:28:1 › every internal link and picture leads somewhere ───────────────────────────
+  8 passed (45.2s)
+error: recipe `site` failed on line 97 with exit code 1

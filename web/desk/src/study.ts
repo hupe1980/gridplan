@@ -1,5 +1,5 @@
 // One text of a study and its way into the folder, for everything on the page that changes it.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Problem, Street } from "./words";
 
 export type Said = { text: string; problems: Problem[] };
@@ -50,7 +50,15 @@ export function useStudy(street: Street, saved: () => void) {
     setText(base.study);
     setSaid(undefined);
   };
-  return { base, text, setText, changed: text !== base.study, busy, said, save, discard };
+  const changed = text !== base.study;
+  // Leaving the page with a changed text asks first: it is not saved anywhere else.
+  useEffect(() => {
+    if (!changed) return;
+    const hold = (event: BeforeUnloadEvent) => event.preventDefault();
+    addEventListener("beforeunload", hold);
+    return () => removeEventListener("beforeunload", hold);
+  }, [changed]);
+  return { base, text, setText, changed, busy, said, save, discard };
 }
 
 export type Editing = ReturnType<typeof useStudy>;

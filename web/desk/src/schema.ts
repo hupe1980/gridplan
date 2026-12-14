@@ -208,6 +208,44 @@ export interface components {
         };
         /** @description What the streets share. */
         Assumed: {
+            /** @description Medium voltage by season, if stated: winter, summer, source, date. */
+            medium_voltage?: {
+                winter: number;
+                summer: number;
+                source: string;
+                date: string;
+            };
+            /** @description The loading allowed, if stated: transformer, cable, source, date. */
+            loading?: {
+                transformer: number;
+                cable: number;
+                source: string;
+                date: string;
+            };
+            /** @description The cap on new solar systems' feed-in, if stated: solar, source, date. */
+            feed_in?: {
+                solar: number;
+                /** @description For how many years after it arrives a system stays capped; without it, for good. */
+                years?: number;
+                source: string;
+                date: string;
+            };
+            /** @description The reactive power of new solar systems, if stated: solar (cos φ at rated power), source, date. */
+            reactive?: {
+                solar: number;
+                source: string;
+                date: string;
+            };
+            /** @description Cars that wait for a cheap window, if stated. */
+            tariff?: {
+                share: number;
+                from: string;
+                spread: number;
+                source: string;
+                date: string;
+            };
+            /** @description Whether the streets are calculated four-wire. */
+            four_wire: boolean;
             years: number[];
             accept: number;
             voltage: components["schemas"]["Voltage"];
@@ -306,6 +344,42 @@ export interface components {
                 seed: number;
                 voltage: components["schemas"]["Voltage"];
                 cable?: Record<string, never>;
+                /** @description Medium voltage where it feeds the street, relative to rated, on the cold days (winter) and the clear day (summer), 0.9 to 1.1, with source and date. Without it, the grid file's source voltage. */
+                medium_voltage?: {
+                    winter: number;
+                    summer: number;
+                    source: string;
+                    date: string;
+                };
+                /** @description The highest loading for ten minutes relative to the rating, for transformers and cables, 0.5 to 2, with source and date. Without it, 1. */
+                loading?: {
+                    transformer: number;
+                    cable: number;
+                    source: string;
+                    date: string;
+                };
+                /** @description A cap on what new solar systems send into the street at their connection, relative to their rated power, 0 to 1, with source and date. Without it, they feed in all they make. */
+                feed_in?: {
+                    solar: number;
+                    /** @description For how many years after it arrives a system stays capped; without it, for good. */
+                    years?: number;
+                    source: string;
+                    date: string;
+                };
+                /** @description The reactive power new solar systems draw by the cos φ(P) characteristic of VDE-AR-N 4105: none up to half their rated power, then a straight line to the cos φ given at rated power, 0.8 to 1, with source and date. Without it, they draw none. */
+                reactive?: {
+                    solar: number;
+                    source: string;
+                    date: string;
+                };
+                /** @description The street four-wire, TN-C-S: the earthing resistance at every home in ohms, at the transformer (solid without it), the earth's resistivity in Ω·m (100 without it), source and date. Needs cable. */
+                earthing?: {
+                    customer_ohm: number;
+                    transformer_ohm?: number;
+                    earth_ohm_m?: number;
+                    source: string;
+                    date: string;
+                };
                 homes?: Record<string, never>;
                 /** @description By device: heat_pump, car, solar. */
                 growth: {
@@ -314,6 +388,14 @@ export interface components {
                 fix?: Record<string, never>[];
                 prices?: components["schemas"]["Prices"];
                 decision?: components["schemas"]["Decision"];
+                /** @description Cars that wait for a cheap window: the share that waits, when it opens (HH:MM), over how many minutes their starts spread, source and date. */
+                tariff?: {
+                    share: number;
+                    from: string;
+                    spread: number;
+                    source: string;
+                    date: string;
+                };
             };
             hints: {
                 [key: string]: unknown;
@@ -325,6 +407,8 @@ export interface components {
             transformers: number[];
             fixes: components["schemas"]["Fixed"][];
             cheapest: string | null;
+            /** @description Where no fix holds to the last year: the one with a cost that holds longest. */
+            longest: string | null;
             versions: components["schemas"]["Versions"];
             /** @description Solar systems of the grid file. */
             roofs: number;
@@ -332,6 +416,11 @@ export interface components {
             filled: number[];
             /** @description Lines without a rating. */
             not_judged: number[];
+            /** @description The names the export gives the grid's elements, by id; empty for gridflow's JSON and in a report without the grid. */
+            names: {
+                [key: string]: string;
+            };
+            lasting: components["schemas"]["Lasting"] | null;
         };
         /** @description The street with a fix. */
         Fixed: {
@@ -383,6 +472,8 @@ export interface components {
             verdict: components["schemas"]["Verdict"];
             /** @description Whether the element that breaks first is a transformer. */
             transformer: boolean;
+            /** @description The name the export gives the element that breaks first. */
+            named: string | null;
             /** @description The cheapest fix that holds to the last year. */
             cheapest: components["schemas"]["Priced"] | null;
             /** @description Implausible figures of its grid. */
@@ -434,7 +525,7 @@ export interface components {
             name: string;
             /** @description Why it does nothing in this street. The verdict is then the one without it. */
             left_out: components["schemas"]["Text"] | null;
-            /** @description Whether somebody decided it. Otherwise it is the cheapest that lasts. */
+            /** @description Whether somebody decided it. Otherwise it is the cheapest that lasts, or where none lasts the one that holds longest; ends then says so. */
             decided: boolean;
             /** @description The year from which it is in service; without a decision the first year that breaks. */
             year: number;
@@ -516,6 +607,18 @@ export interface components {
             unsolved: number;
             /** @description Those that hold to the end, whatever year or period is chosen. */
             holding: number;
+        };
+        /** @description How long a limit stays broken in the first year that does not hold, from up to 20 broken futures with the lowest numbers, each calculated at every 10-minute step with the full power flow. */
+        Lasting: {
+            year: number;
+            /** @description Futures calculated. */
+            futures: number;
+            /** @description The longest time in minutes a limit stays broken without a break: in the middle future and at most. */
+            longest: number[];
+            /** @description Futures whose voltage passes EN 50160's weekly test: 95 % of each season's 10-minute values within 0.90 to 1.10, all within 0.85 to 1.10. */
+            en50160: number;
+            /** @description The share of all broken futures that would pass the weekly test, as en50160 of futures fits it at 95 % (Clopper & Pearson). */
+            passing: number[];
         };
     };
     responses: never;

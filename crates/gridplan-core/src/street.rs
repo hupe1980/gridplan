@@ -7,9 +7,9 @@ use crate::price::Work;
 use crate::problem::{Problem, Text, grid as of_grid, refused, text};
 use crate::study::{Device, Study};
 use crate::watch::{Busbar, Watch};
-use gridflow::model::Load;
+use gridflow::model::{Impedance, Load};
 use gridflow::units::Ohms;
-use gridflow::{Grid, Id, Limits, Model, Options, Symmetry};
+use gridflow::{FourWire, Grid, Id, Limits, Model, Options, Symmetry};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Most elements in a grid.
@@ -36,6 +36,8 @@ pub struct Street {
     pub filled: Vec<Id>,
     /// What looks implausible in the grid.
     pub hints: Vec<crate::Hint>,
+    /// The names the export gives the elements, by id; empty for gridflow's JSON.
+    pub names: BTreeMap<Id, String>,
     /// Low-voltage nodes, whose voltage is judged.
     pub judged: BTreeSet<Id>,
     /// Whether controllable devices are limited.
@@ -67,6 +69,11 @@ impl Street {
             transformer_kva: closed.next().filter(|_| new).map(|t| t.sn.0 / 1e3),
             regulated: fix.regulated_voltage.is_some(),
         }
+    }
+
+    /// Whether the street has a neutral of its own, so that voltages are judged against it.
+    pub fn four_wire(&self) -> bool {
+        self.model.nodes.iter().any(|n| n.terminals.contains(&gridflow::Terminal::N))
     }
 
     /// Reads a grid in gridflow's JSON format for a study.
@@ -147,6 +154,7 @@ impl Street {
     }
 
     fn read(model: Model, study: &Study) -> Result<Street, Vec<Problem>> {
+        let model = four_wired(model, study)?;
         let net = Net::of(&model);
         let judged: BTreeSet<Id> =
             model.nodes.iter().filter(|n| n.u_rated.0 < LOW_VOLTAGE_V).map(|n| n.id).collect();
@@ -160,7 +168,10 @@ impl Street {
         let solved = empty.and_then(|g| g.solve(&unbalanced)).map_err(|e| refused(&e))?;
         let unloaded = unloaded(&solved, &judged);
         let hints = crate::hint::hints(&model, &judged, unloaded, &connections, study);
-        let (watches, busbar) = crate::watch::watches(&used, &connections, &judged).map_err(|e| {
+        let (watches, busbar) = crate::watch::watches(&used, &connections, &judged, &|branch| {
+            crate::judge::allowed(&model, study, branch)
+        })
+        .map_err(|e| {
             // A street that cannot carry a few hundred watts per home mostly has a slip in its data.
             let hints = hints.iter().map(|h| {
                 let elements = &h.elements;
@@ -182,6 +193,7 @@ impl Street {
             unrated,
             filled: Vec::new(),
             hints,
+            names: BTreeMap::new(),
             judged,
             limited: false,
             cables: Vec::new(),
@@ -230,6 +242,33 @@ fn used(model: &Model, connections: &[Connection]) -> Model {
     used
 }
 
+/// The street four-wire if the study states its earthing: every low-voltage cable with a neutral of
+/// the stated size, earthed at the transformer, solidly unless stated, and through the stated
+/// resistance at every home, over earth of 100 Ω·m unless stated. A street that is four-wire already stays as it is.
+fn four_wired(model: Model, study: &Study) -> Result<Model, Vec<Problem>> {
+    let (Some(earthing), Some(cable)) = (&study.earthing, &study.cable) else {
+        return Ok(model);
+    };
+    // gridflow builds the nodes at or below 1 kV four-wire (IEC 60038).
+    let low: BTreeSet<Id> =
+        model.nodes.iter().filter(|n| n.u_rated.0 <= LOW_VOLTAGE_V).map(|n| n.id).collect();
+    let mut options = FourWire::new(Some(Impedance::new(Ohms(earthing.customer_ohm), Ohms(0.0))));
+    if let Some(ohm) = earthing.transformer_ohm {
+        options = options.substation(Impedance::new(Ohms(ohm), Ohms(0.0)));
+    }
+    if let Some(rho) = earthing.earth_ohm_m {
+        options = options.earth_resistivity(rho);
+    }
+    for line in &model.lines {
+        if line.sequence.is_some() && low.contains(&line.from) && low.contains(&line.to) {
+            options = options.neutral(line.id, cable.neutral);
+        }
+    }
+    let grid = Grid::new(model).map_err(|e| refused(&e))?;
+    let four = grid.four_wire(&options).map_err(|e| refused(&e))?;
+    Ok(four.model().clone())
+}
+
 /// Fills in the zero-sequence impedances a grid file does not give from the neutral the study
 /// states, after IEC 60909-2 for a multicore cable with return through the fourth conductor.
 fn fill_zero_sequence(model: &mut Model, study: &Study) -> Result<Vec<Id>, Vec<Problem>> {
@@ -259,8 +298,9 @@ fn fill_zero_sequence(model: &mut Model, study: &Study) -> Result<Vec<Id>, Vec<P
 /// The lowest and the highest low voltage, relative to the rated one.
 fn unloaded(solved: &gridflow::Solution, judged: &BTreeSet<Id>) -> [f64; 2] {
     let nodes = solved.nodes();
-    let voltages = nodes.u_pu();
-    let low = (0..nodes.len()).filter(|r| judged.contains(&nodes.node[*r]) && voltages[*r] > 0.0);
+    let voltages = nodes.u_neutral_pu();
+    let phase = |r: &usize| nodes.terminal[*r] != gridflow::Terminal::N;
+    let low = (0..nodes.len()).filter(|r| phase(r) && judged.contains(&nodes.node[*r]) && voltages[*r] > 0.0);
     low.fold([f64::MAX, f64::MIN], |[a, b], r| [a.min(voltages[r]), b.max(voltages[r])])
 }
 

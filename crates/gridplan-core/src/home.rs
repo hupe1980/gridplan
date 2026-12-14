@@ -106,8 +106,8 @@ pub const ASSUMPTIONS: &[Assumption] = &[
     },
     Assumption {
         text: Words {
-            en: "One 10-minute mean outside the voltage band or above a rating breaks a limit. Cables and transformers stand short overloads, and EN 50160 allows exceptions, so this errs on the safe side.",
-            de: "Ein einziger 10-Minuten-Mittelwert außerhalb des Spannungsbands oder über der Bemessung reißt eine Grenze. Kabel und Trafos vertragen kurze Überlast, und EN 50160 lässt Ausnahmen zu: Die Rechnung liegt auf der sicheren Seite.",
+            en: "One 10-minute mean outside the voltage band or above the loading allowed breaks a limit: the rating, unless the study states higher limits for cyclic loading. EN 50160 allows exceptions, so this errs on the safe side.",
+            de: "Ein einziger 10-Minuten-Mittelwert außerhalb des Spannungsbands oder über der zulässigen Auslastung reißt eine Grenze: der Bemessung, wenn die Studie keine höheren Grenzen für zyklische Belastung nennt. EN 50160 lässt Ausnahmen zu: Die Rechnung liegt auf der sicheren Seite.",
         },
         source: OWN,
     },
@@ -183,14 +183,92 @@ pub(crate) const KNOWN: Assumption = Assumption {
 /// Where zero-sequence impedances follow from the stated neutral.
 pub(crate) const NEUTRAL: Assumption = Assumption {
     text: Words {
-        en: "Where the grid file gives no zero-sequence impedance, unbalanced current returns through a neutral of the stated size and not through the earth: R0 = R1 + 3 RN, X0 = 4 X1. That overstates the voltage drop of one-phase loads a little.",
-        de: "Wo die Netzdatei keine Nullimpedanz nennt, fließt unsymmetrischer Strom durch einen Neutralleiter der angegebenen Stärke zurück und nicht durch die Erde: R0 = R1 + 3 RN, X0 = 4 X1. Das überschätzt den Spannungsfall einphasiger Lasten etwas.",
+        en: "Where the grid file gives no zero-sequence impedance, unbalanced current returns through a neutral of the stated size and not through the earth: R0 = R1 + 3 RN, X0 = 4 X1. Earth return and earthing at the homes are left out; with a four-wire street (earthing) they are not, and the answer can move either way.",
+        de: "Wo die Netzdatei keine Nullimpedanz nennt, fließt unsymmetrischer Strom durch einen Neutralleiter der angegebenen Stärke zurück und nicht durch die Erde: R0 = R1 + 3 RN, X0 = 4 X1. Rückfluss über Erde und Erdung an den Häusern fehlen; mit einer vieradrigen Straße (earthing) nicht, und die Antwort kann sich in beide Richtungen verschieben.",
     },
     source: Words {
         en: "IEC 60909-2, multicore cable without metallic sheath, return through the fourth conductor",
         de: "IEC 60909-2, mehradriges Kabel ohne metallischen Mantel, Rückleitung über den vierten Leiter",
     },
 };
+
+/// Solar systems that feed in all they make.
+pub(crate) const FEED_FULL: Assumption = Assumption {
+    text: Words {
+        en: "Solar systems feed into the street all they make beyond the home's own use; no cap at the connection. A cap on new systems, such as the EEG's for rooftop systems, is stated with [feed_in].",
+        de: "Solaranlagen speisen alles in die Straße, was der Haushalt nicht selbst braucht; keine Grenze am Anschluss. Eine Grenze für neue Anlagen, etwa die des EEG für Dachanlagen, gehört unter [feed_in].",
+    },
+    source: OWN,
+};
+
+/// Solar systems that draw no reactive power.
+pub(crate) const REACTIVE_NONE: Assumption = Assumption {
+    text: Words {
+        en: "Solar systems draw no reactive power, cos φ 1. The cos φ(P) of VDE-AR-N 4105 that new systems follow where the operator asks for it is stated with [reactive].",
+        de: "Solaranlagen beziehen keine Blindleistung, cos φ 1. Das cos φ(P) der VDE-AR-N 4105, dem neue Anlagen folgen, wo der Netzbetreiber es verlangt, gehört unter [reactive].",
+    },
+    source: OWN,
+};
+
+/// New solar systems that draw reactive power.
+pub(crate) const REACTIVE: Assumption = Assumption {
+    text: Words {
+        en: "New solar systems draw reactive power by cos φ(P): none up to half their rated power, then more in a straight line to the stated cos φ at rated power, from what they make after a cap. Systems in the grid file or in a home today draw none.",
+        de: "Neue Solaranlagen beziehen Blindleistung nach cos φ(P): keine bis zur halben Nennleistung, dann in gerader Linie mehr bis zum angegebenen cos φ bei Nennleistung, aus dem, was sie nach einer Grenze erzeugen. Anlagen aus der Netzdatei oder heute schon in einem Haus beziehen keine.",
+    },
+    source: Words {
+        en: "VDE-AR-N 4105:2018-11, standard cos φ(P) characteristic",
+        de: "VDE-AR-N 4105:2018-11, Standardkennlinie cos φ(P)",
+    },
+};
+
+/// New solar systems under a feed-in cap.
+pub(crate) const FEED_CAPPED: Assumption = Assumption {
+    text: Words {
+        en: "At a connection, what new solar systems send into the street, after the home's own use, is capped at the stated share of their rated power; the rest is not generated. Systems in the grid file or in a home today feed in all they make.",
+        de: "An einem Anschluss ist, was neue Solaranlagen nach dem Eigenverbrauch in die Straße schicken, auf den angegebenen Anteil ihrer Nennleistung begrenzt; der Rest wird nicht erzeugt. Anlagen aus der Netzdatei oder heute schon in einem Haus speisen alles ein.",
+    },
+    source: Words {
+        en: "§ 9 EEG 2027, cap on active power fed in at the grid connection point",
+        de: "§ 9 EEG 2027, Begrenzung der Wirkleistungseinspeisung am Netzverknüpfungspunkt",
+    },
+};
+
+/// Medium voltage that does not change.
+pub(crate) const MEDIUM_FIXED: Assumption = Assumption {
+    text: Words {
+        en: "Medium voltage stays at the grid file's source voltage at every moment. On a cold evening it is often lower, on a sunny noon higher; state both with [medium_voltage].",
+        de: "Die Mittelspannung bleibt in jedem Moment bei der Spannung der Einspeisung aus der Netzdatei. An einem kalten Abend ist sie oft niedriger, an einem sonnigen Mittag höher; beide gehören unter [medium_voltage].",
+    },
+    source: OWN,
+};
+
+/// A street built four-wire.
+pub(crate) const FOUR_WIRE: Assumption = Assumption {
+    text: Words {
+        en: "The street is four-wire, TN-C-S: every low-voltage cable carries a neutral of the stated size, its impedances from the cable's positive sequence by Carson's equations over earth of 100 Ω·m unless stated; zero-sequence data of the grid file are not used. The neutral is earthed at the transformer, solidly unless a resistance is stated, and through the stated resistance at every home, not at cabinets. Voltages are judged against the neutral.",
+        de: "Die Straße ist vieradrig, TN-C-S: Jedes Niederspannungskabel führt einen Neutralleiter der angegebenen Stärke, seine Impedanzen aus der Mitimpedanz des Kabels nach Carson über Erde von 100 Ω·m, wenn nichts anderes angegeben ist; Nullimpedanzen der Netzdatei bleiben unbenutzt. Der Neutralleiter ist am Trafo geerdet, fest, wenn kein Widerstand angegeben ist, und an jedem Haus über den angegebenen Widerstand, nicht an Kabelverteilern. Spannungen werden gegen den Neutralleiter bewertet.",
+    },
+    source: Words {
+        en: "IEC 60364-1:2005, TN-C-S system; Carson, Wave Propagation in Overhead Wires with Ground Return, Bell System Technical Journal 5 (1926)",
+        de: "IEC 60364-1:2005, TN-C-S-System; Carson, Wave Propagation in Overhead Wires with Ground Return, Bell System Technical Journal 5 (1926)",
+    },
+};
+
+/// Cars that wait for a cheap window.
+pub(crate) const TARIFF: Assumption = Assumption {
+    text: Words {
+        en: "A car that waits for the tariff's window and comes home outside it starts charging when the window opens, plus its share of the spread; one that comes home within it starts at once. The window closes at 06:00. Heat pumps do not follow the tariff.",
+        de: "Ein E-Auto, das auf das Zeitfenster des Tarifs wartet und außerhalb davon heimkommt, lädt ab Beginn des Fensters, versetzt um seinen Teil der Streuung; eines, das darin heimkommt, sofort. Das Fenster endet um 6 Uhr. Wärmepumpen folgen dem Tarif nicht.",
+    },
+    source: Words {
+        en: "Hein et al., Price-Optimized EV and Heat-Pump Scheduling Can Exceed Uncoordinated Feeder Peaks, arXiv 2610.05916; Hirth, arXiv 2610.34133",
+        de: "Hein u. a., Price-Optimized EV and Heat-Pump Scheduling Can Exceed Uncoordinated Feeder Peaks, arXiv 2610.05916; Hirth, arXiv 2610.34133",
+    },
+};
+
+/// When a cheap window closes, in minutes since midnight.
+const WINDOW_CLOSES: f64 = 6.0 * 60.0;
 
 /// One phase of three, or all of them.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -226,6 +304,8 @@ pub struct Home {
     runs: f64,
     element_kw: f64,
     element_runs: f64,
+    /// For a car that waits for a tariff's window: when it opens, and the car's offset, in minutes.
+    waits: Option<(f64, f64)>,
 }
 
 impl Home {
@@ -258,7 +338,17 @@ impl Home {
             runs: draw.within(HEAT_PUMP_RUNS),
             element_kw: draw.within(ELEMENT_KW),
             element_runs: draw.within(ELEMENT_RUNS),
+            waits: None,
         };
+        // Drawn on a stream of its own, so a study without a tariff keeps every other draw.
+        if let Some(tariff) = &study.tariff {
+            let mut draw = keyed(key, 5);
+            let (waits, offset) = (draw.unit(), draw.unit());
+            let opens = tariff.opens().map(f64::from);
+            home.waits = opens
+                .filter(|_| waits < tariff.share)
+                .map(|opens| (opens, offset * f64::from(tariff.spread)));
+        }
         if limited {
             home.limit();
         }
@@ -283,6 +373,25 @@ impl Home {
     /// Whether the home has a device when this share of homes has one.
     pub fn has(&self, device: Device, share: f64) -> bool {
         self.arrives[device as usize] < share
+    }
+
+    /// The rated kW of a solar system that arrives within the study's years, 0 for one the home
+    /// has today or none: only a new system falls under a cap for new ones.
+    pub(crate) fn new_solar_kw(&self, share: f64) -> f64 {
+        let arrives = self.arrives[Device::Solar as usize];
+        if arrives >= 0.0 && arrives < share { self.kw[Device::Solar as usize] } else { 0.0 }
+    }
+
+    /// Adds what a new solar system draws in kvar, `per_kw` of its rated power step by step, on
+    /// the phases it feeds.
+    pub(crate) fn add_solar_reactive(&self, to: &mut [[f64; 3]], share: f64, per_kw: &[f64]) {
+        let kw = self.new_solar_kw(share);
+        if kw > 0.0 {
+            to.iter_mut()
+                .zip(per_kw)
+                .filter(|(_, q)| **q > 0.0)
+                .for_each(|(p, q)| self.wired[2].add(p, kw * q));
+        }
     }
 
     /// Adds the household's power in kW per phase to every step.
@@ -338,7 +447,7 @@ impl Home {
         let mut charges: Vec<(f64, f64)> = Vec::new();
         for day in 0..=COLD_DAYS {
             let km = DISTANCE_KM[draw.pick(&DISTANCE)];
-            let arrival = (draw.pick(&ARRIVAL) as f64 + draw.unit()) * 60.0;
+            let arrival = waited((draw.pick(&ARRIVAL) as f64 + draw.unit()) * 60.0, self.waits);
             let (first, last) = if day < COLD_DAYS { (0, COLD_DAYS) } else { (COLD_DAYS, COLD_DAYS + 1) };
             let [first, season_ends] = [first, last].map(|d| (d * 24 * 60) as f64);
             // A car still charging when the next trip ends charges that trip afterwards.
@@ -368,6 +477,21 @@ impl Home {
     }
 }
 
+/// When a car that comes home at `arrival` starts, in minutes since that day's midnight.
+fn waited(arrival: f64, waits: Option<(f64, f64)>) -> f64 {
+    let Some((opens, offset)) = waits else { return arrival };
+    let within = if opens >= WINDOW_CLOSES {
+        arrival >= opens || arrival < WINDOW_CLOSES
+    } else {
+        (opens..WINDOW_CLOSES).contains(&arrival)
+    };
+    match () {
+        () if within => arrival,
+        () if arrival < opens => opens + offset,
+        () => opens + 24.0 * 60.0 + offset,
+    }
+}
+
 /// Calls `add` for every step with sun, with the power of a solar system relative to its rated one.
 pub(crate) fn sunny(to: &mut [[f64; 3]], add: impl Fn(&mut [f64; 3], f64)) {
     for (step, p) in to.iter_mut().enumerate().skip(COLD_DAYS * DAY) {
@@ -391,6 +515,19 @@ fn hour(step: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_car_that_waits_starts_when_the_window_opens_or_at_once_within_it() {
+        let late = Some((22.0 * 60.0, 30.0));
+        assert_eq!(waited(18.0 * 60.0, late), 22.0 * 60.0 + 30.0);
+        assert_eq!(waited(23.0 * 60.0, late), 23.0 * 60.0);
+        assert_eq!(waited(3.0 * 60.0, late), 3.0 * 60.0);
+        let early = Some((60.0, 0.0));
+        assert_eq!(waited(30.0, early), 60.0);
+        assert_eq!(waited(18.0 * 60.0, early), 25.0 * 60.0);
+        assert_eq!(waited(2.0 * 60.0, early), 2.0 * 60.0);
+        assert_eq!(waited(18.0 * 60.0, None), 18.0 * 60.0);
+    }
 
     fn study() -> Study {
         let mut study = Study::from_toml(crate::demo::STUDY).unwrap();

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Assumptions } from "./AssumedPage";
 import { Build, when } from "./Build";
 import {
   type Choice,
@@ -13,7 +14,7 @@ import {
 } from "./choice";
 import { NewGrids } from "./NewGrids";
 import { Mark, MarkAll, type Marking, Programme, useProgramme } from "./Programme";
-import { Dot, Dots, Key, Note, perDot, toList } from "./parts";
+import { Bar, Dot, Dots, Key, Note, PATHS, perDot, type View, viewOf } from "./parts";
 import { useRead } from "./read";
 import {
   about,
@@ -32,69 +33,105 @@ import {
   streets,
 } from "./words";
 
-export function AreaPage() {
+export function AreaPage({ view: first }: { view: View }) {
   const [choice, setChoice] = useState(() => readChoice(location.search));
+  const [view, setView] = useState(first);
   const kept = query(choice);
   const { data, error, again } = useRead<Now>(`/api/v1/area${kept}`, (now) => now.waiting > 0);
   // While another choice is on its way, what was read last stays.
   const [shown, setShown] = useState<Now>();
   if (data && data !== shown) setShown(data);
-  // The way back of the browser undoes a choice.
+  // The way back of the browser undoes a choice, and a change of place.
   useEffect(() => {
-    const back = () => setChoice(readChoice(location.search));
+    const back = () => {
+      setChoice(readChoice(location.search));
+      setView(viewOf(location.pathname) ?? "overview");
+    };
     addEventListener("popstate", back);
     return () => removeEventListener("popstate", back);
   }, []);
-  if (!shown) return <h1>{error ?? "Wird geöffnet …"}</h1>;
-  const choose = (next: Choice) => {
-    if (query(next) !== query(choice)) history.pushState(null, "", `/${query(next)}`);
+  const move = (to: View, next: Choice, replace = false) => {
+    const path = PATHS[to] + query(next);
+    if (path !== location.pathname + location.search)
+      history[replace ? "replaceState" : "pushState"](null, "", path);
+    if (to !== view) scrollTo({ top: 0 });
+    setView(to);
     setChoice(next);
   };
-  // What is chosen above the list brings the list into sight.
-  const lead = (next: Choice) => {
-    choose(next);
-    toList();
-  };
-  const find = (text: string) => {
-    const next = { ...choice, find: text, from: 0 };
-    // Letters typed are one step, not one each.
-    history[choice.find ? "replaceState" : "pushState"](null, "", `/${query(next)}`);
-    setChoice(next);
-  };
+  const choose = (next: Choice) => move(view, next);
+  // A year or a period chosen in the overview opens its streets.
+  const lead = (next: Choice) => move("streets", next);
+  // Letters typed are one step, not one each; a search finds streets.
+  const find = (text: string) =>
+    move(
+      view === "open" || view === "assumptions" ? "streets" : view,
+      { ...choice, find: text, from: 0 },
+      Boolean(choice.find),
+    );
+  const go = (to: View) => move(to, { ...choice, from: to === "streets" ? choice.from : 0 });
+  const bar = (
+    <Bar
+      here={view}
+      kept={query({ ...choice, from: 0 })}
+      go={go}
+      counts={shown && { streets: shown.total, open: shown.grids_total + shown.refused_total }}
+      find={{
+        value: choice.find,
+        set: find,
+        scope: shown && choice.find.trim() ? `${number(shown.total)} von ${streets(shown.all)}` : undefined,
+      }}
+    />
+  );
+  if (!shown)
+    return (
+      <>
+        {bar}
+        <main>
+          <h1>{error ?? "Wird geöffnet …"}</h1>
+        </main>
+      </>
+    );
+  const names = { overview: "Überblick", streets: "Straßen", open: "Zu klären", assumptions: "Annahmen" };
   return (
     <>
-      <title>{`${shown.name} · gridplan`}</title>
-      {(shown.all > 1 || choice.find) && (
-        <p className="scope">
-          <input
-            type="search"
-            aria-label="Straße oder Teil des Namens suchen"
-            placeholder="Straße, Nummer oder Bezirk suchen"
-            value={choice.find}
-            onChange={(event) => find(event.target.value)}
-          />
-          {choice.find.trim() && (
-            <span aria-live="polite">
-              {`Alles auf dieser Seite gilt für ${number(shown.total)} von ${streets(shown.all)}.`}
-            </span>
-          )}
-        </p>
-      )}
-      <Answer now={shown} choice={choice} error={error} />
-      <NewGrids now={shown} again={again} />
-      {shown.total > 0 && (
-        <>
-          <Years now={shown} choice={choice} choose={lead} />
-          <Build periods={shown.build} choice={choice} choose={lead} />
-          <Order now={shown} choice={choice} choose={choose} again={again} />
-        </>
-      )}
-      <Open now={shown} />
+      <title>{`${names[view]} · ${shown.name} · gridplan`}</title>
+      {bar}
+      <main>
+        {view === "overview" && (
+          <>
+            <Answer now={shown} choice={choice} error={error} go={go} />
+            {shown.total > 0 && (
+              <>
+                <Years now={shown} choice={choice} choose={lead} />
+                <Build periods={shown.build} choice={choice} choose={lead} />
+              </>
+            )}
+          </>
+        )}
+        {view === "streets" &&
+          (shown.total > 0 ? (
+            <Order now={shown} choice={choice} choose={choose} again={again} />
+          ) : (
+            <Answer now={shown} choice={choice} error={error} go={go} />
+          ))}
+        {view === "open" && <Open now={shown} again={again} />}
+        {view === "assumptions" && <Assumptions now={shown} />}
+      </main>
     </>
   );
 }
 
-function Answer({ now, choice, error }: { now: Now; choice: Choice; error?: string }) {
+function Answer({
+  now,
+  choice,
+  error,
+  go,
+}: {
+  now: Now;
+  choice: Choice;
+  error?: string;
+  go: (view: View) => void;
+}) {
   const { total, all, refused_total, unanswered, waiting, answering, seconds_left, trouble, first } = now;
   const known = all + refused_total;
   const empty = !known && !waiting;
@@ -124,6 +161,20 @@ function Answer({ now, choice, error }: { now: Now; choice: Choice; error?: stri
           {because}
         </p>
       )}
+      {now.grids_total + refused_total > 0 && (
+        <Note>
+          {`${some(now.grids_total + refused_total, "Netz wartet", "Netze warten")} auf eine Klärung und ${now.grids_total + refused_total === 1 ? "ist" : "sind"} hier nicht mitgezählt. `}
+          <a
+            href={`/open${query({ ...choice, from: 0 })}`}
+            onClick={(event) => {
+              event.preventDefault();
+              go("open");
+            }}
+          >
+            Zu klären
+          </a>
+        </Note>
+      )}
       {(error || trouble) && <Note>{error ?? `Der Ordner lässt sich nicht lesen: ${trouble?.de}`}</Note>}
       {waiting > 0 && (
         <Note>
@@ -144,7 +195,7 @@ function Years({ now: { total, years }, choice, choose }: Part) {
       <h2 id="when-title">Wie viele halten?</h2>
       <p className="sub">
         {each === 1 ? "Jeder Punkt ist eine Straße" : `Jeder Punkt steht für ${number(each)} Straßen`}, die
-        dringendste zuerst. Ein Jahr zeigt unten die Straßen, die dann zum ersten Mal reißen. <Key />
+        dringendste zuerst. Ein Jahr öffnet die Straßen, die dann zum ersten Mal reißen. <Key />
       </p>
       <ol className="when">
         {years.map(({ year, broken, first, eur, no_cost, open }) => {
@@ -197,7 +248,7 @@ function Order({ now, choice, choose, again }: Part & { again: () => void }) {
   return (
     <section aria-labelledby="order-title">
       <div className="head">
-        <h2 id="order-title">{query({ ...choice, from: 0 }) ? chosen(choice) : "Welche Straße zuerst?"}</h2>
+        <h1 id="order-title">{query({ ...choice, from: 0 }) ? chosen(choice) : "Welche Straße zuerst?"}</h1>
         <a href={`/api/v1/area.csv${table}`} download>
           {table ? "Diese" : "Alle"} {number(now.found)} als Tabelle (CSV)
         </a>
@@ -332,7 +383,7 @@ function StreetRow({ street, years, kept, programme }: Shown) {
           </td>
         );
       })}
-      <td className="first">{first(verdict, street.transformer)}</td>
+      <td className="first">{first(verdict, street.transformer, street.named)}</td>
       <td className="fix">
         {plan ? (
           <>
@@ -359,17 +410,29 @@ function StreetRow({ street, years, kept, programme }: Shown) {
   );
 }
 
-/** What the list above does not say. */
-function Open({ now: { refused, refused_total, others, others_total } }: { now: Now }) {
+/** What a person has to settle before a street is counted: grids without a study, and studies
+ * without an answer. */
+function Open({ now, again }: { now: Now; again: () => void }) {
+  const { refused, refused_total } = now;
   const more = (total: number, named: unknown[]) =>
     total > named.length ? ` und ${number(total - named.length)} weitere` : "";
+  const due = now.grids_total + refused_total;
   return (
     <>
+      <section aria-label="Antwort">
+        <h1>{due ? `${some(due, "Netz wartet", "Netze warten")} auf eine Klärung.` : "Nichts zu klären."}</h1>
+        <p className="lead">
+          {!due
+            ? "Jedes Netz hat eine Studie, jede Studie eine Antwort."
+            : "Erst mit Studie und Antwort zählt ein Netz im Überblick und in der Liste der Straßen."}
+        </p>
+      </section>
+      <NewGrids now={now} again={again} />
       {refused.length > 0 && (
         <section id="refused" aria-labelledby="refused-title">
           <h2 id="refused-title">Ohne Antwort</h2>
           <p className="sub">
-            {streets(refused_total)}, oben nicht mitgezählt. Wie es um sie steht, ist offen.
+            {streets(refused_total)}, im Überblick nicht mitgezählt. Wie es um sie steht, ist offen.
           </p>
           <ul>
             {refused.map(({ file, problems }) => (
@@ -382,14 +445,6 @@ function Open({ now: { refused, refused_total, others, others_total } }: { now: 
             ))}
           </ul>
           {refused_total > refused.length && <p>{more(refused_total, refused)}</p>}
-        </section>
-      )}
-      {others.length > 0 && (
-        <section aria-labelledby="others-title">
-          <h2 id="others-title">Nicht mit denselben Annahmen</h2>
-          <p className="sub">
-            {`Anderes Wachstum, andere Grenzen oder andere Jahre, ihr Platz sagt deshalb weniger: ${others.join(", ")}${more(others_total, others)}.`}
-          </p>
         </section>
       )}
     </>

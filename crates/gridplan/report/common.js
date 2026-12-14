@@ -48,9 +48,10 @@ const points = (growth) => Object.entries(growth.share).sort((a, b) => Number(a[
 const branch = (id, transformer) => `${transformer ? "Trafo" : "Kabel"} ${id}`;
 
 /** What broke and where: "zu niedrige Spannung an Knoten 124". */
-function breakAt(limit, element, transformer) {
+function breakAt(limit, element, transformer, name) {
   if (limit === "no_solution" || element === null) return "das Netz kann die Last gar nicht tragen";
-  return limit === "overload" ? `Überlast, ${branch(element, transformer)}` : `${LIMITS[limit]} an Knoten ${element}`;
+  const named = name ? ` „${name}“` : "";
+  return limit === "overload" ? `Überlast, ${branch(element, transformer)}${named}` : `${LIMITS[limit]} an Knoten ${element}${named}`;
 }
 
 /** What a fix does here, from what it builds. */
@@ -87,4 +88,7 @@ const growthOf = ({ growth }) => DEVICES.map(([key, name]) => {
   return [`${name}: ${shares} der Haushalte${kw ? `, ${number(kw[0], 1)} bis ${number(kw[1], 1)} kW` : ""}.`, `${source}, Stand ${month(date)}`];
 });
 
-const limitsOf = ({ voltage, accept }) => [`Grenzen: ${short(voltage.min)} bis ${short(voltage.max)} der Nennspannung, 100 % der Bemessung von Trafo und Kabeln. Zugelassen: ${short(accept)} der Zukünfte.`, "Vorgabe der Studie"];
+const mediumOf = ({ medium_voltage: mv }) => (mv ? [[`Mittelspannung: ${short(mv.winter)} an den kalten Tagen, ${short(mv.summer)} am klaren Tag.`, `${mv.source}, Stand ${month(mv.date)}`]] : []);
+const feedOf = ({ feed_in: cap }) => (cap ? [[`Neue Solaranlagen speisen höchstens ${short(cap.solar)} ihrer Nennleistung in die Straße${cap.years ? `, ${cap.years === 1 ? "ein Jahr" : `${cap.years} Jahre`} lang ab ihrem Bau` : ""}.`, `${cap.source}, Stand ${month(cap.date)}`]] : []);
+const reactiveOf = ({ reactive: r }) => (r ? [[`Neue Solaranlagen beziehen Blindleistung nach cos φ(P), bis cos φ ${number(r.solar, 2)} bei Nennleistung.`, `${r.source}, Stand ${month(r.date)}`]] : []);
+const limitsOf = ({ voltage, loading, accept }) => [`Grenzen: ${short(voltage.min)} bis ${short(voltage.max)} der Nennspannung, ${loading ? `Trafo ${short(loading.transformer)}, Kabel ${short(loading.cable)}` : "100 %"} der Bemessung${loading ? "" : " von Trafo und Kabeln"}. Zugelassen: ${short(accept)} der Zukünfte.`, loading ? `${loading.source}, Stand ${month(loading.date)}` : "Vorgabe der Studie"];

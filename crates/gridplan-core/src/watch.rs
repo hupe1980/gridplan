@@ -22,7 +22,7 @@ const POWER_W: [f64; 2] = [200.0, 50.0];
 pub(crate) enum Kind {
     /// A phase voltage, relative to the rated one.
     Voltage,
-    /// The loading of a conductor, relative to its rating; negative when fed backwards.
+    /// The loading of a conductor, relative to what it may carry; negative when fed backwards.
     Loading,
 }
 
@@ -58,11 +58,13 @@ impl Busbar {
     }
 }
 
-/// The values that can be the lowest, the highest or the most loaded of the street.
+/// The values that can be the lowest, the highest or the most loaded of the street. Loadings are
+/// relative to what a branch may carry, `allowed`, so that the most loaded is the nearest its limit.
 pub(crate) fn watches(
     model: &Model,
     connections: &[Connection],
     judged: &BTreeSet<Id>,
+    allowed: &dyn Fn(Id) -> f64,
 ) -> Result<(Vec<Watch>, Option<Busbar>), Error> {
     let regulated = model.regulators.iter().find(|r| r.status).and_then(|regulator| {
         let transformer = model.transformers.iter().find(|t| t.id == regulator.transformer)?;
@@ -129,9 +131,10 @@ pub(crate) fn watches(
             nth[of] += 1;
         }
         for row in (0..found.branches()).filter(|row| !found.loading[*row].is_nan()) {
-            let mut watch = empty(Kind::Loading, found.loading[row]);
+            let limit = allowed(found.branch[row]);
+            let mut watch = empty(Kind::Loading, found.loading[row] / limit);
             let from = (found.dloading_dp.as_slice(), found.dloading_dq.as_slice());
-            fill(&mut watch, from, (found.branches(), row), 1.0);
+            fill(&mut watch, from, (found.branches(), row), limit);
             loadings[phase].push(watch);
         }
     }

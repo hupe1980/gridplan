@@ -228,7 +228,7 @@ pub(crate) struct One {
     pub current: bool,
     /// The answer without its futures; the report holds those.
     pub outcome: Option<Value>,
-    /// What is to be done: decided, or the cheapest that lasts.
+    /// What is to be done: decided, or the cheapest that lasts, or the one that holds longest.
     pub plan: Option<Plan>,
     pub problems: Vec<Problem>,
     /// The study file and its fingerprint, which saving asks for.

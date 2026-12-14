@@ -20,7 +20,58 @@ date = "2026-12""#,
 ];
 
 /// What could be done and what it costs, to fill in.
-const MEASURES: &str = "# Your rates, laid and fitted. The cost of a fix follows from them.\n\
+const MEASURES: &str = "# Medium voltage where it feeds the street, relative to its rated voltage. Without it, the\n\
+     # grid file's source voltage at every moment.\n\
+     # [medium_voltage]\n\
+     # winter = 1.00                # on the cold days\n\
+     # summer = 1.03                # on the clear day, when solar systems feed medium voltage too\n\
+     # source = \"\"\n\
+     # date = \"\"\n\
+     \n\
+     # The highest loading for ten minutes, relative to the rating. Without it, 100 %; many operators\n\
+     # allow a transformer more in winter (cyclic loading, IEC 60076-7).\n\
+     # [loading]\n\
+     # transformer = 1.2\n\
+     # cable = 1.0\n\
+     # source = \"\"\n\
+     # date = \"\"\n\
+     \n\
+     # A cap on what new solar systems send into the street, relative to their rated power, such as\n\
+     # § 9 EEG 2027's for new rooftop systems. Without it, they feed in all they make. Below 20 kW the\n\
+     # EEG's ends when the smart meter is installed and tested: years says how long that takes.\n\
+     # [feed_in]\n\
+     # solar = 0.5\n\
+     # years = 2\n\
+     # source = \"\"\n\
+     # date = \"\"\n\
+     \n\
+     # The reactive power new solar systems draw, cos φ(P) of VDE-AR-N 4105: none up to half their\n\
+     # rated power, then down to this cos φ at rated power; 0.95 up to 4.6 kVA, 0.9 above. It lowers\n\
+     # the voltage they raise. Without it, they draw none.\n\
+     # [reactive]\n\
+     # solar = 0.95\n\
+     # source = \"\"\n\
+     # date = \"\"\n\
+     \n\
+     # The street four-wire, TN-C-S: the neutral rises under one-phase loads and voltages are judged\n\
+     # against it. Needs the size of the neutral, cable.neutral.\n\
+     # [earthing]\n\
+     # customer_ohm = 10            # earthing resistance at every home, such as a foundation earth electrode\n\
+     # transformer_ohm = 2          # at the transformer's star point; without it, solid\n\
+     # earth_ohm_m = 100            # resistivity of the earth; without it, 100 Ω·m\n\
+     # source = \"\"\n\
+     # date = \"\"\n\
+     \n\
+     # Cars that wait for a cheap window, as with a dynamic tariff. Without it, a car charges when\n\
+     # it comes home.\n\
+     # [tariff]\n\
+     # share = 0.5                  # of cars, waiting for the window\n\
+     # from = \"22:00\"               # when it opens; it closes at 06:00\n\
+     # spread = 0                   # minutes over which their starts spread: 0 for one price for all\n\
+     # source = \"\"\n\
+     # date = \"\"\n\
+     \n\
+     # Your rates, laid and fitted. The cost of a fix follows from them.\n\
      # [prices]\n\
      # cable_m = 0                  # euros per metre of second cable\n\
      # transformer = { 400 = 0, 630 = 0 }   # euros by size in kVA: all sizes you use\n\
@@ -203,9 +254,15 @@ fn blank(grid: &str, years: &[u16]) -> Study {
         accept: 0.1,
         seed: 1,
         voltage: Voltage { min: 0.9, max: 1.1 },
+        loading: None,
+        feed_in: None,
+        reactive: None,
+        medium_voltage: None,
         cable: None,
+        earthing: None,
         homes: Homes::default(),
         growth: crate::Growths { heat_pump: growth(), car: growth(), solar: growth() },
+        tariff: None,
         prices: None,
         fix: Vec::new(),
         decision: None,

@@ -37,7 +37,14 @@ export function StudyForm({ street, editing }: { street: Street; editing: Editin
       {shown ? (
         <Figures of={{ accept: shown.accept, growth: shown.growth }} />
       ) : (
-        figures && <Fields of={figures} fixed={street.read_only} change={(write) => setText(write(text))} />
+        figures && (
+          <Fields
+            of={figures}
+            fixed={street.read_only}
+            wrong={wrongAt(changed ? said?.problems : undefined)}
+            change={(write) => setText(write(text))}
+          />
+        )
       )}
       <details open={!shown && !figures}>
         <summary>Studie als Text</summary>
@@ -84,14 +91,23 @@ export function StudyForm({ street, editing }: { street: Street; editing: Editin
 
 type Change = (write: (study: string) => string) => void;
 
+/** Whether the service named a field at or under this key, such as `growth.car` for `growth.car.share`. */
+function wrongAt(problems: { place: { en: string } }[] | undefined) {
+  // A place may lead with its line: "line 7, accept".
+  const places = (problems ?? []).map(({ place }) => place.en.split(", ").pop() ?? "");
+  return (key: string) => places.some((place) => place === key || place.startsWith(`${key}.`));
+}
+
 /** Shares of homes by year, with where they come from. */
 function Fields({
   of: { accept, growth },
   fixed,
+  wrong,
   change,
 }: {
   of: Assumptions;
   fixed: boolean;
+  wrong: (key: string) => boolean;
   change: Change;
 }) {
   return (
@@ -110,6 +126,7 @@ function Fields({
                   {year}
                   <Percent
                     value={share}
+                    wrong={wrong(`growth.${device}.share`)}
                     name={`${name} ${year}, Anteil der Haushalte in Prozent`}
                     set={(value) => set({ shares: own.shares.with(index, [year, value]) })}
                   />
@@ -119,12 +136,17 @@ function Fields({
             <p className="origin">
               <label>
                 Quelle
-                <input value={own.source} onChange={(event) => set({ source: event.target.value })} />
+                <input
+                  value={own.source}
+                  aria-invalid={wrong(`growth.${device}.source`) || undefined}
+                  onChange={(event) => set({ source: event.target.value })}
+                />
               </label>
               <label>
                 Stand
                 <input
                   value={own.date}
+                  aria-invalid={wrong(`growth.${device}.date`) || undefined}
                   placeholder="2026-12"
                   size={8}
                   onChange={(event) => set({ date: event.target.value })}
@@ -141,6 +163,7 @@ function Fields({
             Zukünfte, die eine Grenze reißen dürfen
             <Percent
               value={accept}
+              wrong={wrong("accept")}
               name="Zugelassener Anteil der Zukünfte in Prozent"
               set={(value) => change((study) => writeAccept(study, value))}
             />
@@ -151,10 +174,21 @@ function Fields({
   );
 }
 
-/** A share as a percentage. While somebody types, the field keeps what was typed. */
-function Percent({ value, name, set }: { value: number; name: string; set: (value: number) => void }) {
+/** A share as a percentage. While somebody types, the field keeps what was typed, marked if it is no share. */
+function Percent({
+  value,
+  name,
+  wrong,
+  set,
+}: {
+  value: number;
+  name: string;
+  wrong: boolean;
+  set: (value: number) => void;
+}) {
   const said = String(Math.round(value * 1e4) / 100);
   const [typed, setTyped] = useState<string>();
+  const outside = typed !== undefined && !(Number(typed) >= 0 && Number(typed) <= 100 && typed.trim() !== "");
   return (
     <span className="percent">
       <input
@@ -163,6 +197,8 @@ function Percent({ value, name, set }: { value: number; name: string; set: (valu
         max={100}
         step="any"
         aria-label={name}
+        aria-invalid={wrong || outside || undefined}
+        title={outside ? "Ein Anteil von 0 bis 100 %" : undefined}
         value={typed ?? said}
         onChange={(event) => {
           setTyped(event.target.value);

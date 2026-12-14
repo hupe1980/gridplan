@@ -1,6 +1,6 @@
 +++
 title = "Background"
-description = "Why a street breaks: voltage, loading, phases and the neutral, simultaneity and § 14a. With a glossary in English and German."
+description = "Why a street breaks: voltage, loading, phases and the neutral, simultaneity, § 14a EnWG and § 9 EEG. With a glossary in English and German."
 weight = 8
 [extra]
 group = "Understand"
@@ -12,11 +12,11 @@ A low-voltage grid leads from a substation through cables to the homes of one or
 built for households. Three things limit what it can carry:
 
 - **Voltage.** Current through a cable costs voltage, so the last home gets the least. Solar systems
-  push the other way: at noon the last home gets the most. EN 50160 gives 10 % around the rated voltage.
+  push the other way: at noon the last home gets the most. EN 50160 allows 10 % around the rated voltage.
 - **Loading.** A cable or transformer that carries more than its rating gets too hot. Short overloads
-  do little harm, lasting ones age it.
+  do little harm; lasting ones age it.
 - **Collapse.** Beyond a certain power no voltage exists at which the cable could deliver it. A fuse
-  would trip long before.
+  trips long before.
 
 Long feeders mostly meet the voltage limit first, short ones with many homes the loading limit.
 
@@ -27,10 +27,18 @@ cancel in the neutral. A one-phase device of 3.7 kW uses one, and its whole curr
 neutral. That costs voltage twice, on the phase and on the neutral, and only on that phase. This is why
 gridplan calculates every phase and draws at random which one a device uses.
 
-In grid data the neutral appears as the zero-sequence impedance of a cable. If it returns all unbalanced
-current, IEC 60909-2 gives four times the positive-sequence impedance for a neutral as large as the
-phases, and for a smaller one `R0 = R1 + 3 RN`. gridplan uses this when you state the neutral's size. In
-reality a part returns through the earth, so the voltage drop is a little overstated.
+In grid data the neutral appears as the zero-sequence impedance of a cable. If the neutral returns all
+unbalanced current, IEC 60909-2 gives four times the positive-sequence impedance for a neutral as large as a
+phase, and `R0 = R1 + 3 RN` for a smaller one. gridplan uses this when you state the neutral's size. In
+reality part of the current returns through the earth and the earth electrodes at the homes; on the
+demonstration that moves the answer either way, depending on how well the homes are earthed.
+[A neutral that rises](@/docs/model.md#a-neutral-that-rises)
+
+That model refers every voltage to earth and keeps the neutral at zero. A real neutral rises: it is earthed at
+the transformer and at every home (TN-C-S, IEC 60364-1), and between those earths it carries the unbalanced
+current. A study that states the earthing of the homes gets the street four-wire instead. Every cable then has a
+neutral of the stated size, current returns through it and the earth, and a voltage is judged between phase and
+neutral, as EN 50160 does. [Four-wire](@/docs/study.md#four-wire)
 
 ## Not everything runs at once
 
@@ -45,19 +53,39 @@ Solar is the exception: on a clear day every roof feeds in at the same time.
 
 Since 2024 a German grid operator may limit new heat pumps, chargers, batteries and cooling above 4.2 kW
 when the grid needs it, and may not refuse their connection for lack of capacity. Each keeps at least
-4.2 kW; a heat pump above 11 kW, counted with its heating element, keeps 40 % of its power. The operator still has to
-reinforce the grid (BNetzA BK6-22-300, Anlage 1). In a comparison control is therefore a bridge: it shows
-how many years it buys.
+4.2 kW; a heat pump above 11 kW, counted with its heating element, keeps 40 % of its power. The operator still
+has to reinforce the grid (BNetzA BK6-22-300, Anlage 1). In a comparison, control is therefore a bridge: it
+shows how many years it buys.
+
+## § 9 EEG
+
+§ 9 EEG 2027, passed by the Bundestag on 10 December 2026, caps what a new rooftop solar system sends into the
+grid at 50 % of its rated power: below 20 kW only until its smart meter is installed and the operator's control
+test has passed, from 20 to under 100 kW for good. Above 7 kW a smart meter is mandatory (§ 29 MsbG). A cap
+lowers the voltage rise at noon; it does nothing for the cold evening.
+
+gridplan caps only what a study states under `[feed_in]`: `solar` is the share of the rated power, and the
+optional `years` how long a new system stays capped after it arrives. Systems there today are not capped.
+[Feed-in](@/docs/study.md#feed-in)
+
+## § 19 NAV
+
+Every charger is reported to the operator before it runs; above 12 kVA per installation it needs the operator's
+consent, and the operator answers within two months of the report, giving reasons for a refusal
+([§ 19 NAV](https://www.gesetze-im-internet.de/nav/__19.html)). Whether the street holds with it is the question
+gridplan answers in part: list the home's car under `[homes.known]` as one that is already there, and the answer
+says what it changes. It charges with the power the study gives cars, not with the charger's rating.
 
 ## § 14d EnWG
 
-German operators of distribution grids publish a network expansion plan every two years. Those with fewer than
-100,000 connected customers need none, unless they had to curtail more than 3 % of their wind or solar power. For each measure the plan says whether an investment was
-decided and when it is carried out, which alternatives were examined, and what it costs
-([§ 14d EnWG](https://www.gesetze-im-internet.de/enwg_2005/__14d.html)). Low voltage usually appears as sums by
-period: the number of transformer stations (level 6) and the kilometres of line (level 7). gridplan gives those two
-for the streets you examine. Connections of new customers, the renewal of old assets and medium voltage come
-from elsewhere.
+German operators of distribution grids publish a network expansion plan every two years, by 31 October, the
+first in 2026. Those with fewer than 100,000 connected customers need none, unless in each of the two years
+before they had to curtail more than 3 % of their onshore wind or solar power. For each measure the plan says
+whether and when an investment was decided, when it is carried out, which alternatives were examined, and what
+it costs ([§ 14d EnWG](https://www.gesetze-im-internet.de/enwg_2005/__14d.html)). Low voltage usually appears
+as sums by period: the number of transformer stations (level 6) and the kilometres of line (level 7). gridplan
+gives those two for the streets you examine. Connections of new customers, the renewal of old assets and
+medium voltage come from elsewhere.
 
 ## Glossary
 
@@ -71,6 +99,7 @@ from elsewhere.
 | Node | Knoten | A place in the grid where cables or homes connect |
 | Substation | Ortsnetzstation | Where medium voltage becomes low voltage |
 | Rating | Bemessung | What a cable or transformer may carry permanently |
+| Fix | Maßnahme | What could be done about the street: a second cable, a larger or regulated transformer, limits under § 14a |
 | Regulated transformer | regelbarer Ortsnetztransformator | Changes its ratio under load to hold the voltage at the substation |
 | Decided | beschlossen | Somebody chose this fix and said why. It replaces the cheapest in the sums |
 | In service | in Betrieb | From this year on the fix is there |

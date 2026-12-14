@@ -30,13 +30,15 @@ export const streets = (count: number) => some(count, "Straße", "Straßen");
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
-/** What breaks first and where: "zu niedrige Spannung an Knoten 124". */
-export function first({ first_break: found }: Verdict, transformer: boolean) {
+/** What breaks first and where, with the name the export gives it: "zu niedrige Spannung an Knoten 124 „LV1 Bus 7“". */
+export function first({ first_break: found }: Verdict, transformer: boolean, name?: string | null) {
   if (!found) return "–";
   if (found.limit === "no_solution" || found.element === null)
     return "das Netz kann die Last gar nicht tragen";
-  if (found.limit === "overload") return `Überlast, ${transformer ? "Trafo" : "Kabel"} ${found.element}`;
-  return `${found.limit === "low_voltage" ? "zu niedrige" : "zu hohe"} Spannung an Knoten ${found.element}`;
+  const named = name ? ` „${name}“` : "";
+  if (found.limit === "overload")
+    return `Überlast, ${transformer ? "Trafo" : "Kabel"} ${found.element}${named}`;
+  return `${found.limit === "low_voltage" ? "zu niedrige" : "zu hohe"} Spannung an Knoten ${found.element}${named}`;
 }
 
 /** Whether a year still counts as held: only years before the first that breaks do. */
@@ -93,7 +95,14 @@ export function about(seconds: number) {
 }
 
 /** The answer for one street. */
-export function streetAnswer({ verdict, fixes, cheapest, transformers }: Outcome): [string, string] {
+export function streetAnswer({
+  verdict,
+  fixes,
+  cheapest,
+  longest,
+  transformers,
+  names,
+}: Outcome): [string, string] {
   const last = verdict.years.at(-1)?.year;
   const found = verdict.first_break;
   if (!found) return [`Die Straße hält bis ${last}, ohne Maßnahme.`, ""];
@@ -102,9 +111,12 @@ export function streetAnswer({ verdict, fixes, cheapest, transformers }: Outcome
       ? `Die Straße hält schon ${found.year} nicht.`
       : `Die Straße hält bis ${verdict.until}.`;
   const cost = fixes.find(({ fix }) => fix.name === cheapest)?.price;
+  const long = fixes.find(({ fix }) => fix.name === longest);
   const fix = cost
     ? `Am günstigsten hält sie bis ${last} mit „${cheapest}“: ${euro(cost.eur)}.`
-    : `Keine Maßnahme mit bekannten Kosten hält sicher bis ${last}.`;
+    : long?.price && long.verdict.until
+      ? `Keine Maßnahme mit bekannten Kosten hält sicher bis ${last}. Am längsten hält sie mit „${longest}“, bis ${long.verdict.until}: ${euro(long.price.eur)}; danach braucht sie mehr.`
+      : `Keine Maßnahme mit bekannten Kosten hält sicher bis ${last}.`;
   const count = verdict.years.find(({ year }) => year === found.year);
   const season =
     found.season === "winter"
@@ -113,7 +125,11 @@ export function streetAnswer({ verdict, fixes, cheapest, transformers }: Outcome
         ? ", an einem klaren Sommertag"
         : "";
   const time = found.minute === null ? "" : ` gegen ${clock(found.minute)} Uhr`;
-  const where = first(verdict, transformers.includes(found.element ?? -1));
+  const where = first(
+    verdict,
+    transformers.includes(found.element ?? -1),
+    found.element === null ? null : names[String(found.element)],
+  );
   const close = verdict.settled ? "" : " Das ist knapp: Andere Ziehungen könnten es anders sehen.";
   return [
     `${until} ${fix}`,

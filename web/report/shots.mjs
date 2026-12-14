@@ -77,15 +77,16 @@ for (const colorScheme of ["light", "dark"]) {
   await page.goto(report("Musterstadt/area.html").href);
   await page.locator("#order a").first().waitFor();
   await save(page, `area-${colorScheme}`);
-  await page.goto(desk);
+  // Every street answered, then the overview with a year chosen.
+  await page.goto(new URL("streets", desk).href);
   await page.waitForFunction(() => !document.querySelector(".note") && document.querySelectorAll("#order tbody tr").length === 12, null, { timeout: 180_000 });
+  await page.getByRole("link", { name: "Überblick" }).click();
+  await page.locator(".when button:enabled").nth(1).waitFor();
+  await page.mouse.move(0, 0);
+  await save(page, `desk-${colorScheme}`);
   // The streets of the second year that has any, and the first of them.
   await page.locator(".when button:enabled").nth(1).click();
-  await page.locator('.when button[aria-pressed="true"]').waitFor();
-  await page.waitForFunction(() => document.querySelectorAll("#order tbody tr").length < 12);
-  await page.mouse.move(0, 0);
-  await page.evaluate(() => scrollTo(0, 0));
-  await save(page, `desk-${colorScheme}`);
+  await page.waitForFunction(() => location.pathname === "/streets" && document.querySelectorAll("#order tbody tr").length < 12);
   await page.locator("#order tbody a").first().click();
   await page.locator(".figures").waitFor();
   await page.mouse.move(0, 0);

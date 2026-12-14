@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "../../../crates/gridplan/report/page.css";
 import "./desk.css";
 import { AreaPage } from "./AreaPage";
+import { viewOf } from "./parts";
 import { StreetPage } from "./StreetPage";
 
 /** The study a path names, if it names one. */
@@ -20,13 +21,6 @@ const root = document.getElementById("root");
 if (root)
   createRoot(root).render(
     <StrictMode>
-      <header>
-        <p>
-          <a href="/">
-            <b>gridplan</b>
-          </a>
-        </p>
-      </header>
-      <main>{file ? <StreetPage file={file} /> : <AreaPage />}</main>
+      {file ? <StreetPage file={file} /> : <AreaPage view={viewOf(location.pathname) ?? "overview"} />}
     </StrictMode>,
   );

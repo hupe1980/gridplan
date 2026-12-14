@@ -508,9 +508,9 @@ dependencies = [
 
 [[package]]
 name = "gridflow"
-version = "0.13.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fb92f3ffb77cbc5a9111040722adfe9179610d82bb652bd65ac8aa5530979e59"
+checksum = "eb1e221b097295225fadd304d2102c1b15199179b6bcdc2432b821b186908c02"
 dependencies = [
  "libm",
  "num-complex",
@@ -520,7 +520,7 @@ dependencies = [
 
 [[package]]
 name = "gridplan"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "clap",
@@ -534,7 +534,7 @@ dependencies = [
 
 [[package]]
 name = "gridplan-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gridflow",
  "serde",
@@ -544,7 +544,7 @@ dependencies = [
 
 [[package]]
 name = "gridplan-events"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cloudevents-kit",
  "jiff",
@@ -554,7 +554,7 @@ dependencies = [
 
 [[package]]
 name = "gridplan-service"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -571,7 +571,7 @@ dependencies = [
 
 [[package]]
 name = "gridplan-wasm"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gridplan-core",
  "serde",
@@ -580,7 +580,7 @@ dependencies = [
 
 [[package]]
 name = "gridpland"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "axum",
  "clap",

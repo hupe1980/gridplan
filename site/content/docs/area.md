@@ -24,10 +24,11 @@ grid = "ahornweg.json"
 like = "kirchweg.toml"
 ```
 
-Years, accepted share, seed, limits, growth, [prices](@/docs/study.md#prices) and fixes are now stated once. Change them
-in `kirchweg.toml`, and every street follows. If one street is different, state the figure in its own study, such as no
-heat pumps where district heating comes: it counts there, and only there. A street that follows another cannot be
-followed itself. Known devices and blocks of flats are yours to add.
+Years, accepted share, seed, limits, growth, medium voltage, tariff, feed-in, reactive power,
+[prices](@/docs/study.md#prices) and fixes are now stated once. Change them in `kirchweg.toml`, and every street
+follows. If one street is different, state the figure in its own study, such as no heat pumps where district heating
+comes: it counts there, and only there. A street that follows another cannot be followed itself. Known devices and
+blocks of flats are yours to add.
 
 ### Fixes that fit every street
 
@@ -45,7 +46,7 @@ A fix that names a node, a size or a cost belongs to its street and is not follo
 counts in place of a followed one of the same name. If a rule does nothing in a street, such as a cable where no feeder
 breaks, its row says why.
 
-A decision names its fix. If you rename or remove a fix that streets have decided for, each of them is listed with
+A decision names its fix. If you rename or remove a fix that streets have decided for, each of them is refused with
 that reason until you decide again.
 
 ## Answer the folder
@@ -57,34 +58,40 @@ $ gridplan area grids --reports
 This writes `area.html`, `area.csv` and, with `--reports`, the report of every street. A hundred streets with
 two fixes each take about four minutes on 14 cores.
 
-Answers are kept in the folder `.gridplan`, and a street is calculated again only if its grid, gridplan or
-something the calculation depends on has changed. Another name, source, price or decision is put into the
-answers and reports at once. Ten thousand known answers are put in order in about two seconds. You can delete
-`.gridplan` at any time.
+Answers are kept in the folder `.gridplan`. A street is calculated again only if its grid, the calculation or a
+figure the calculation depends on has changed. Another name, source, price or decision goes into the answers and
+reports at once. Ten thousand known answers are put in order in about two seconds. You can delete `.gridplan` at
+any time.
 
 ## How to read it
 
 - **The order** is the year in which a street first breaks, then the share of futures that break in it.
 - **The cost of a year** is the sum of the measures for the streets that break for the first time in it: the
-  one you decided, otherwise the cheapest that lasts. Measures without a known cost and streets without a
-  known solution are counted beside the sum, never left out silently.
-- **Streets with other assumptions** are named. Comparing a street judged with 30 % heat pumps to one
-  with 60 % says little.
-- **A refused street** is listed with its reason. It does not stop the others.
+  one you decided, otherwise the cheapest that lasts, otherwise the one that holds longest, with the year it
+  holds until. Measures without a known cost and streets where no fix with a cost holds longer are counted
+  beside the sum, never left out silently.
+- **Streets with other assumptions** are named: other growth, years, accepted share, voltage band, loading
+  limits, medium voltage, tariff, feed-in, reactive power, or four-wire beside three-wire. Comparing a street
+  judged with 30 % heat pumps to one with 60 % says little.
+- **A refused study** is listed under *Ohne Antwort* with its reason. It does not stop the others.
+- **More than 100 streets:** a dot stands for several, the table shows the first 100, and a search finds any
+  street.
 
 ## What has to be built
 
 The table *Was muss gebaut werden?* adds up the same measures by period: transformers by size, metres of
 second cable, and what both cost. A period ends with a year you examine. A decided measure counts in the
 period of its `year`, any other in the one in which its street first breaks. With `years = [2030, 2035, 2045]`
-you get the periods many published network expansion plans use: until 2030, 2031 to 2035, 2036 to 2045.
+you get the periods many published network expansion plans use: until 2030, 2031 to 2035, 2036 to 2045. A
+measure decided for after the last year gets a period of its own.
 
-Transformers and lines are listed apart, as in the tables of such plans: level 6, between medium and low voltage,
-and level 7, low voltage. This is not a plan under § 14d EnWG, but its quantities for low voltage can go into one.
-What is missing from the sums stands beside them: cables of unknown length, measures of unknown cost, and
-streets without a known solution.
+Transformers and lines are listed apart, as in the tables of such plans: level 6, the transformation from
+medium to low voltage, and level 7, the low-voltage grid. This is not a plan under § 14d EnWG, but its
+low-voltage quantities can go into one. What is missing from the sums stands beside them: cables of unknown
+length, measures of unknown cost, and streets where no fix with a cost holds longer than the street.
 
-`area.csv` has a row per street and semicolons between the columns, as a German spreadsheet expects.
+`area.csv` has a row per street and one per refused study, with semicolons between the columns, as a German
+spreadsheet expects.
 
 The page contains no grid, only answers. The reports it links to do contain theirs, unless written with
 `gridplan report --result-only`.

@@ -1,5 +1,5 @@
-// Writes the reports the tests open: the demonstration, one without the grid, one whose every
-// name tries to be markup, the smallest and the largest study. Usage: node make.mjs <gridplan>
+// Writes the reports the tests open: the demonstration, one without the grid, a four-wire one whose
+// every name tries to be markup, the smallest and the largest study. Usage: node make.mjs <gridplan>
 // They take the place of the old ones at the end, so a run beside this one never misses a file.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -18,7 +18,9 @@ const study = readFileSync(`${folder}study.toml`, "utf8")
   .replace('name = "Musterstraße"', `name = "${trap}"`)
   .replace('name = "Kabel und Trafo"', `name = "${trap}"`)
   .replaceAll("erfunden, nur zur Vorführung", trap)
-  .replace(/years = .*/, "years = [2026, 2045]");
+  .replace(/years = .*/, "years = [2026, 2045]")
+  // Four-wire, so that its sources are names too.
+  .replace("[homes]", `[cable]\nneutral = 1.0\nsource = "${trap}"\ndate = "2026-12"\n\n[earthing]\ncustomer_ohm = 10\nsource = "${trap}"\ndate = "2026-12"\n\n[homes]`);
 writeFileSync(`${folder}trap.toml`, study);
 gridplan("report", "trap.toml");
 

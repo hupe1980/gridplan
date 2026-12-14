@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { openStreet, PAGE, query, readChoice } from "./choice";
 import { Decision } from "./Decision";
-import { Dot, Key, Note, Problems } from "./parts";
+import { Bar, Dot, Key, Note, Problems } from "./parts";
 import { useRead } from "./read";
 import { StudyForm } from "./StudyForm";
 import { useStudy } from "./study";
@@ -24,7 +24,16 @@ export function StreetPage({ file }: { file: string }) {
   const kept = query(choice);
   const { data, error, again } = useRead<Street>(url + kept, (street) => !street.current);
   useEffect(() => openStreet(file), [file]);
-  if (!data) return <h1>{error ?? "Wird geöffnet …"}</h1>;
+  const bar = <Bar here="streets" kept={query({ ...choice, from: 0 })} />;
+  if (!data)
+    return (
+      <>
+        {bar}
+        <main>
+          <h1>{error ?? "Wird geöffnet …"}</h1>
+        </main>
+      </>
+    );
   const { outcome, current } = data;
   // The way back leads to the page of the list this street is on.
   const from = data.place === null ? 0 : Math.floor((data.place - 1) / PAGE) * PAGE;
@@ -37,39 +46,42 @@ export function StreetPage({ file }: { file: string }) {
   return (
     <>
       <title>{`${name} · gridplan`}</title>
-      <section aria-label="Antwort">
-        <nav className="crumb" aria-label="Straßen">
-          <p>
-            <a href={`/${query({ ...choice, from })}`}>{chosen(choice)}</a> / {name}
-          </p>
-          {(data.before || data.after) && (
+      {bar}
+      <main>
+        <section aria-label="Antwort">
+          <nav className="crumb" aria-label="Straßen">
             <p>
-              <Next to={data.before} kept={kept} word="← Davor" />
-              <span>
-                {data.place === null
-                  ? `nicht mehr dabei, noch ${number(data.found)}`
-                  : `${number(data.place)} von ${number(data.found)}`}
-              </span>
-              <Next to={data.after} kept={kept} word="Danach →" />
+              <a href={`/streets${query({ ...choice, from })}`}>{chosen(choice)}</a> / {name}
+            </p>
+            {(data.before || data.after) && (
+              <p>
+                <Next to={data.before} kept={kept} word="← Davor" />
+                <span>
+                  {data.place === null
+                    ? `nicht mehr dabei, noch ${number(data.found)}`
+                    : `${number(data.place)} von ${number(data.found)}`}
+                </span>
+                <Next to={data.after} kept={kept} word="Danach →" />
+              </p>
+            )}
+          </nav>
+          <h1>{title}</h1>
+          <p className="lead">{because}</p>
+          {error && <Note>{error}</Note>}
+          {!current && outcome && (
+            <Note>Die Dateien sind neuer als diese Antwort. Sie wird gerade neu gerechnet.</Note>
+          )}
+          <Problems of={data.problems} />
+          {outcome && (
+            <p>
+              <a className="button" href={`${url}/report`} target="_blank" rel="noreferrer">
+                Bericht öffnen
+              </a>
             </p>
           )}
-        </nav>
-        <h1>{title}</h1>
-        <p className="lead">{because}</p>
-        {error && <Note>{error}</Note>}
-        {!current && outcome && (
-          <Note>Die Dateien sind neuer als diese Antwort. Sie wird gerade neu gerechnet.</Note>
-        )}
-        <Problems of={data.problems} />
-        {outcome && (
-          <p>
-            <a className="button" href={`${url}/report`} target="_blank" rel="noreferrer">
-              Bericht öffnen
-            </a>
-          </p>
-        )}
-      </section>
-      <Studied street={data} kept={kept} saved={again} />
+        </section>
+        <Studied street={data} kept={kept} saved={again} />
+      </main>
     </>
   );
 }
@@ -156,6 +168,7 @@ function Fixes({ outcome, take }: { outcome: Outcome; take?: (fix: string) => vo
                     )}
                     {fix?.limit_14a && <span className="tag">Brücke: Die Ausbaupflicht bleibt</span>}
                     {fix && fix.name === outcome.cheapest && <span className="tag">am günstigsten</span>}
+                    {fix && fix.name === outcome.longest && <span className="tag">hält am längsten</span>}
                   </th>
                   {idle && (
                     <td className="idle" colSpan={verdict.years.length + 1}>

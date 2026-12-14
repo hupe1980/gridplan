@@ -173,7 +173,7 @@ fn the_periods_add_up_to_the_streets_and_count_what_is_missing() {
     for gap in ["1 street with a cable of unknown length", "1 street with a measure of unknown cost"] {
         assert!(said.contains(gap), "{said}");
     }
-    assert!(said.contains("1 street that breaks without a known measure"), "{said}");
+    assert!(said.contains("1 street that breaks without a measure of known cost"), "{said}");
 }
 
 #[test]
@@ -183,4 +183,49 @@ fn a_fix_named_like_a_formula_stays_text_in_the_table() {
     let street = AreaStreet::of("a.toml", &json!(answer(demo::STREET, &study))).unwrap();
     let table = area::table(&Area::new("test", vec![street], Vec::new()));
     assert!(table.contains(";\"'=1+1\";yes;2033;2035;320;400;;48000;30000;78000;"), "{table}");
+}
+
+#[test]
+fn where_no_fix_lasts_the_one_that_holds_longest_is_named_and_counted() {
+    // Without "Kabel und Trafo", no fix holds to 2045: the second cable holds longest.
+    let study = demo::STUDY
+        .replace("[[fix]]\nname = \"Kabel und Trafo\"\nsecond_cable = 0.65\ntransformer_steps = 1\n", "");
+    let study = study.split("\n[decision]").next().unwrap().to_string();
+    let outcome = answer(demo::STREET, &study);
+    assert_eq!(outcome.cheapest, None);
+    assert_eq!(outcome.longest.as_deref(), Some("Zweites Kabel"));
+    let said = text::answer(&outcome);
+    assert!(
+        said.contains("Longest: Zweites Kabel until 2035, 48,000 EUR; after that it needs more."),
+        "{said}"
+    );
+    let street = AreaStreet::of("a.toml", &json!(outcome)).unwrap();
+    let plan = street.plan.unwrap();
+    assert_eq!((plan.name.as_str(), plan.until, plan.ends), ("Zweites Kabel", Some(2035), true));
+    assert_eq!(plan.price.unwrap().eur, 48_000.0);
+    // With a fix that lasts, the cheapest is named and none is the longest.
+    assert_eq!(answer(demo::STREET, demo::STUDY.split("\n[decision]").next().unwrap()).longest, None);
+}
+
+#[test]
+fn a_tariff_or_four_wire_variant_is_named_among_other_assumptions() {
+    let tariff =
+        "\n[tariff]\nshare = 0.5\nfrom = \"22:00\"\nspread = 0\nsource = \"Szenario\"\ndate = \"2026-12\"\n";
+    let four = "\n[cable]\nneutral = 1.0\nsource = \"NAYY\"\ndate = \"2026-12\"\n\n[earthing]\ncustomer_ohm = 10\nsource = \"Fundamenterder\"\ndate = \"2026-12\"\n";
+    let base = short().split("[[fix]]").next().unwrap().to_string();
+    let streets: Vec<AreaStreet> = [
+        ("a.toml", String::new()),
+        ("b.toml", String::new()),
+        ("tariff.toml", tariff.into()),
+        ("four.toml", four.into()),
+    ]
+    .iter()
+    .map(|(file, added)| {
+        AreaStreet::of(file, &json!(answer(demo::STREET, &format!("{base}{added}")))).unwrap()
+    })
+    .collect();
+    let area = Area::new("test", streets, Vec::new());
+    let mut others = area.others.clone();
+    others.sort();
+    assert_eq!(others, ["four.toml", "tariff.toml"]);
 }

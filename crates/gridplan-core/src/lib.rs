@@ -42,16 +42,23 @@ pub use connect::{Connection, MAX_HOMES};
 pub use fix::{Cost, Fix, MAX_FIXES};
 pub use hint::Hint;
 pub use home::{ASSUMPTIONS, Assumption, Words};
-pub use judge::{Finding, Limit, Moment, Reading, Season};
+pub use judge::{Finding, Limit, Measured, Moment, Reading, Season, Spell};
 pub use price::{Decision, Price, Prices, Work};
 pub use problem::{Problem, Text};
 pub use profile::{Profile, Way, profile};
 pub use starter::{like, starter};
 pub use street::{MAX_ELEMENTS, Street};
-pub use study::{Cable, Device, Growth, Growths, Homes, Known, MAX_FILE_BYTES, MAX_YEARS, Study, Voltage};
+pub use study::{
+    Cable, Device, Earthing, FeedIn, Growth, Growths, Homes, Known, Loading, MAX_FILE_BYTES, MAX_YEARS,
+    MediumVoltage, Reactive, Study, Tariff, Voltage,
+};
 pub use verdict::{FirstBreak, LOOKS, State, Verdict, YearCount};
 
+use judge::Steps;
 use serde::{Deserialize, Serialize};
+
+/// Broken futures, at most, whose first year that does not hold is calculated at every step.
+pub const SAMPLE: usize = 20;
 
 /// The invented street that ships with the program.
 pub mod demo {
@@ -92,6 +99,8 @@ pub struct Outcome {
     pub transformers: Vec<gridflow::Id>,
     /// Lines without a rating, whose loading was not judged.
     pub not_judged: Vec<gridflow::Id>,
+    /// The names the export gives the grid's elements, by id; empty for gridflow's JSON.
+    pub names: std::collections::BTreeMap<gridflow::Id, String>,
     /// Versions of the programs that calculated.
     pub versions: Versions,
     /// The street with each fix, judged on the same futures.
@@ -99,8 +108,32 @@ pub struct Outcome {
     /// The name of the cheapest fix that holds to the last year: one with a cost, without limits
     /// under § 14a and with a settled verdict. `None` if there is none or no fix is needed.
     pub cheapest: Option<String>,
+    /// Where no fix holds to the last year: the one with a cost that holds longest, the cheaper of
+    /// two that hold as long, without limits under § 14a. `None` if it holds no longer than the
+    /// street as it is.
+    pub longest: Option<String>,
+    /// How long a limit stays broken in the first year that does not hold, on the street as it is.
+    pub lasting: Option<Lasting>,
     /// Every future in every year.
     pub findings: Vec<Finding>,
+}
+
+/// How long a limit stays broken in the first year that does not hold, from the broken futures
+/// with the lowest numbers, each calculated at every step.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Lasting {
+    /// The year.
+    pub year: u16,
+    /// Futures calculated, at most [`SAMPLE`].
+    pub futures: u32,
+    /// The longest time a limit stays broken without a break, in minutes: in the middle future and
+    /// in the one where it is longest.
+    pub longest: [u32; 2],
+    /// Futures whose voltage passes EN 50160's weekly test, see [`Measured::en50160`].
+    pub en50160: u32,
+    /// The share of all broken futures that would pass it, as these fit it at 95 % (Clopper &
+    /// Pearson 1934): the futures calculated are drawn like any others.
+    pub passing: [f64; 2],
 }
 
 /// The street with a fix.
@@ -147,10 +180,22 @@ pub struct Versions {
 /// broken future.
 pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outcome, Problem> {
     let (verdict, findings) = settle(street, study, options)?;
+    let lasting = lasting(street, study, &verdict, &findings, options)?;
     let mut assumptions = ASSUMPTIONS.to_vec();
     let known = Device::ALL.iter().any(|d| street.have(*d) > 0);
-    let used =
-        [(!street.filled.is_empty(), home::NEUTRAL), (street.roofs() > 0, home::ROOFS), (known, home::KNOWN)];
+    let solar = street.roofs() > 0 || street.share(study, Device::Solar, u16::MAX) > 0.0;
+    let used = [
+        (!street.filled.is_empty() && !street.four_wire(), home::NEUTRAL),
+        (street.four_wire(), home::FOUR_WIRE),
+        (study.medium_voltage.is_none(), home::MEDIUM_FIXED),
+        (street.roofs() > 0, home::ROOFS),
+        (known, home::KNOWN),
+        (study.tariff.is_some(), home::TARIFF),
+        (study.feed_in.is_none() && solar, home::FEED_FULL),
+        (study.reactive.is_none() && solar, home::REACTIVE_NONE),
+        (study.feed_in.is_some(), home::FEED_CAPPED),
+        (study.reactive.is_some(), home::REACTIVE),
+    ];
     assumptions.extend(used.into_iter().filter(|(used, _)| *used).map(|(_, assumption)| assumption));
     let mut fixes = Vec::new();
     for (index, fix) in study.fix.iter().enumerate() {
@@ -174,8 +219,10 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
         let more = fix.assumptions().into_iter().filter(|a| !assumptions.contains(a));
         assumptions.extend(more.collect::<Vec<_>>());
     }
+    let offers = fixes.iter().map(offer).collect::<Vec<_>>();
     Ok(Outcome {
-        cheapest: cheapest(study, &verdict, &fixes.iter().map(offer).collect::<Vec<_>>()),
+        cheapest: cheapest(study, &verdict, &offers),
+        longest: longest(study, &verdict, &offers),
         verdict,
         study: study.clone(),
         hints: street.hints.clone(),
@@ -185,10 +232,73 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
         filled: street.filled.clone(),
         transformers: street.model.transformers.iter().map(|t| t.id).collect(),
         not_judged: street.unrated.clone(),
+        names: street.names.clone(),
         versions: Versions { gridplan: env!("CARGO_PKG_VERSION").into(), gridflow: gridflow::VERSION.into() },
         fixes,
+        lasting,
         findings,
     })
+}
+
+/// One future in one year, calculated at every step: how long each limit stays broken, and EN
+/// 50160's weekly test. `None` if the study has no such year.
+///
+/// # Errors
+/// As for [`run`].
+pub fn measure(
+    street: &Street,
+    study: &Study,
+    future: u32,
+    year: u16,
+    options: &RunOptions,
+) -> Result<Option<Measured>, Problem> {
+    let Some(y) = study.years.iter().position(|of| *of == year) else { return Ok(None) };
+    judge::measure(street, study, future, y, Some(threads(options))).map(Some).map_err(|e| refused(&e))
+}
+
+/// How long a limit stays broken in the first year of a verdict that does not hold, from the
+/// first [`SAMPLE`] broken futures by number among the findings. `None` if every year holds.
+///
+/// # Errors
+/// As for [`run`].
+pub fn lasting(
+    street: &Street,
+    study: &Study,
+    verdict: &Verdict,
+    findings: &[Finding],
+    options: &RunOptions,
+) -> Result<Option<Lasting>, Problem> {
+    let Some(year) = verdict.first_break.as_ref().map(|first| first.year) else { return Ok(None) };
+    let broken = findings.iter().filter(|f| f.year == year && !f.broken.is_empty());
+    let mut sample: Vec<u32> = broken.map(|f| f.future).collect();
+    sample.sort_unstable();
+    sample.dedup();
+    sample.truncate(SAMPLE);
+    let mut longest = Vec::with_capacity(sample.len());
+    let mut en50160 = 0;
+    for future in &sample {
+        let Some(measured) = measure(street, study, *future, year, options)? else { return Ok(None) };
+        longest.push(measured.spells.iter().map(|s| s.longest).max().unwrap_or(0));
+        en50160 += u32::from(measured.en50160);
+    }
+    longest.sort_unstable();
+    let (Some(middle), Some(most)) = (longest.get(longest.len().saturating_sub(1) / 2), longest.last())
+    else {
+        return Ok(None);
+    };
+    let futures = sample.len() as u32;
+    let passing = verdict::range(en50160, futures);
+    Ok(Some(Lasting { year, futures, longest: [*middle, *most], en50160, passing }))
+}
+
+fn threads(options: &RunOptions) -> usize {
+    options.threads.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, Into::into))
+}
+
+/// What gridflow refuses about a grid, as a problem of the study.
+fn refused(e: &gridflow::Error) -> Problem {
+    let first = problem::refused(e).into_iter().next();
+    first.unwrap_or_else(|| Problem::new(problem::grid(), Text::same(e.to_string())))
 }
 
 /// A street with a fix, and what that builds.
@@ -249,6 +359,19 @@ pub fn cheapest(study: &Study, without: &Verdict, fixes: &[(&Verdict, Option<f64
     cheapest.filter(|_| !holds(without)).map(|(_, name)| name.clone())
 }
 
+/// The name of the fix that holds longest where none holds to the last year, as in
+/// [`Outcome::longest`].
+pub fn longest(study: &Study, without: &Verdict, fixes: &[(&Verdict, Option<f64>)]) -> Option<String> {
+    if cheapest(study, without, fixes).is_some() || without.until == study.years.last().copied() {
+        return None;
+    }
+    let costed =
+        study.fix.iter().zip(fixes).filter(|(fix, (v, _))| !fix.limit_14a && v.until > without.until);
+    let costed = costed.filter_map(|(fix, (v, eur))| Some((v.until, (*eur)?, &fix.name)));
+    let longest = costed.min_by(|a, b| b.0.cmp(&a.0).then(a.1.total_cmp(&b.1)));
+    longest.map(|(.., name)| name.clone())
+}
+
 /// Puts another study with the same [`Study::question`] into an [`Outcome`] as JSON: names,
 /// sources, costs, the cheapest fix and the decision change, every future stays. `None` if the
 /// outcome is for other fixes or damaged.
@@ -271,6 +394,7 @@ pub fn restate(outcome: &mut serde_json::Value, study: &Study) -> Option<()> {
     }
     let offers: Vec<_> = offers.iter().map(|(verdict, eur)| (verdict, *eur)).collect();
     outcome["cheapest"] = serde_json::json!(cheapest(study, &verdict, &offers));
+    outcome["longest"] = serde_json::json!(longest(study, &verdict, &offers));
     outcome["study"] = serde_json::json!(study);
     Some(())
 }
@@ -302,8 +426,7 @@ pub fn futures(
     numbers: std::ops::RangeInclusive<u32>,
     options: &RunOptions,
 ) -> Result<Vec<Finding>, Problem> {
-    let threads =
-        options.threads.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, Into::into));
+    let threads = threads(options);
     // Enough futures at a time to keep all cores busy, few enough to stay small in memory.
     let moments = if options.every_step { 1_000 } else { 60 } * study.years.len();
     let at_once =
@@ -311,13 +434,10 @@ pub fn futures(
     let numbers: Vec<u32> = numbers.collect();
     let mut findings = Vec::with_capacity(numbers.len() * study.years.len());
     for some in numbers.chunks(at_once) {
-        let drawn =
-            in_parallel(some, threads, |future| judge::draw(street, study, *future, options.every_step));
+        let steps = if options.every_step { Steps::Every } else { Steps::Chosen };
+        let drawn = in_parallel(some, threads, |future| judge::draw(street, study, *future, steps));
         let judged = judge::judge(street, &street.grid, study, &drawn, Some(threads));
-        findings.extend(judged.map_err(|e| {
-            let first = problem::refused(&e).into_iter().next();
-            first.unwrap_or_else(|| Problem::new(problem::grid(), Text::same(e.to_string())))
-        })?);
+        findings.extend(judged.map_err(|e| refused(&e))?);
     }
     Ok(findings)
 }

@@ -85,6 +85,68 @@ pub struct Voltage {
     pub max: f64,
 }
 
+/// The voltage of medium voltage where it feeds the street, relative to its rated voltage: on a cold
+/// winter evening usually lower than on a clear summer day, when solar systems feed it too.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MediumVoltage {
+    /// On the cold days, 0.9 to 1.1.
+    pub winter: f64,
+    /// On the clear day, 0.9 to 1.1.
+    pub summer: f64,
+    /// Where the figures come from.
+    pub source: String,
+    /// When they were set or measured, `YYYY-MM`.
+    pub date: String,
+}
+
+/// The highest loading a transformer and a cable may carry for ten minutes, relative to its rating:
+/// above 1 for the cyclic loading an operator allows (IEC 60076-7 for transformers).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Loading {
+    /// Transformers, 0.5 to 2.
+    pub transformer: f64,
+    /// Cables, 0.5 to 2.
+    pub cable: f64,
+    /// Where the limits come from.
+    pub source: String,
+    /// When they were set, `YYYY-MM`.
+    pub date: String,
+}
+
+/// How much new solar systems may feed in at their connection, relative to their rated power: a cap
+/// at the grid connection point such as the one § 9 EEG 2027 sets for new rooftop systems, which
+/// below 20 kW ends at the control test of the system's smart meter.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FeedIn {
+    /// Of the rated power, 0 to 1: 0.5 lets a 10 kW system send at most 5 kW into the street.
+    pub solar: f64,
+    /// For how many years after it arrives a system stays capped, 1 to 50, such as until its smart
+    /// meter is installed and tested; without it, for good.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub years: Option<u16>,
+    /// Where the cap comes from.
+    pub source: String,
+    /// When it was set, `YYYY-MM`.
+    pub date: String,
+}
+
+/// The reactive power new solar systems draw by the cos φ(P) characteristic of VDE-AR-N 4105: none up
+/// to half their rated power, then more in a straight line to the stated cos φ at rated power. It
+/// lowers the voltage they raise.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reactive {
+    /// cos φ at rated power, under-excited, 0.8 to 1: 0.95 for systems up to 4.6 kVA, 0.9 above.
+    pub solar: f64,
+    /// Where the characteristic comes from, such as the operator's technical connection rules.
+    pub source: String,
+    /// When it was set, `YYYY-MM`.
+    pub date: String,
+}
+
 /// What stands behind the loads of the grid. Every load is one home unless stated here.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -125,7 +187,8 @@ impl Known {
     }
 }
 
-/// What fills in for zero-sequence impedances the grid file does not give.
+/// The neutral of the street's cables: it fills in for zero-sequence impedances the grid file does
+/// not give, and with [`Earthing`] it is every low-voltage cable's fourth conductor.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cable {
@@ -135,6 +198,59 @@ pub struct Cable {
     pub source: String,
     /// When it was looked up, `YYYY-MM`.
     pub date: String,
+}
+
+/// The street built four-wire, TN-C-S (IEC 60364-1): a neutral in every low-voltage cable, earthed
+/// at the transformer and through a resistance at every home. Voltages are then judged against the
+/// neutral, and one-phase loads raise it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Earthing {
+    /// Earthing resistance at every home in Ω, 0 to 1000: the foundation earth electrode.
+    pub customer_ohm: f64,
+    /// Earthing resistance at the transformer's star point in Ω, 0 to 100; without it, solid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transformer_ohm: Option<f64>,
+    /// Resistivity of the earth in Ω·m, 1 to 10 000, for the neutral's return; without it, 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub earth_ohm_m: Option<f64>,
+    /// Where that comes from.
+    pub source: String,
+    /// When it was looked up, `YYYY-MM`.
+    pub date: String,
+}
+
+/// Cars that wait for a cheap window before they charge, as dynamic tariffs and time-variable grid
+/// fees (§ 14a EnWG, module 3) make them do. The window closes at 06:00.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tariff {
+    /// Share of cars (0 to 1) that wait for the window.
+    pub share: f64,
+    /// When the window opens, `HH:MM` on a 10-minute step.
+    pub from: String,
+    /// Minutes over which the starts of waiting cars spread, 0 to 480: 0 for one price everybody
+    /// sees, more for prices that respond to charging.
+    pub spread: u16,
+    /// Where the figures come from.
+    pub source: String,
+    /// When they were published or agreed, `YYYY-MM`.
+    pub date: String,
+}
+
+impl Tariff {
+    /// When the window opens, in minutes since midnight; `None` if `from` is no time on a
+    /// 10-minute step.
+    pub fn opens(&self) -> Option<u16> {
+        let (hours, minutes) = self.from.split_once(':')?;
+        let digits = |s: &str| s.len() == 2 && s.bytes().all(|b| b.is_ascii_digit());
+        let (hours, minutes): (u16, u16) = (digits(hours) && digits(minutes))
+            .then_some(())
+            .and_then(|()| Some((hours.parse().ok()?, minutes.parse().ok()?)))?;
+        let opens = hours * 60 + minutes;
+        // At 06:00 the window closes.
+        (hours < 24 && minutes < 60 && minutes % 10 == 0 && opens != 6 * 60).then_some(opens)
+    }
 }
 
 fn one() -> u32 {
@@ -164,14 +280,33 @@ pub struct Study {
     pub seed: u32,
     /// The voltage band.
     pub voltage: Voltage,
-    /// The neutral of cables whose zero-sequence impedance the grid file does not give.
+    /// Medium voltage by season; without it, the grid file's source voltage on every day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub medium_voltage: Option<MediumVoltage>,
+    /// The highest loadings; without it, 100 % of the rating.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loading: Option<Loading>,
+    /// The neutral of the street's cables.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cable: Option<Cable>,
+    /// The street four-wire with its earthing; without it, phases are referred to earth and the
+    /// neutral is folded into the zero-sequence impedance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub earthing: Option<Earthing>,
     /// What stands behind the loads.
     #[serde(default)]
     pub homes: Homes,
     /// How devices spread.
     pub growth: Growths,
+    /// Cars that wait for a cheap window; without it, every car charges when it comes home.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tariff: Option<Tariff>,
+    /// A cap on what new solar systems feed in; without it, they feed in all they make.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feed_in: Option<FeedIn>,
+    /// The reactive power of new solar systems; without it, they draw none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reactive: Option<Reactive>,
     /// Rates for what the fixes build.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prices: Option<Prices>,
@@ -193,9 +328,28 @@ fn table(text: &str) -> Result<toml::Table, Vec<Problem>> {
 }
 
 fn at_line(text: &str, error: &toml::de::Error) -> Vec<Problem> {
-    let line =
-        error.span().map_or(1, |span| text.bytes().take(span.start).filter(|b| *b == b'\n').count() + 1);
-    vec![Problem::new(text!("line {line}", "Zeile {line}"), unread(error.message()))]
+    let start = error.span().map_or(0, |span| span.start);
+    let line = text.bytes().take(start).filter(|b| *b == b'\n').count() + 1;
+    let place = match field_at(text, start) {
+        Some(field) => text!("line {line}, {field}", "Zeile {line}, {field}"),
+        None => text!("line {line}", "Zeile {line}"),
+    };
+    vec![Problem::new(place, unread(error.message()))]
+}
+
+/// The key on the line at byte `at`, with the table it stands in, such as `voltage.min`.
+fn field_at(text: &str, at: usize) -> Option<String> {
+    let before = text.get(..at)?;
+    let start = before.rfind('\n').map_or(0, |i| i + 1);
+    let key = text.get(start..)?.lines().next()?.split_once('=')?.0.trim();
+    if key.is_empty() || key.starts_with(['[', '#']) {
+        return None;
+    }
+    let header = |line: &&str| line.starts_with('[');
+    let table = before.get(..start)?.lines().map(str::trim).rev().find(header);
+    let table = table.and_then(|line| line.trim_start_matches('[').split(']').next()).map(str::trim);
+    let key = printable(key);
+    Some(table.filter(|t| !t.is_empty()).map_or_else(|| key.clone(), |t| format!("{}.{key}", printable(t))))
 }
 
 fn checked(study: Study) -> Result<Study, Vec<Problem>> {
@@ -241,7 +395,18 @@ impl Study {
             );
             return Err(vec![Problem::new("like", message)]);
         }
-        for key in ["years", "accept", "seed", "voltage", "prices"] {
+        for key in [
+            "years",
+            "accept",
+            "seed",
+            "voltage",
+            "medium_voltage",
+            "loading",
+            "tariff",
+            "feed_in",
+            "reactive",
+            "prices",
+        ] {
             if let Some(value) = other.remove(key) {
                 study.entry(key).or_insert(value);
             }
@@ -340,40 +505,18 @@ impl Study {
                 ),
             );
         }
-        for (load, count) in &self.homes.count {
-            let place = format!("homes.count.{}", printable(load));
-            match load.parse::<i64>() {
-                Err(_) => wrong(
-                    &place,
-                    Text::new(
-                        "name a load by its id, a whole number",
-                        "Nenn eine Last mit ihrer Nummer, einer ganzen Zahl.",
-                    ),
-                ),
-                Ok(id) if self.homes.fixed.contains(&id) => {
-                    wrong(
-                        &place,
-                        Text::new(
-                            "a fixed load has no homes; list it in one of the two",
-                            "Eine feste Last hat keine Haushalte. Führ sie nur an einer der beiden Stellen auf.",
-                        ),
-                    );
-                }
-                Ok(_) if *count == 0 => wrong(
-                    &place,
-                    Text::new(
-                        "a load without homes belongs in homes.fixed",
-                        "Eine Last ohne Haushalte gehört in homes.fixed.",
-                    ),
-                ),
-                Ok(_) => {}
-            }
-        }
-        if let Some(cable) = &self.cable {
-            cable_problems(cable, &mut wrong);
-        }
+        homes_problems(&self.homes, &mut wrong);
+        self.cable.iter().for_each(|cable| cable_problems(cable, &mut wrong));
+        self.earthing.iter().for_each(|e| earthing_problems(e, self.cable.is_some(), &mut wrong));
+        self.loading.iter().for_each(|loading| loading_problems(loading, &mut wrong));
+        self.feed_in.iter().for_each(|feed_in| feed_in_problems(feed_in, &mut wrong));
+        self.reactive.iter().for_each(|reactive| reactive_problems(reactive, &mut wrong));
+        self.medium_voltage.iter().for_each(|mv| medium_voltage_problems(mv, &mut wrong));
         for device in Device::ALL {
             growth_problems(device.key(), self.growth.of(device), &mut wrong);
+        }
+        if let Some(tariff) = &self.tariff {
+            tariff_problems(tariff, &mut wrong);
         }
         if let Some(prices) = &self.prices {
             crate::price::problems(prices, &mut wrong);
@@ -404,8 +547,10 @@ impl Study {
             }
         };
         leave_out(&mut asked, &["name", "grid", "like", "prices", "decision"]);
-        if let Some(cable) = asked.get_mut("cable") {
-            leave_out(cable, &["source", "date"]);
+        for sourced in ["cable", "earthing", "medium_voltage", "loading", "tariff", "feed_in", "reactive"] {
+            if let Some(of) = asked.get_mut(sourced) {
+                leave_out(of, &["source", "date"]);
+            }
         }
         for device in Device::ALL {
             leave_out(&mut asked["growth"][device.key()], &["source", "date"]);
@@ -444,6 +589,39 @@ fn points(growth: &Growth) -> Vec<(f64, f64)> {
     points
 }
 
+/// Loads named in `homes.count` that are no load, fixed, or empty.
+fn homes_problems(homes: &Homes, wrong: &mut impl FnMut(&str, Text)) {
+    for (load, count) in &homes.count {
+        let place = format!("homes.count.{}", printable(load));
+        match load.parse::<i64>() {
+            Err(_) => wrong(
+                &place,
+                Text::new(
+                    "name a load by its id, a whole number",
+                    "Nenn eine Last mit ihrer Nummer, einer ganzen Zahl.",
+                ),
+            ),
+            Ok(id) if homes.fixed.contains(&id) => {
+                wrong(
+                    &place,
+                    Text::new(
+                        "a fixed load has no homes; list it in one of the two",
+                        "Eine feste Last hat keine Haushalte. Führ sie nur an einer der beiden Stellen auf.",
+                    ),
+                );
+            }
+            Ok(_) if *count == 0 => wrong(
+                &place,
+                Text::new(
+                    "a load without homes belongs in homes.fixed",
+                    "Eine Last ohne Haushalte gehört in homes.fixed.",
+                ),
+            ),
+            Ok(_) => {}
+        }
+    }
+}
+
 fn cable_problems(Cable { neutral, source, date }: &Cable, wrong: &mut impl FnMut(&str, Text)) {
     if !(0.2..=1.5).contains(neutral) {
         wrong(
@@ -455,6 +633,142 @@ fn cable_problems(Cable { neutral, source, date }: &Cable, wrong: &mut impl FnMu
         );
     }
     source_problems("cable", source, date, wrong);
+}
+
+fn medium_voltage_problems(mv: &MediumVoltage, wrong: &mut impl FnMut(&str, Text)) {
+    for (field, value) in [("medium_voltage.winter", mv.winter), ("medium_voltage.summer", mv.summer)] {
+        if !(0.9..=1.1).contains(&value) {
+            wrong(
+                field,
+                Text::new(
+                    "give the medium voltage relative to its rated voltage, 0.9 to 1.1, such as 1.02",
+                    "Gib die Mittelspannung im Verhältnis zur Nennspannung an, 0.9 bis 1.1, etwa 1.02.",
+                ),
+            );
+        }
+    }
+    source_problems("medium_voltage", &mv.source, &mv.date, wrong);
+}
+
+fn loading_problems(loading: &Loading, wrong: &mut impl FnMut(&str, Text)) {
+    for (field, value) in [("loading.transformer", loading.transformer), ("loading.cable", loading.cable)] {
+        if !(0.5..=2.0).contains(&value) {
+            wrong(
+                field,
+                Text::new(
+                    "give the highest loading relative to the rating, 0.5 to 2, such as 1.2 for 120 %",
+                    "Gib die höchste Auslastung im Verhältnis zur Bemessung an, 0.5 bis 2, etwa 1.2 für 120 %.",
+                ),
+            );
+        }
+    }
+    source_problems("loading", &loading.source, &loading.date, wrong);
+}
+
+fn feed_in_problems(feed_in: &FeedIn, wrong: &mut impl FnMut(&str, Text)) {
+    if !(0.0..=1.0).contains(&feed_in.solar) {
+        wrong(
+            "feed_in.solar",
+            Text::new(
+                "give the share of the rated power a new solar system may feed in, 0 to 1, such as 0.5",
+                "Gib den Anteil der Nennleistung an, den eine neue Solaranlage einspeisen darf, 0 bis 1, etwa 0.5.",
+            ),
+        );
+    }
+    if feed_in.years.is_some_and(|years| !(1..=50).contains(&years)) {
+        wrong(
+            "feed_in.years",
+            Text::new(
+                "give for how many years a new solar system stays capped, 1 to 50, such as 2",
+                "Gib an, wie viele Jahre eine neue Solaranlage begrenzt bleibt, 1 bis 50, etwa 2.",
+            ),
+        );
+    }
+    source_problems("feed_in", &feed_in.source, &feed_in.date, wrong);
+}
+
+fn reactive_problems(reactive: &Reactive, wrong: &mut impl FnMut(&str, Text)) {
+    if !(0.8..=1.0).contains(&reactive.solar) {
+        wrong(
+            "reactive.solar",
+            Text::new(
+                "give the cos φ of a new solar system at rated power, 0.8 to 1, such as 0.95",
+                "Gib den cos φ einer neuen Solaranlage bei Nennleistung an, 0.8 bis 1, etwa 0.95.",
+            ),
+        );
+    }
+    source_problems("reactive", &reactive.source, &reactive.date, wrong);
+}
+
+fn earthing_problems(earthing: &Earthing, cable: bool, wrong: &mut impl FnMut(&str, Text)) {
+    if !(0.0..=1000.0).contains(&earthing.customer_ohm) {
+        wrong(
+            "earthing.customer_ohm",
+            Text::new(
+                "give the earthing resistance at a home in Ω, 0 to 1000, such as 10 for a foundation earth electrode",
+                "Gib den Erdungswiderstand an einem Haus in Ω an, 0 bis 1000, etwa 10 für einen Fundamenterder.",
+            ),
+        );
+    }
+    if earthing.transformer_ohm.is_some_and(|ohm| !(0.0..=100.0).contains(&ohm)) {
+        wrong(
+            "earthing.transformer_ohm",
+            Text::new(
+                "give the earthing resistance at the transformer in Ω, 0 to 100, such as 2",
+                "Gib den Erdungswiderstand am Trafo in Ω an, 0 bis 100, etwa 2.",
+            ),
+        );
+    }
+    if earthing.earth_ohm_m.is_some_and(|rho| !(1.0..=10_000.0).contains(&rho)) {
+        wrong(
+            "earthing.earth_ohm_m",
+            Text::new(
+                "give the resistivity of the earth in Ω·m, 1 to 10000, such as 100 for loam or 1000 for dry sand",
+                "Gib den spezifischen Erdwiderstand in Ω·m an, 1 bis 10000, etwa 100 für Lehm oder 1000 für trockenen Sand.",
+            ),
+        );
+    }
+    if !cable {
+        wrong(
+            "earthing",
+            Text::new(
+                "a four-wire street needs the size of its neutral: state it under [cable] neutral",
+                "Eine vieradrige Straße braucht die Stärke ihres Neutralleiters: Schreib sie unter [cable] neutral.",
+            ),
+        );
+    }
+    source_problems("earthing", &earthing.source, &earthing.date, wrong);
+}
+
+fn tariff_problems(tariff: &Tariff, wrong: &mut impl FnMut(&str, Text)) {
+    if !(0.0..=1.0).contains(&tariff.share) {
+        wrong(
+            "tariff.share",
+            Text::new(
+                "give the share of cars that wait for the window, 0 to 1",
+                "Gib den Anteil der E-Autos an, die auf das Zeitfenster warten: 0 bis 1.",
+            ),
+        );
+    }
+    if tariff.opens().is_none() {
+        wrong(
+            "tariff.from",
+            Text::new(
+                "give when the window opens as HH:MM on a 10-minute step, such as \"22:00\"; it closes at 06:00",
+                "Gib an, wann das Zeitfenster beginnt, als HH:MM auf zehn Minuten genau, etwa „22:00“. Es endet um 6 Uhr.",
+            ),
+        );
+    }
+    if tariff.spread > 480 {
+        wrong(
+            "tariff.spread",
+            Text::new(
+                "give the minutes over which starts spread, 0 to 480",
+                "Gib die Minuten an, über die sich die Ladebeginne verteilen: 0 bis 480.",
+            ),
+        );
+    }
+    source_problems("tariff", &tariff.source, &tariff.date, wrong);
 }
 
 fn growth_problems(key: &str, growth: &Growth, wrong: &mut impl FnMut(&str, Text)) {

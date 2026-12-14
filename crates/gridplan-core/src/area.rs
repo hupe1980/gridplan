@@ -48,10 +48,13 @@ pub struct AreaStreet {
     pub verdict: Verdict,
     /// Whether the element that breaks first is a transformer.
     pub transformer: bool,
+    /// The name the export gives the element that breaks first, if it gives one.
+    pub named: Option<String>,
     /// The cheapest fix that holds to the last year. `None` if none is known or none is needed.
     pub cheapest: Option<Priced>,
-    /// The fix the street counts with: the decided one, otherwise the cheapest. `None` if the
-    /// street holds and nothing was decided, or if no fix is known to last.
+    /// The fix the street counts with: the decided one, otherwise the cheapest, otherwise the one
+    /// that holds longest. `None` if the street holds and nothing was decided, or if no fix with a
+    /// cost holds longer than the street.
     pub plan: Option<Plan>,
     /// Implausible figures of its grid.
     pub hints: usize,
@@ -77,7 +80,8 @@ pub struct Priced {
 pub struct Plan {
     /// The fix's name.
     pub name: String,
-    /// Whether somebody decided it. Otherwise it is the cheapest that lasts.
+    /// Whether somebody decided it. Otherwise it is the cheapest that lasts, or the one that holds
+    /// longest.
     pub decided: bool,
     /// The year from which it is in service; without a decision the first year that breaks.
     pub year: u16,
@@ -227,6 +231,23 @@ pub struct Assumed {
     pub voltage: Voltage,
     /// How devices spread.
     pub growth: Growths,
+    /// Medium voltage by season, if stated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub medium_voltage: Option<crate::study::MediumVoltage>,
+    /// The loading allowed, if stated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loading: Option<crate::study::Loading>,
+    /// Cars that wait for a cheap window, if stated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tariff: Option<crate::study::Tariff>,
+    /// A cap on what new solar systems feed in, if stated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub feed_in: Option<crate::study::FeedIn>,
+    /// The reactive power of new solar systems, if stated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reactive: Option<crate::study::Reactive>,
+    /// Whether the street is calculated four-wire.
+    pub four_wire: bool,
 }
 
 impl AreaStreet {
@@ -256,13 +277,16 @@ impl AreaStreet {
             Some((fix, work, price, verdict, left_out))
         };
         let cheapest = part("cheapest").as_str().and_then(fixed);
+        // Where no fix lasts, the street counts with the one that holds longest, and says so.
+        let counted = cheapest.clone().or_else(|| part("longest").as_str().and_then(fixed));
+        let last = study.years.last().copied();
         let plan = match &study.decision {
             Some(decision) => {
                 let (fix, work, price, with, left_out) = fixed(&decision.fix)?;
                 Some(Plan { work, price, left_out, ..Plan::decided(decision, fix, &with, &verdict) })
             }
-            None => cheapest.as_ref().zip(verdict.first_break.as_ref()).map(|(cheapest, first)| {
-                let (fix, work, price, with, _) = cheapest.clone();
+            None => counted.as_ref().zip(verdict.first_break.as_ref()).map(|(counted, first)| {
+                let (fix, work, price, with, _) = counted.clone();
                 Plan {
                     name: fix.name.clone(),
                     decided: false,
@@ -270,7 +294,7 @@ impl AreaStreet {
                     work,
                     price,
                     until: with.until,
-                    ends: false,
+                    ends: with.until != last,
                     bridge: false,
                     late: None,
                     left_out: None,
@@ -284,6 +308,7 @@ impl AreaStreet {
             name: if study.name.trim().is_empty() { stem } else { &study.name }.into(),
             homes: part("homes").as_u64()? as u32,
             transformer: element.is_some_and(|id| transformers.contains(&id)),
+            named: element.and_then(|id| part("names").get(id.to_string())?.as_str().map(str::to_owned)),
             cheapest: cheapest
                 .and_then(|(fix, _, price, ..)| Some(Priced { name: fix.name.clone(), eur: price?.eur })),
             plan,
@@ -296,6 +321,12 @@ impl AreaStreet {
                 accept: study.accept,
                 voltage: study.voltage,
                 growth: study.growth,
+                medium_voltage: study.medium_voltage,
+                loading: study.loading,
+                tariff: study.tariff,
+                feed_in: study.feed_in,
+                reactive: study.reactive,
+                four_wire: study.earthing.is_some(),
             },
         })
     }
@@ -312,7 +343,8 @@ impl AreaStreet {
     }
 
     fn first(&self, first: &FirstBreak) -> String {
-        crate::text::what(first, self.transformer)
+        let names = first.element.zip(self.named.clone()).into_iter().collect();
+        crate::text::what(first, self.transformer, &names)
     }
 }
 
@@ -420,7 +452,7 @@ pub fn text(area: &Area) -> String {
     if !area.others.is_empty() {
         let _ = write!(
             text,
-            "\n\nThese assume other growth, limits or years than the rest, so their place says less: {}.",
+            "\n\nThese assume other growth, limits, medium voltage, tariff, feed-in, reactive power, wiring or years than the rest, so their place says less: {}.",
             area.others.join(", ")
         );
     }
@@ -459,7 +491,8 @@ fn ranking(text: &mut String, area: &Area) {
         let Some((first, (broken, futures))) = street.verdict.first_break.as_ref().zip(street.count()) else {
             break;
         };
-        let plan = street.plan.as_ref().map_or_else(|| "no lasting fix with a known cost".into(), planned);
+        let plan =
+            street.plan.as_ref().map_or_else(|| "no fix with a known cost holds longer".into(), planned);
         let share = f64::from(broken) * 100.0 / f64::from(futures.max(1));
         let _ = write!(
             text,
@@ -498,7 +531,7 @@ fn planned(plan: &Plan) -> String {
 /// What has to be built, and what the sums do not hold.
 fn building(area: &Area) -> String {
     let mut text = String::from(
-        "\n\nWhat has to be built, decided or else the cheapest that lasts:\n\n  \
+        "\n\nWhat has to be built, decided or else the cheapest that lasts, or the one that lasts longest:\n\n  \
          period      streets  decided   cable km         EUR   stations         EUR   not divided EUR\n",
     );
     let euros = crate::text::euros;
@@ -525,7 +558,11 @@ fn building(area: &Area) -> String {
     let gaps = [
         (sum(|p| p.no_length), "with a cable of unknown length", "with a cable of unknown length"),
         (sum(|p| p.no_cost), "with a measure of unknown cost", "with a measure of unknown cost"),
-        (sum(|p| p.open), "that breaks without a known measure", "that break without a known measure"),
+        (
+            sum(|p| p.open),
+            "that breaks without a measure of known cost",
+            "that break without a measure of known cost",
+        ),
     ];
     for (count, one, many) in gaps.iter().filter(|(count, ..)| *count > 0) {
         let _ = write!(

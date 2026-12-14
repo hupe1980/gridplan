@@ -4,7 +4,7 @@ template = "index.html"
 
 [[extra.faq]]
 ask = "Who is it for?"
-answer = "Planners at distribution system operators, municipal utilities and engineering consultancies who have to say which streets need a stronger cable or transformer, and when. The reports and the desk are in German; the command line and this documentation are in English."
+answer = "Planners at distribution system operators, municipal utilities and engineering consultancies who have to say which streets need a stronger cable or transformer, and when. The reports and the desk are in German, the command line is in English, and this documentation is in English and German."
 
 [[extra.faq]]
 ask = "Why does gridplan answer with a year?"
@@ -12,34 +12,34 @@ answer = "Because a planner decides when to build. Devices arrive over time, so 
 
 [[extra.faq]]
 ask = "How is this different from a worst-case calculation or a simultaneity factor?"
-answer = "A worst case assumes that everything runs at once, at the worst place and on the worst phase, and builds too much. gridplan draws which home gets which device, on which phase and when it runs, and calculates the grid for each draw. The result is a count: in how many possible futures does a limit break. In other words, a probabilistic (Monte Carlo) hosting capacity analysis with three-phase power flows."
+answer = "A worst case assumes that everything runs at once, at the worst place and on the worst phase, and builds too much. gridplan draws which home gets which device, on which phase and when it runs, and calculates the grid for each draw. The result is a count: in how many possible futures a limit breaks. In other words, a probabilistic (Monte Carlo) hosting capacity analysis with three-phase, unbalanced power flows."
 
 [[extra.faq]]
 ask = "Which grid data does it need?"
-answer = "The low-voltage grid behind one substation: nodes, cables with resistance, reactance and rating, the transformer, and a load for every connection. It reads the JSON pandapower writes, SimBench's CSV tables and gridflow's JSON, without Python, and so every grid pandapower imports. What an export leaves open, such as a vector group, is filled in and named with the answer. If the zero-sequence values are missing, as in most exports, you state the size of the neutral instead."
+answer = "The low-voltage grid behind one substation: nodes, cables with resistance, reactance and rating, the transformer, and a load for every connection. gridplan reads pandapower's JSON, SimBench's CSV tables and gridflow's JSON without Python, and so any grid that pandapower can import. What an export leaves open, such as the vector group, is filled in and named with the answer. If the zero-sequence values are missing, as in most exports, you state the size of the neutral instead."
 
 [[extra.faq]]
 ask = "Does my grid leave my computer?"
-answer = "No. The command line opens no connection, and the browser forbids the report to open one. The optional service, gridpland, listens on your machine only until you decide otherwise, and calls nobody. A report contains the grid so that it can calculate again. If it must not be passed on, write it with --result-only."
+answer = "No. The command line opens no connection, and the browser forbids the report to open one. The optional service, gridpland, listens on your machine only until you decide otherwise, and calls nobody. A report contains the grid so that it can calculate again; if it must not be passed on, write it with gridplan report --result-only."
 
 [[extra.faq]]
 ask = "Can I rely on the result?"
-answer = "It is a planning aid with stated assumptions. Voltages agree with a hand calculation, home loads with measurements of 34 houses, and charging peaks with the study of VDE FNN. It has not been compared with the measured voltage of a real street. Every report lists what it assumes and where that comes from."
+answer = "It is a planning aid with stated assumptions. Voltages agree with a hand calculation, home loads with measurements of 34 houses, and charging peaks with the study of VDE FNN and BDEW. No answer has been compared with the measured voltage of a real street. Every report lists what it assumes and where that comes from."
 
 [[extra.faq]]
 ask = "What about control under § 14a EnWG?"
-answer = "You can compare it as a measure. gridplan then holds chargers and heat pumps at the power the ruling guarantees them and shows how many years that buys. It is marked as a bridge and is never named as the cheapest fix, because the duty to reinforce the grid stays."
+answer = "You can compare it as a fix. gridplan then holds chargers and heat pumps at the power the Bundesnetzagentur's ruling BK6-22-300 guarantees them, 4.2 kW, and shows how many years that buys. It is marked as a bridge and never named the cheapest fix, because the duty to reinforce the grid stays."
 
 [[extra.faq]]
 ask = "Can it plan all streets of a grid operator?"
-answer = "Yes, a folder at a time. You state the assumptions once and every street follows them. gridplan area says which street breaks first, how many hold in each year, and what has to be built by when: transformers, metres of cable and euros. A hundred streets take about four minutes on 14 cores, so ten thousand take about seven hours, once. After that only what changed is calculated."
+answer = "Yes, a folder at a time. You state the assumptions once and every street follows them. gridplan area says which street breaks first, how many hold in each year, and what has to be built by when: transformers, metres of cable and euros. A hundred streets with two fixes each take about four minutes on 14 cores, so ten thousand take about seven hours, once. After that only the streets whose grid or calculation changed are calculated again."
 
 [[extra.faq]]
 ask = "What does it cost?"
 answer = "Nothing. gridplan is open source under MIT or Apache-2.0."
 +++
 
-{{ <shot name="report" live="demo.html" loading="eager" alt="The report of an invented street. The answer in one sentence, three sliders for the share of homes with a heat pump, a car and solar, and a table of four fixes over five years in which every dot is one possible future." caption="The report is one HTML file, in German. Move a slider and it calculates again in your browser." /> }}
+{{ <shot name="report" live="demo.html" loading="eager" alt="The report of an invented street: the answer in one sentence, sliders for the share of homes with a heat pump, a car and solar, and a table of four fixes over five years in which every dot is one possible future." caption="The report is one HTML file, in German. Move a slider and it calculates again in your browser." /> }}
 
 <section class="three">
 
@@ -59,7 +59,7 @@ The last year in which no more futures break a limit than you accept. If more dr
 
 > Too low voltage at node 124, on a cold day around 18:20.
 
-The limit, the place, the season and the hour. Open any future and see the voltage along the street at its worst moment.
+The limit, the place, the season and the time of day. Open any future and see the voltage along the street at its worst moment.
 
 </div><div>
 
@@ -67,7 +67,7 @@ The limit, the place, the season and the hour. Open any future and see the volta
 
 > Cable and transformer, 400 kVA: until 2045 for € 78,000.
 
-Cables, transformers and control under § 14a on the same futures. The expensive one that does not help is shown as that.
+Second cables, larger or regulated transformers and control under § 14a, judged on the same futures. An expensive fix that does not help is shown as such.
 
 </div>
 </section>
@@ -78,7 +78,7 @@ Cables, transformers and control under § 14a on the same futures. The expensive
 
 1. **You state what is likely.** The grid, the share of homes with a heat pump, a car or solar in each year, the limits, and what could be built. Growth and costs need a source.
 2. **gridplan draws futures.** Which home gets which device, how large, on which phase, and when it runs. Known devices and existing solar systems are in all of them.
-3. **Each future is calculated.** Five cold working days and one clear summer day in steps of ten minutes, with three-phase, unbalanced power flows.
+3. **Each future is calculated.** Five cold working days and one clear summer day in steps of ten minutes, the interval EN 50160 assesses, with three-phase, unbalanced power flows.
 4. **It counts until the answer is settled,** after 100, 200, 500 or 1,000 futures. Every fix is judged on the same ones.
 
 [What is calculated and what is assumed](@/docs/model.md)
@@ -93,10 +93,10 @@ Cables, transformers and control under § 14a on the same futures. The expensive
 
 Write the assumptions once and gridplan answers a whole folder of grids. You see which street breaks
 first, how many still hold in each year, and what has to be built in each period: transformers, metres of cable and
-euros, at your own rates. All of it as a page and as a table for your spreadsheet. [Many streets](@/docs/area.md)
+euros, at your own rates. All of it as a page and as a CSV table for your spreadsheet. [Many streets](@/docs/area.md)
 
 If several people plan together, [gridpland](@/docs/service.md) keeps such a folder answered and shows it
-in the browser. There you decide for a street, with the reason, and see which ones are still open.
+in the browser. There you decide on a fix for a street, with the reason, and see which streets are still open.
 
 {{ <shot name="desk" alt="The start page of gridpland with twelve invented streets: how many hold in which year, and what has to be built by period." caption="The service: how many streets hold, and what has to be built by when." /> }}
 

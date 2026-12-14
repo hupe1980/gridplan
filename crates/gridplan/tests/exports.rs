@@ -81,6 +81,16 @@ fn the_same_street_answers_the_same_from_pandapower_and_from_simbench() {
     assert!(hints(&pandapower).iter().all(|h| !h.contains("vector group")));
     assert!(hints(&simbench).iter().any(|h| h.contains("Dyn5")), "{:?}", hints(&simbench));
 
+    // Both name the element that breaks first as the export does, and the answer says so.
+    let first = pandapower["verdict"]["first_break"]["element"].as_u64().unwrap().to_string();
+    let named = |answer: &Value| answer["names"][&first].as_str().map(str::to_owned);
+    assert!(named(&pandapower).is_some_and(|n| n.starts_with("LV1 ")), "{:?}", named(&pandapower));
+    assert_eq!(named(&pandapower), named(&simbench));
+    let said = text(&gridplan(&at, &["run", "street.pandapower.toml"]).stdout);
+    assert!(said.contains(&format!("{first} \"{}\"", named(&pandapower).unwrap())), "{said}");
+    let shown = text(&gridplan(&at, &["future", "street.pandapower.toml", "1"]).stdout);
+    assert!(shown.contains(" \"LV1 "), "{shown}");
+
     // The report holds the grid in gridflow's format, which the page reads.
     let report = gridplan(&at, &["report", "street.pandapower.toml"]);
     assert_eq!(report.status.code(), Some(0), "{}", text(&report.stderr));
@@ -179,4 +189,17 @@ fn a_changed_table_is_calculated_again() {
     let changed = std::fs::read_to_string(&loads).unwrap().replacen("0.002", "0.003", 1);
     std::fs::write(&loads, changed).unwrap();
     assert!(!area(&at).contains("answered before"), "a changed table is a changed grid");
+}
+
+#[test]
+fn a_name_from_an_export_is_printable_and_short() {
+    let file = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/exports/street.pandapower.json"),
+    )
+    .unwrap();
+    let odd = format!("\\\\u001b[31m{}", "x".repeat(300));
+    let imported = gridplan_core::import::grid(&file.replace("LV1 Bus 6", &odd)).unwrap();
+    let name = imported.names.values().find(|n| n.contains("xxx")).unwrap();
+    assert!(!name.chars().any(char::is_control), "{name:?}");
+    assert_eq!(name.chars().count(), 80);
 }

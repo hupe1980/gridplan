@@ -42,6 +42,9 @@ for (const { fix, cables, findings, verdict } of variants) {
   judged += ours.length;
 }
 const fixes = native.fixes.map((f) => [f.verdict, f.price?.eur ?? null]);
-assert.equal(ask({ cheapest: { study, without: native.verdict, fixes } }), native.cheapest);
+assert.deepEqual(ask({ cheapest: { study, without: native.verdict, fixes } }), {
+  cheapest: native.cheapest,
+  longest: native.longest,
+});
 const seconds = ((performance.now() - began) / 1000).toFixed(1);
 console.log(`${judged} judgements agree with the program (${seconds} s on one core)`);
