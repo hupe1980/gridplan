@@ -20,3 +20,6 @@ __pycache__/
 /site/static/demo.html
 /site/static/area/
 /site/static/schemas/
+ci.log
+ci.code
+shots.log

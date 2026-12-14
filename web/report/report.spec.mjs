@@ -104,8 +104,12 @@ test("the reactive power of new solar systems can be asked, and the lines to pas
   });
   await expect(page.locator("#changes")).toContainText("neue Solaranlagen bei Nennleistung mit cos φ 0,90 statt 1");
   await expect(page.locator("#top")).toHaveAttribute("aria-busy", "false", { timeout: 90_000 });
-  await expect(page.locator("#toml")).toContainText('[reactive]\nsolar = 0.9\nsource = ""\ndate = ""');
+  await expect(page.locator("#toml")).toContainText('[reactive]\ncurve = "q_u"\nsolar = 0.9\nsource = ""\ndate = ""');
   expect(await page.evaluate(() => view.study.reactive.source)).toBe("Was wäre, wenn im Bericht");
+  // The factory setting of VDE-AR-N 4105:2026 unless another is chosen.
+  await page.getByLabel("Blindleistung neuer PV nach").selectOption("cos_phi_p");
+  await expect(page.locator("#top")).toHaveAttribute("aria-busy", "false", { timeout: 90_000 });
+  await expect(page.locator("#toml")).toContainText('[reactive]\ncurve = "cos_phi_p"\nsolar = 0.9');
 });
 
 test("the sections are one click away, and stay in reach while reading", async ({ page }) => {

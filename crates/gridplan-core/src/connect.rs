@@ -239,6 +239,9 @@ fn not_a_load(known: &BTreeSet<Id>) -> Text {
     )
 }
 
+/// The phases by their index.
+pub(crate) const TERMINALS: [Terminal; 3] = [Terminal::A, Terminal::B, Terminal::C];
+
 /// The phases of a load as indices, in the order its powers are given.
 pub(crate) fn phases_of(load: &Load) -> Vec<usize> {
     let index = |t: &Terminal| match t {

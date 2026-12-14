@@ -75,6 +75,7 @@ svg { overflow: visible } .plot svg, #street-plot svg { display: block } svg tex
 
 .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1.25rem 2rem; align-items: end }
 .controls label { display: block; font-size: .9375rem } .controls output { float: right; font-weight: 600 }
+.controls select { display: block; width: 100%; margin: .25rem 0 0; padding: .3rem .4rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: .25rem }
 input[type=range] { display: block; width: 100%; height: 1.75rem; margin: .25rem 0 0; accent-color: var(--ok); cursor: pointer }
 pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .75rem 1rem; overflow-x: auto; font: .8125rem/1.6 ui-monospace, Menlo, Consolas, monospace }
 details { margin-top: 1.25rem } summary { cursor: pointer; width: fit-content }

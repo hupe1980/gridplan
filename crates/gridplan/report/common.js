@@ -90,5 +90,7 @@ const growthOf = ({ growth }) => DEVICES.map(([key, name]) => {
 
 const mediumOf = ({ medium_voltage: mv }) => (mv ? [[`Mittelspannung: ${short(mv.winter)} an den kalten Tagen, ${short(mv.summer)} am klaren Tag.`, `${mv.source}, Stand ${month(mv.date)}`]] : []);
 const feedOf = ({ feed_in: cap }) => (cap ? [[`Neue Solaranlagen speisen höchstens ${short(cap.solar)} ihrer Nennleistung in die Straße${cap.years ? `, ${cap.years === 1 ? "ein Jahr" : `${cap.years} Jahre`} lang ab ihrem Bau` : ""}.`, `${cap.source}, Stand ${month(cap.date)}`]] : []);
-const reactiveOf = ({ reactive: r }) => (r ? [[`Neue Solaranlagen beziehen Blindleistung nach cos φ(P), bis cos φ ${number(r.solar, 2)} bei Nennleistung.`, `${r.source}, Stand ${month(r.date)}`]] : []);
+/** The characteristic of reactive power, as VDE-AR-N 4105 names it. */
+const CURVES = { q_u: "Q(U)", cos_phi_p: "cos φ(P)" };
+const reactiveOf = ({ reactive: r }) => (r ? [[`Neue Solaranlagen beziehen Blindleistung nach ${CURVES[r.curve]}${r.curve === "q_u" ? " ab 1,03 der Nennspannung" : ""}, bis cos φ ${number(r.solar, 2)} bei Nennleistung.`, `${r.source}, Stand ${month(r.date)}`]] : []);
 const limitsOf = ({ voltage, loading, accept }) => [`Grenzen: ${short(voltage.min)} bis ${short(voltage.max)} der Nennspannung, ${loading ? `Trafo ${short(loading.transformer)}, Kabel ${short(loading.cable)}` : "100 %"} der Bemessung${loading ? "" : " von Trafo und Kabeln"}. Zugelassen: ${short(accept)} der Zukünfte.`, loading ? `${loading.source}, Stand ${month(loading.date)}` : "Vorgabe der Studie"];

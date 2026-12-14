@@ -71,7 +71,7 @@ yet decided a street with it. [How it was checked](site/content/docs/checks.md) 
   it rises. The earthing resistance is yours to state; no answer has been compared with a measured neutral.
 - Solar systems feed in all they make unless the study caps new ones, such as by § 9 EEG 2027's cap for rooftop systems
   (for as many years as the study states: below 20 kW it ends with the smart meter's control test),
-  and draw no reactive power unless the study states the cos φ(P) of VDE-AR-N 4105 for new ones.
+  and draw no reactive power unless the study states Q(U) or cos φ(P) of VDE-AR-N 4105:2026 for new ones.
   The 3 % peak shaving of § 11(2) EnWG is not modelled.
 - Each street is judged alone. Medium voltage enters as the voltage you state for cold days and the clear day,
   or else as the grid file's source voltage at every moment, which the answer names.

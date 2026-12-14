@@ -131,7 +131,11 @@ fn stated(outcome: &Outcome) -> String {
     if let Some(reactive) = &outcome.study.reactive {
         let _ = write!(
             text,
-            "\nNew solar systems draw reactive power by cos φ(P), down to cos φ {:.2} at rated power: {}, {}.",
+            "\nNew solar systems draw reactive power by {}, down to cos φ {:.2} at rated power: {}, {}.",
+            match reactive.curve {
+                crate::Curve::CosPhiP => "cos φ(P)",
+                crate::Curve::QU => "Q(U), from 1.03 of the rated voltage up",
+            },
             reactive.solar,
             printable(&reactive.source),
             printable(&reactive.date)

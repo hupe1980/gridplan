@@ -230,8 +230,10 @@ export interface components {
                 source: string;
                 date: string;
             };
-            /** @description The reactive power of new solar systems, if stated: solar (cos φ at rated power), source, date. */
+            /** @description The reactive power of new solar systems, if stated: curve (q_u or cos_phi_p), solar (cos φ at rated power), source, date. */
             reactive?: {
+                /** @enum {string} */
+                curve: "q_u" | "cos_phi_p";
                 solar: number;
                 source: string;
                 date: string;
@@ -366,8 +368,10 @@ export interface components {
                     source: string;
                     date: string;
                 };
-                /** @description The reactive power new solar systems draw by the cos φ(P) characteristic of VDE-AR-N 4105: none up to half their rated power, then a straight line to the cos φ given at rated power, 0.8 to 1, with source and date. Without it, they draw none. */
+                /** @description The reactive power new solar systems draw by a characteristic of VDE-AR-N 4105:2026-03 §5.7.2.4: q_u from the voltage at their connection (none from 0.97 to 1.03 of the rated voltage, the cos φ given at rated power from 1.07 and to 0.93), or cos_phi_p from what they make (none up to half their rated power, then a straight line to the cos φ given at rated power). solar is that cos φ, 0.8 to 1; with source and date. Without it, they draw none. */
                 reactive?: {
+                    /** @enum {string} */
+                    curve: "q_u" | "cos_phi_p";
                     solar: number;
                     source: string;
                     date: string;

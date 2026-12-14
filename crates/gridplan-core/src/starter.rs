@@ -45,11 +45,13 @@ const MEASURES: &str = "# Medium voltage where it feeds the street, relative to 
      # source = \"\"\n\
      # date = \"\"\n\
      \n\
-     # The reactive power new solar systems draw, cos φ(P) of VDE-AR-N 4105: none up to half their\n\
-     # rated power, then down to this cos φ at rated power; 0.95 up to 4.6 kVA, 0.9 above. It lowers\n\
-     # the voltage they raise. Without it, they draw none.\n\
+     # The reactive power new solar systems draw, by VDE-AR-N 4105:2026: q_u, from the voltage, as\n\
+     # they leave the factory, or cos_phi_p, from what they make, where the operator asks for it.\n\
+     # Either ends at this cos φ at rated power; 0.95 up to 4.6 kVA, 0.9 above. It lowers the\n\
+     # voltage they raise. Without it, they draw none.\n\
      # [reactive]\n\
-     # solar = 0.95\n\
+     # curve = \"q_u\"\n\
+     # solar = 0.9\n\
      # source = \"\"\n\
      # date = \"\"\n\
      \n\

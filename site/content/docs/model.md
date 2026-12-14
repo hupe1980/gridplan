@@ -47,8 +47,10 @@ On the demonstration the cold evening decides, so a cap on solar feed-in changes
 clear day decides, it does. With the band ending at 104 % instead of 110 %, the demonstration breaks in 2030
 from solar systems at noon. [`[feed_in]`](@/docs/study.md#feed-in) at 50 % of the rated power lowers 2035
 from 68 % to 46 % of futures, and the longest stretch above the band from 7 h 10 min to 50 min.
-[`[reactive]`](@/docs/study.md#reactive-power) at cos φ 0.9 does more: the street then holds until 2030, but
-close; 2035 breaks in 385 of 1,000 futures, and the cold evening decides again.
+[`[reactive]`](@/docs/study.md#reactive-power) with cos φ(P) at cos φ 0.9 does more: the street then holds until
+2030, but close; 2035 breaks in 385 of 1,000 futures, and the cold evening decides again. Q(U), the factory
+setting, ending at the same cos φ, changes no year's count: it starts at 1.03 of the rated voltage and draws a
+quarter of what it can at 1.04, so it only shortens the longest stretch above the band, to 6 h 30 min.
 
 ## How long it lasts
 
@@ -159,7 +161,7 @@ Every report lists all assumptions. These matter most:
 | With `[earthing]`, the street is four-wire, TN-C-S: a neutral in every cable from Carson's equations over earth of 100 Ω·m unless stated, earthed at the transformer (solidly unless stated) and at every home, not at cabinets. Voltages are judged against it, as EN 50160 does | IEC 60364-1; Carson 1926 |
 | A car that waits for a tariff starts when its window opens; heat pumps do not follow it | Hein et al. 2026; gridplan's own |
 | Without `[feed_in]`, solar systems feed in all they make beyond the home's own use. With it, new systems are capped at their connection, for good or for the stated years after they arrive; those in the grid file or a home today are not | § 9 EEG 2027, cap at the grid connection point; [state it](@/docs/study.md#feed-in) |
-| Without `[reactive]`, solar systems draw no reactive power. With it, new systems follow cos φ(P): cos φ 1 up to half their rated power, then a straight line to the stated cos φ at rated power, from what they make after a cap | VDE-AR-N 4105:2018-11, standard characteristic; [state it](@/docs/study.md#reactive-power) |
+| Without `[reactive]`, solar systems draw no reactive power. With it, new systems follow Q(U) by the mean voltage of their connection's phases while they make power, each connection's as one inverter, or cos φ(P) from what they make after a cap | VDE-AR-N 4105:2026-03 §5.7.2.4; [state it](@/docs/study.md#reactive-power) |
 
 Two limits of the heat pump figures: the measured ones use water of 10 to 12 °C, and one that uses outside
 air draws more for the same heat. The winters measured were mild. If you plan for air-source heat pumps in

@@ -64,6 +64,7 @@ feature4 = "Second cable, larger or regulated transformer (rONT) and § 14a EnWG
 feature5 = "Reads pandapower JSON, SimBench CSV and gridflow JSON"
 feature6 = "Offline HTML report that calculates again in the browser"
 feature7 = "Many streets at once: which breaks first and what to build, and at what cost, by period"
+feature8 = "Grid rules as a study states them: § 9 EEG feed-in cap, VDE-AR-N 4105:2026 Q(U) or cos φ(P), § 14a EnWG"
 
 [languages.de]
 title = "gridplan"
@@ -112,3 +113,4 @@ feature4 = "Zweites Kabel, größerer oder regelbarer Ortsnetztransformator und 
 feature5 = "Liest pandapower-JSON, SimBench-CSV und gridflow-JSON"
 feature6 = "Offline-Bericht als HTML, der im Browser neu rechnet"
 feature7 = "Viele Straßen auf einmal: welche zuerst reißt und was bis wann zu bauen ist, mit Kosten"
+feature8 = "Netzregeln, wie die Studie sie nennt: Einspeisegrenze nach § 9 EEG, Q(U) oder cos φ(P) nach VDE-AR-N 4105:2026, § 14a EnWG"

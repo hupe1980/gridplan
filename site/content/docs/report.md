@@ -21,8 +21,8 @@ whether the voltage passes the weekly test of EN 50160. Both are worked out step
 futures, and estimated from them for all.
 
 The sliders under *Was wäre, wenn* change the share of homes with each device in the last year, the share of
-cars that wait for a cheap tariff window if the study states one, what new solar systems feed in at most and
-their cos φ, and the accepted share of futures. Move one, and the page calculates again in the browser, in a
+cars that wait for a cheap tariff window if the study states one, what new solar systems feed in at most, the
+characteristic of their reactive power and its cos φ, and the accepted share of futures. Move one, and the page calculates again in the browser, in a
 few seconds; the old answer stays dimmed until then. *Andere Zukünfte ziehen* draws other futures with the
 next seed. The page shows what differs from the file, and the count of the year that matters against the
 file's. *So steht es in der Studiendatei* gives the lines to copy into the study; *Wie in der Datei* goes back.

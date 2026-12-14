@@ -47,7 +47,7 @@ function lines(assumed: Assumed): [said: string, from: string][] {
       : ["Solaranlagen speisen alles ein, was der Haushalt nicht braucht.", "eigene Annahme"],
     reactive
       ? [
-          `Neue Solaranlagen beziehen Blindleistung nach cos φ(P), bis cos φ ${cos(reactive.solar)} bei Nennleistung.`,
+          `Neue Solaranlagen beziehen Blindleistung nach ${reactive.curve === "q_u" ? "Q(U) ab 1,03 der Nennspannung" : "cos φ(P)"}, bis cos φ ${cos(reactive.solar)} bei Nennleistung.`,
           `${reactive.source}, Stand ${month(reactive.date)}`,
         ]
       : ["Solaranlagen beziehen keine Blindleistung.", "eigene Annahme"],

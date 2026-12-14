@@ -22,7 +22,7 @@ Zukünfte Schritt für Schritt durchgerechnet und daraus für alle geschätzt.
 
 Die Regler unter *Was wäre, wenn* ändern den Anteil der Haushalte mit jedem Gerät im letzten Jahr, den Anteil
 der E-Autos, die auf ein günstiges Tarif-Zeitfenster warten, wenn die Studie eines nennt, wie viel neue
-Solaranlagen höchstens einspeisen und ihren cos φ, und den zugelassenen Anteil der Zukünfte. Bewegst du einen,
+Solaranlagen höchstens einspeisen, die Kennlinie ihrer Blindleistung und deren cos φ, und den zugelassenen Anteil der Zukünfte. Bewegst du einen,
 rechnet die Seite im Browser neu, in wenigen Sekunden; bis dahin bleibt die alte Antwort abgeblendet stehen.
 *Andere Zukünfte ziehen* zieht andere Zukünfte mit dem nächsten Startwert. Die Seite zeigt, was von der Datei
 abweicht, und die Zahl des entscheidenden Jahres neben der aus der Datei. *So steht es in der Studiendatei* gibt

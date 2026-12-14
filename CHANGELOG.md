@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+New solar systems by Q(U), the factory setting of VDE-AR-N 4105:2026, in the power flow.
+
+### Study
+
+- `[reactive]` takes `curve`, `q_u` or `cos_phi_p`; it is required. Q(U), the characteristic new inverters
+  leave the factory with under VDE-AR-N 4105:2026-03, follows the voltage at the connection in the power flow:
+  each connection's new systems as one inverter of their summed rated power, on only while they make power.
+
+### Report and desk
+
+- The report lets you choose the characteristic beside its cos φ; the lines to paste carry `curve`.
+
+### API
+
+- `curve` in both `reactive` schemas.
+
+### Changed
+
+- gridflow 0.18. A study reads only the voltages and loadings it judges, not every phasor and
+  flow: on the demo street a third faster with a third of the memory, same answer.
+- `ci.log` and `ci.code` are no longer in the repository.
+
 ## [0.3.0] - 2026-12-14
 
 How long a limit breaks, how sure that is, and the study sections a planner needs to state their grid.

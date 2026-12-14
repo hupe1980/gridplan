@@ -49,8 +49,8 @@ pub use profile::{Profile, Way, profile};
 pub use starter::{like, starter};
 pub use street::{MAX_ELEMENTS, Street};
 pub use study::{
-    Cable, Device, Earthing, FeedIn, Growth, Growths, Homes, Known, Loading, MAX_FILE_BYTES, MAX_YEARS,
-    MediumVoltage, Reactive, Study, Tariff, Voltage,
+    Cable, Curve, Device, Earthing, FeedIn, Growth, Growths, Homes, Known, Loading, MAX_FILE_BYTES,
+    MAX_YEARS, MediumVoltage, Reactive, Study, Tariff, Voltage,
 };
 pub use verdict::{FirstBreak, LOOKS, State, Verdict, YearCount};
 
@@ -194,7 +194,8 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
         (study.feed_in.is_none() && solar, home::FEED_FULL),
         (study.reactive.is_none() && solar, home::REACTIVE_NONE),
         (study.feed_in.is_some(), home::FEED_CAPPED),
-        (study.reactive.is_some(), home::REACTIVE),
+        (study.reactive.as_ref().is_some_and(|r| r.curve == Curve::CosPhiP), home::REACTIVE),
+        (study.reactive.as_ref().is_some_and(|r| r.curve == Curve::QU), home::REACTIVE_Q_U),
     ];
     assumptions.extend(used.into_iter().filter(|(used, _)| *used).map(|(_, assumption)| assumption));
     let mut fixes = Vec::new();

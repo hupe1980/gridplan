@@ -104,7 +104,7 @@ limit_14a = true
 | `growth.heat_pump`, `.car`, `.solar` | Wie sich ein Gerät verbreitet, siehe unten |
 | `tariff` | E-Autos, die auf ein günstiges Zeitfenster warten, siehe unten. Optional |
 | `feed_in` | Eine Begrenzung dessen, was neue Solaranlagen einspeisen, siehe unten. Optional, keine Begrenzung |
-| `reactive` | Die Blindleistung, die neue Solaranlagen beziehen, cos φ(P), siehe unten. Optional, keine |
+| `reactive` | Die Blindleistung, die neue Solaranlagen beziehen, Q(U) oder cos φ(P), siehe unten. Optional, keine |
 | `fix` | Was man tun könnte, bis zu achtmal |
 | `prices` | Was Kabel und Trafos kosten, siehe unten. Optional |
 | `decision` | Was du entschieden hast, siehe unten. Optional |
@@ -201,27 +201,40 @@ keine nennt; er behält die `years` der Studie, und ohne sie gilt die Begrenzung
 
 ### Blindleistung {#reactive-power}
 
-Ein Wechselrichter, der beim Einspeisen Blindleistung bezieht, senkt die Spannung, die er hebt. Die VDE-AR-N 4105
-verlangt das von neuen Anlagen, und der Netzbetreiber wählt, wie; die meisten nutzen die Standardkennlinie
-cos φ(P). Ohne diesen Abschnitt beziehen Solaranlagen keine, und die Antwort sagt es unter ihren Annahmen. Gib sie
-an:
+Ein Wechselrichter, der beim Einspeisen Blindleistung bezieht, senkt die Spannung, die er hebt. Die VDE-AR-N
+4105:2026-03 §5.7.2.4 kennt zwei Kennlinien. Neue Anlagen werden mit Q(U) ausgeliefert; der Netzbetreiber kann
+stattdessen cos φ(P) verlangen. Ohne diesen Abschnitt beziehen Solaranlagen keine, und die Antwort sagt es unter
+ihren Annahmen. Gib sie an:
 
 ```toml
 [reactive]
-solar = 0.95         # cos φ bei Nennleistung: 0.95 bis 4,6 kVA, darüber 0.9
-source = "TAB 2025"
-date = "2025-04"
+curve = "q_u"        # q_u nach der Spannung, cos_phi_p nach dem, was die Anlage erzeugt
+solar = 0.9          # cos φ bei Nennleistung: 0.95 bis 4,6 kVA, darüber 0.9
+source = "VDE-AR-N 4105:2026-03"
+date = "2026-03"
 ```
 
 | Feld | Bedeutung |
 |---|---|
-| `solar` | cos φ einer neuen Anlage bei Nennleistung, untererregt, 0.8 bis 1 |
+| `curve` | `q_u` oder `cos_phi_p` |
+| `solar` | cos φ einer neuen Anlage bei Nennleistung, untererregt, 0.8 bis 1: das Ende beider Kennlinien |
 | `source`, `date` | Woher die Kennlinie stammt, etwa aus den Technischen Anschlussbedingungen des Netzbetreibers, und ihr Monat |
 
-Bis zur halben Nennleistung bezieht eine Anlage nichts; darüber fällt cos φ geradlinig auf den angegebenen Wert bei
-Nennleistung. Was sie erzeugt, zählt nach einer Begrenzung aus `[feed_in]`. Die Kennlinie gilt für Anlagen, die in
-den untersuchten Jahren hinzukommen; Anlagen aus der Netzdatei oder heute schon in einem Haushalt beziehen keine.
-Der Bericht hat einen Regler dafür, auch wenn die Studie keine nennt. Sie wird mit `like` übernommen.
+**Q(U)** folgt der Spannung am Anschluss, dem Mittel seiner Außenleiter. Von 0,97 bis 1,03 der Nennspannung
+bezieht sie nichts, darüber in gerader Linie mehr bis zur Blindleistung von `solar` bei Nennleistung ab 1,07.
+Unter 0,97 gibt sie stattdessen Blindleistung ab. Eine Anlage regelt nur, solange sie Leistung erzeugt; die
+kalten Abende berührt das nicht. Die neuen Anlagen eines Anschlusses rechnet gridplan als einen Wechselrichter
+ihrer summierten Nennleistung.
+
+**cos φ(P)** folgt dem, was die Anlage erzeugt. Bis zur halben Nennleistung bezieht sie nichts; darüber fällt
+cos φ geradlinig auf `solar` bei Nennleistung. Was sie erzeugt, zählt nach einer Begrenzung aus `[feed_in]`.
+
+Im Totband tut Q(U) nichts, knapp darüber wenig: Bei 104 % bezieht es ein Viertel dessen, was es kann. Auf
+einer Straße, deren Band dort endet, hilft es kaum, cos φ(P) dagegen in jeder sonnigen Stunde
+([was die Vorführung zeigt](@/docs/model.de.md#what-breaks)). Beide gelten für Anlagen, die in den untersuchten
+Jahren hinzukommen; Anlagen aus der Netzdatei oder heute schon in einem Haushalt beziehen keine. Im Bericht
+wählst du die Kennlinie und stellst ihren cos φ ein, auch wenn die Studie keine nennt. Sie wird mit `like`
+übernommen.
 
 ### Tarif {#tariff}
 

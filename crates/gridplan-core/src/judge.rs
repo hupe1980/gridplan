@@ -3,7 +3,7 @@
 use crate::connect::{Connection, with_power};
 use crate::home::{COLD_DAYS, DAY, Home, STEP_MINUTES, STEPS, TAN_PHI, sunny};
 use crate::street::Street;
-use crate::study::{Device, FeedIn, Study};
+use crate::study::{Curve, Device, FeedIn, Study};
 use crate::watch::{Kind, Watch};
 use gridflow::{Batch, BatchSolution, Error, Grid, Id, Options, Profile, SourceProfile, Symmetry, Terminal};
 use serde::{Deserialize, Serialize};
@@ -120,6 +120,7 @@ impl Finding {
 }
 
 /// Power per connection and phase in one future, with the moments worth calculating.
+#[derive(Default)]
 pub(crate) struct Drawn {
     future: u32,
     /// Homes with each device, per year.
@@ -128,6 +129,12 @@ pub(crate) struct Drawn {
     moments: Vec<(usize, usize)>,
     /// Active and reactive power in W and var: moment by moment, connection by connection, phase a to c.
     power: Vec<[f64; 2]>,
+    /// What new solar systems that follow Q(U) make, in W, laid out as `power`; they are not in
+    /// it. Empty unless they follow Q(U).
+    solar: Vec<f64>,
+    /// Their rated power in kVA: moment by moment, connection by connection. Empty unless they
+    /// follow Q(U).
+    rated: Vec<f64>,
 }
 
 /// Which time steps of a future are calculated.
@@ -157,6 +164,9 @@ pub(crate) fn draw(street: &Street, study: &Study, future: u32, steps: Steps) ->
         }
     }
     let mut inductive = total.clone();
+    // New solar systems that set their reactive power by Q(U) are calculated apart from the rest.
+    let q_u = study.reactive.as_ref().is_some_and(|r| r.curve == Curve::QU);
+    let mut fresh = vec![vec![[0.0; 3]; if q_u { STEPS } else { 0 }]; count];
     for (p, connection) in total.iter_mut().zip(&street.connections) {
         if let Some(roof) = connection.roof {
             sunny(p, |p, sun| p.iter_mut().zip(roof).for_each(|(p, kw)| *p -= kw * sun));
@@ -164,7 +174,7 @@ pub(crate) fn draw(street: &Street, study: &Study, future: u32, steps: Steps) ->
     }
     let mut sun = vec![0.0; STEPS];
     sunny_steps(&mut sun);
-    let mut drawn = Drawn { future, devices: Vec::new(), moments: Vec::new(), power: Vec::new() };
+    let mut drawn = Drawn { future, ..Drawn::default() };
     let mut before = [f64::NEG_INFINITY; 3];
     for (y, year) in study.years.iter().enumerate() {
         let shares = Device::ALL.map(|d| street.share(study, d, *year));
@@ -181,6 +191,9 @@ pub(crate) fn draw(street: &Street, study: &Study, future: u32, steps: Steps) ->
                 }
                 if arrives(home, Device::Solar) {
                     home.add_solar(&mut total[c]);
+                    if q_u && home.new_solar_kw(shares[Device::Solar as usize]) > 0.0 {
+                        home.add_solar(&mut fresh[c]);
+                    }
                 }
             }
         }
@@ -188,27 +201,19 @@ pub(crate) fn draw(street: &Street, study: &Study, future: u32, steps: Steps) ->
         let rated: Vec<f64> = homes.iter().map(|h| h.iter().map(|h| h.new_solar_kw(share)).sum()).collect();
         // A cap on new solar systems, at each connection: what they may send into the street.
         let most = study.feed_in.as_ref().map(|cap| most_fed(street, study, &homes, &rated, cap, *year));
-        // What new solar systems draw, from what they make once the cap has taken its part.
-        let absorbed: Option<Vec<Vec<[f64; 3]>>> = study.reactive.as_ref().map(|reactive| {
-            let made = |c: usize, step: usize| {
-                let excess = most.as_ref().map_or(0.0, |most| -total[c][step].iter().sum::<f64>() - most[c]);
-                (rated[c] * sun[step] - excess.max(0.0)).max(0.0)
-            };
-            (0..count)
-                .map(|c| {
-                    let mut q = vec![[0.0; 3]; STEPS];
-                    if rated[c] > 0.0 {
-                        let per_kw: Vec<f64> = (0..STEPS)
-                            .map(|step| drawn_by(made(c, step) / rated[c], reactive.solar))
-                            .collect();
-                        homes[c].iter().for_each(|h| h.add_solar_reactive(&mut q, share, &per_kw));
-                    }
-                    q
-                })
-                .collect()
-        });
+        // What new solar systems draw by cos φ(P), from what they make once the cap has taken its part.
+        let cos_phi_p = study.reactive.as_ref().filter(|r| r.curve == Curve::CosPhiP);
+        let absorbed =
+            cos_phi_p.map(|r| absorbed(&homes, &total, &sun, &rated, most.as_deref(), share, r.solar));
+        let made_new = |c: usize, step: usize| -> [f64; 3] {
+            if q_u {
+                kept(&fresh[c][step], &total[c][step], most.as_ref().map(|most| most[c]))
+            } else {
+                [0.0; 3]
+            }
+        };
         let fed: Option<Vec<Vec<[f64; 3]>>> =
-            most.map(|most| (0..count).map(|c| capped(&total[c], most[c])).collect());
+            most.as_ref().map(|most| (0..count).map(|c| capped(&total[c], most[c])).collect());
         let total = fed.as_ref().unwrap_or(&total);
         let reactive = |c: usize, step: usize| {
             let mut q = inductive[c][step].map(|q| q * TAN_PHI);
@@ -231,10 +236,15 @@ pub(crate) fn draw(street: &Street, study: &Study, future: u32, steps: Steps) ->
         for step in chosen {
             drawn.moments.push((y, step));
             for (c, connection) in street.connections.iter().enumerate() {
+                let solar = wired(&connection.phases, made_new(c, step));
                 let active = wired(&connection.phases, total[c][step]);
                 let reactive = wired(&connection.phases, reactive(c, step));
-                let both = active.iter().zip(reactive);
-                drawn.power.extend(both.map(|(p, q)| [p * 1e3, q * 1e3]));
+                let both = active.iter().zip(solar).zip(reactive);
+                drawn.power.extend(both.map(|((p, s), q)| [(p + s) * 1e3, q * 1e3]));
+                if q_u {
+                    drawn.solar.extend(solar.map(|s| s * 1e3));
+                    drawn.rated.push(rated[c]);
+                }
             }
         }
     }
@@ -260,6 +270,43 @@ fn most_fed(
     let free = |c: usize| then.map_or(0.0, |then| homes[c].iter().map(|h| h.new_solar_kw(then)).sum());
     let fed = |(c, connection)| cap.solar * (rated[c] - free(c)) + free(c) + roof(connection);
     street.connections.iter().enumerate().map(fed).collect()
+}
+
+/// kvar per connection, step and phase that new solar systems draw by cos φ(P), from what they
+/// make once a cap of `most` kW per connection has taken its part.
+fn absorbed(
+    homes: &[Vec<Home>],
+    total: &[Vec<[f64; 3]>],
+    sun: &[f64],
+    rated: &[f64],
+    most: Option<&[f64]>,
+    share: f64,
+    cos_phi: f64,
+) -> Vec<Vec<[f64; 3]>> {
+    let made = |c: usize, step: usize| {
+        let excess = most.map_or(0.0, |most| -total[c][step].iter().sum::<f64>() - most[c]);
+        (rated[c] * sun[step] - excess.max(0.0)).max(0.0)
+    };
+    (0..homes.len())
+        .map(|c| {
+            let mut q = vec![[0.0; 3]; STEPS];
+            if rated[c] > 0.0 {
+                let per_kw: Vec<f64> =
+                    (0..STEPS).map(|step| drawn_by(made(c, step) / rated[c], cos_phi)).collect();
+                homes[c].iter().for_each(|h| h.add_solar_reactive(&mut q, share, &per_kw));
+            }
+            q
+        })
+        .collect()
+}
+
+/// What new solar systems making `fresh` kW per phase (negative) keep once a cap of `most` kW at
+/// their connection, whose power is `total`, has taken its part: positive kW per phase.
+fn kept(fresh: &[f64; 3], total: &[f64; 3], most: Option<f64>) -> [f64; 3] {
+    let full = -fresh.iter().sum::<f64>();
+    let excess = most.map_or(0.0, |most| -total.iter().sum::<f64>() - most);
+    let kept = if full > 0.0 { ((full - excess.max(0.0)) / full).clamp(0.0, 1.0) } else { 0.0 };
+    fresh.map(|p| -p * kept)
 }
 
 /// The sun's share of a solar system's rated power, step by step.
@@ -409,6 +456,16 @@ fn solve(
             rows.flat_map(|row| on_phases(&connection.phases, &row[c * 3..c * 3 + 3], part)).collect()
         };
         batch = batch.load(Profile::new(connection.load).p_w(column(0)).q_var(column(1)));
+        if let Some(id) = street.inverters[c] {
+            let rated = drawn.iter().flat_map(|d| d.rated.iter().skip(c).step_by(count));
+            let made =
+                || drawn.iter().flat_map(|d| d.solar.chunks(count * 3)).map(|row| &row[c * 3..c * 3 + 3]);
+            let p = made().flat_map(|own| connection.phases.iter().map(move |p| own[*p])).collect();
+            // An inverter that makes nothing, at night or without a new system, is off.
+            let on: Vec<bool> = made().map(|own| own.iter().sum::<f64>() > 0.0).collect();
+            let sn = rated.zip(&on).map(|(kva, on)| if *on { kva * 1e3 } else { f64::NAN }).collect();
+            batch = batch.generator(Profile::new(id).status(on).p_w(p).sn_va(sn));
+        }
     }
     if study.medium_voltage.is_some() {
         let steps = || drawn.iter().flat_map(|d| d.moments.iter().map(|(_, step)| *step));
@@ -449,7 +506,7 @@ pub(crate) fn judge(
             };
             for (_, step) in future.moments.iter().filter(|(of, _)| *of == y) {
                 if solved.ok(k) {
-                    rows.read(street, study, &solved, k, Moment::at(*step), &mut finding);
+                    rows.read(street, study, k, Moment::at(*step), &mut finding);
                 } else {
                     finding.broken = vec![Limit::NoSolution];
                 }
@@ -470,45 +527,57 @@ pub(crate) fn judge(
     Ok(findings)
 }
 
-/// Which result rows are judged.
+/// Which result rows are judged, and the batch's voltages and loadings, read once.
 struct Rows {
     /// (row of the phase, node, phase).
     voltages: Vec<(usize, Id, Terminal)>,
     /// Phase to neutral in per unit, as EN 50160:2010 §4.2 judges four-wire grids, scenario-major.
     voltage: Vec<f64>,
+    /// Whether a row has supply, scenario-major.
+    energized: Vec<bool>,
+    /// Every row's node and terminal.
+    layout: Vec<(Id, Terminal)>,
     width: usize,
+    loadings: gridflow::BatchLoadings,
 }
 
 impl Rows {
     fn of(street: &Street, solved: &BatchSolution) -> Rows {
-        let nodes = solved.nodes();
-        let voltages = (0..nodes.rows())
-            .filter(|r| nodes.terminal[*r] != Terminal::N && street.judged.contains(&nodes.node[*r]))
-            .map(|r| (r, nodes.node[r], nodes.terminal[r]))
+        let found = solved.voltages();
+        let layout: Vec<_> = found.node.iter().copied().zip(found.terminal.iter().copied()).collect();
+        let voltages = (layout.iter().enumerate())
+            .filter(|(_, (node, terminal))| *terminal != Terminal::N && street.judged.contains(node))
+            .map(|(r, (node, terminal))| (r, *node, *terminal))
             .collect();
-        Rows { voltages, width: nodes.rows(), voltage: nodes.u_neutral_pu() }
+        Rows {
+            voltages,
+            width: layout.len(),
+            layout,
+            voltage: found.u_neutral_pu,
+            energized: found.energized,
+            loadings: solved.loadings(),
+        }
     }
 
-    /// Every voltage of one scenario that is judged: node, phase, value.
-    fn values<'a>(&'a self, voltage: &'a [f64]) -> impl Iterator<Item = (Id, Terminal, f64)> + 'a {
-        self.voltages.iter().filter_map(|(row, node, phase)| {
-            let value = voltage[*row];
-            // A node without supply has no voltage to judge; homes there were refused before.
-            (!value.is_nan() && value != 0.0).then_some((*node, *phase, value))
-        })
+    /// Every voltage of scenario `k` that is judged: node, phase, value.
+    fn values(&self, k: usize) -> impl Iterator<Item = (Id, Terminal, f64)> + '_ {
+        let at = k * self.width;
+        // A node without supply has no voltage to judge; homes there were refused before.
+        (self.voltages.iter().filter(move |(row, _, _)| self.energized[at + row]))
+            .map(move |(row, node, phase)| (*node, *phase, self.voltage[at + row]))
     }
 
-    fn read(
-        &self,
-        street: &Street,
-        study: &Study,
-        solved: &BatchSolution,
-        k: usize,
-        at: Moment,
-        finding: &mut Finding,
-    ) {
-        let voltage = &self.voltage[k * self.width..(k + 1) * self.width];
-        for (node, phase, value) in self.values(voltage) {
+    /// Every branch loading of scenario `k` that is judged: a second cable carries the same
+    /// current as the one beside it, and a link or an unrated line has none.
+    fn loadings<'a>(&'a self, street: &'a Street, k: usize) -> impl Iterator<Item = (Id, f64)> + 'a {
+        let branches = self.loadings.rows();
+        let loading = &self.loadings.loading[k * branches..(k + 1) * branches];
+        (self.loadings.id.iter().copied().zip(loading.iter().copied()))
+            .filter(move |(branch, value)| !street.twins.contains(branch) && value.is_finite())
+    }
+
+    fn read(&self, street: &Street, study: &Study, k: usize, at: Moment, finding: &mut Finding) {
+        for (node, phase, value) in self.values(k) {
             let reading = Reading { value, element: node, phase: Some(phase), at };
             if finding.lowest.is_none_or(|r| value < r.value) {
                 finding.lowest = Some(reading);
@@ -520,19 +589,15 @@ impl Rows {
                 finding.feeders.extend(street.feeder.get(&node));
             }
         }
-        let flows = solved.flows();
-        let branches = flows.branch_id.len();
-        for (branch, value) in flows.branch_id.iter().zip(&flows.loading[k * branches..(k + 1) * branches]) {
-            // A second cable carries the same current as the one beside it.
-            let known = !street.twins.contains(branch);
-            let limit = allowed(&street.model, study, *branch);
+        for (branch, value) in self.loadings(street, k) {
+            let limit = allowed(&street.model, study, branch);
             // The loading nearest its limit, or furthest beyond it, is the one to report.
-            let nearer = |r: Reading| *value / limit > r.value / allowed(&street.model, study, r.element);
-            if known && value.is_finite() && finding.loading.is_none_or(nearer) {
-                finding.loading = Some(Reading { value: *value, element: *branch, phase: None, at });
+            let nearer = |r: Reading| value / limit > r.value / allowed(&street.model, study, r.element);
+            if finding.loading.is_none_or(nearer) {
+                finding.loading = Some(Reading { value, element: branch, phase: None, at });
             }
-            if known && value.is_finite() && *value > limit + SLACK {
-                finding.feeders.extend(street.lines.get(branch));
+            if value > limit + SLACK {
+                finding.feeders.extend(street.lines.get(&branch));
             }
         }
     }
@@ -584,6 +649,15 @@ pub(crate) fn snapshot(
                 on_phases(&connection.phases, own, 1),
             );
         }
+        let made = drawn.solar.get(row * width + c * 3..row * width + c * 3 + 3).unwrap_or(&[0.0; 3]);
+        if let Some(id) = street.inverters[c].filter(|_| made.iter().sum::<f64>() > 0.0) {
+            let kva = drawn.rated[row * street.connections.len() + c];
+            let p = connection.phases.iter().map(|p| made[*p]).collect();
+            let inverter = crate::street::inverter(connection, id, study, kva);
+            model
+                .generators
+                .push(gridflow::model::Load { p: gridflow::model::PowerSpec::PerPhase(p), ..inverter });
+        }
     }
     Some(model)
 }
@@ -600,7 +674,7 @@ pub(crate) fn voltages(
     let grid = Grid::new(snapshot(street, study, future, year, at)?).ok()?;
     let solved = grid.solve_batch(Batch::new(1), &options(Some(1))).ok().filter(|s| s.ok(0))?;
     let rows = Rows::of(street, &solved);
-    Some(rows.values(&rows.voltage).collect())
+    Some(rows.values(0).collect())
 }
 
 /// EN 50160:2010 §4.2.2.2: 95 % of a week's 10-minute means within ±10 % of the rated voltage, all
@@ -650,13 +724,13 @@ pub(crate) fn measure(
     let drawn = draw(street, study, future, Steps::Year(y));
     let solved = solve(street, &street.grid, study, std::slice::from_ref(&drawn), threads)?;
     let rows = Rows::of(street, &solved);
-    let nodes = solved.nodes();
-    let neutrals: Vec<usize> = (0..nodes.rows())
-        .filter(|r| nodes.terminal[*r] == Terminal::N && street.judged.contains(&nodes.node[*r]))
+    let neutrals: Vec<usize> = (rows.layout.iter().enumerate())
+        .filter(|(_, (node, terminal))| *terminal == Terminal::N && street.judged.contains(node))
+        .map(|(r, _)| r)
         .collect();
+    // The neutral's voltage against earth needs the phasors, which only a four-wire street has.
+    let nodes = (!neutrals.is_empty()).then(|| solved.nodes());
     let mut neutral_v: f64 = 0.0;
-    let flows = solved.flows();
-    let branches = flows.branch_id.len();
     let all = [Limit::LowVoltage, Limit::HighVoltage, Limit::Overload, Limit::NoSolution];
     let mut broken = vec![[false; 4]; STEPS];
     // Values within the norm's band, per judged row and season.
@@ -669,15 +743,15 @@ pub(crate) fn measure(
             outside = true;
             continue;
         }
-        let voltage = &rows.voltage[k * rows.width..(k + 1) * rows.width];
-        for row in &neutrals {
+        let at = k * rows.width;
+        for (nodes, row) in nodes.iter().flat_map(|nodes| neutrals.iter().map(move |row| (nodes, row))) {
             // norm_sqr().sqrt(): the same bits on every platform.
-            neutral_v = neutral_v.max(nodes.voltage[k * rows.width + row].norm_sqr().sqrt());
+            neutral_v = neutral_v.max(nodes.voltage[at + row].norm_sqr().sqrt());
         }
         for (count, (row, _, _)) in within.iter_mut().zip(&rows.voltages) {
-            let value = voltage[*row];
+            let value = rows.voltage[at + row];
             // A node without supply has no voltage to judge, as in a finding.
-            if value.is_nan() || value == 0.0 {
+            if !rows.energized[at + row] {
                 count[season] += 1;
                 continue;
             }
@@ -686,12 +760,9 @@ pub(crate) fn measure(
             count[season] += u32::from((EN_50160[1] - SLACK..=EN_50160[2] + SLACK).contains(&value));
             outside |= !(EN_50160[0] - SLACK..=EN_50160[2] + SLACK).contains(&value);
         }
-        let loading = &flows.loading[k * branches..(k + 1) * branches];
-        broken[*step][2] = flows.branch_id.iter().zip(loading).any(|(branch, value)| {
-            !street.twins.contains(branch)
-                && value.is_finite()
-                && *value > allowed(&street.model, study, *branch) + SLACK
-        });
+        broken[*step][2] = rows
+            .loadings(street, k)
+            .any(|(branch, value)| value > allowed(&street.model, study, branch) + SLACK);
     }
     let seasons = [COLD_DAYS * DAY, DAY].map(|steps| steps as f64);
     let share = within.iter().flat_map(|c| [f64::from(c[0]) / seasons[0], f64::from(c[1]) / seasons[1]]);

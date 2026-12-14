@@ -104,7 +104,7 @@ limit_14a = true
 | `growth.heat_pump`, `.car`, `.solar` | How a device spreads, see below |
 | `tariff` | Cars that wait for a cheap window, see below. Optional |
 | `feed_in` | A cap on what new solar systems feed in, see below. Optional, no cap |
-| `reactive` | The reactive power new solar systems draw, cos φ(P), see below. Optional, none |
+| `reactive` | The reactive power new solar systems draw, Q(U) or cos φ(P), see below. Optional, none |
 | `fix` | What could be done, up to eight times |
 | `prices` | What cable and transformers cost, see below. Optional |
 | `decision` | What you decided to do, see below. Optional |
@@ -198,26 +198,37 @@ keeps the study's `years`, and without them the cap lasts for good. It is taken 
 
 ### Reactive power
 
-A solar inverter that draws reactive power while it feeds in lowers the voltage it raises. VDE-AR-N 4105
-asks new systems for it, and the operator chooses how; most use the standard characteristic cos φ(P). Without
-this section, solar systems draw none, and the answer says so among its assumptions. State it:
+A solar inverter that draws reactive power while it feeds in lowers the voltage it raises. VDE-AR-N 4105:2026-03
+§5.7.2.4 gives two characteristics. New systems leave the factory with Q(U); the operator may ask for cos φ(P)
+instead. Without this section, solar systems draw none, and the answer says so among its assumptions. State it:
 
 ```toml
 [reactive]
-solar = 0.95         # cos φ at rated power: 0.95 up to 4.6 kVA, 0.9 above
-source = "TAB 2025"
-date = "2025-04"
+curve = "q_u"        # q_u from the voltage, cos_phi_p from what the system makes
+solar = 0.9          # cos φ at rated power: 0.95 up to 4.6 kVA, 0.9 above
+source = "VDE-AR-N 4105:2026-03"
+date = "2026-03"
 ```
 
 | Field | Meaning |
 |---|---|
-| `solar` | cos φ of a new system at rated power, under-excited, 0.8 to 1 |
+| `curve` | `q_u` or `cos_phi_p` |
+| `solar` | cos φ of a new system at rated power, under-excited, 0.8 to 1: the end of either characteristic |
 | `source`, `date` | Where the characteristic comes from, such as the operator's technical connection rules, and its month |
 
-A system draws nothing up to half its rated power; above it, cos φ falls in a straight line to the value given
-at rated power. What it makes counts after a cap from `[feed_in]`. It applies to systems that arrive in the
-years examined; those in the grid file or in a home today draw none. The report has a slider for it, also
-when the study states none. It is taken over with `like`.
+**Q(U)** follows the voltage at the connection, the mean of its phases. It draws nothing from 0.97 to 1.03 of
+the rated voltage, then more in a straight line up to the reactive power of `solar` at rated power from 1.07 on.
+Below 0.97 it gives reactive power instead. A system acts on it only while it makes power, so the cold evenings
+are not touched. Each connection's new systems are calculated as one inverter of their summed rated power.
+
+**cos φ(P)** follows what the system makes. It draws nothing up to half the rated power; above that, cos φ falls
+in a straight line to `solar` at rated power. What it makes counts after a cap from `[feed_in]`.
+
+Q(U) does nothing in the dead band, and little just above it: at 104 % it draws a quarter of what it can. On a
+street whose band ends there it barely helps, while cos φ(P) draws at every sunny hour
+([what the demonstration shows](@/docs/model.md#what-breaks)). Either applies to systems that arrive in the
+years examined; those in the grid file or in a home today draw none. The report lets you choose the
+characteristic and set its cos φ, also when the study states none. It is taken over with `like`.
 
 ### Tariff
 

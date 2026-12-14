@@ -26,9 +26,10 @@ const cards = years.map(({ year, broken, futures }, index) => {
     future = end;
   }
   const bad = dots.bad && `<path class="bad" d="${dots.bad}"/><path class="hole" d="${dots.bad}"/>`;
-  return `<li><b>${year}</b><svg viewBox="0 0 80 80" aria-hidden="true">${dots.ok && `<path class="ok" d="${dots.ok}"/>`}${bad}</svg><span>${Math.round((broken / futures) * 100)} % break</span></li>`;
+  return `<li><b>${year}</b><svg viewBox="0 0 80 80" aria-hidden="true">${dots.ok && `<path class="ok" d="${dots.ok}"/>`}${bad}</svg><span>${Math.round((broken / futures) * 100)} % {{ trans(key="break", lang=lang) }}</span></li>`;
 });
-const caption = "The invented Musterstraße. Every dot is one possible future, in the same place each year: filled if the street holds, a ring if a limit breaks.";
+// The words come from the site's translations, so the partial serves English and German.
+const caption = '{{ trans(key="dots", lang=lang) }}';
 writeFileSync(`${site}/templates/partials/dots.html`, `<figure class="dots"><ol>${cards.join("\n")}</ol><figcaption>${caption}</figcaption></figure>\n`);
 
 const browser = await chromium.launch({ channel: "chrome" });
@@ -100,6 +101,6 @@ rmSync(folder, { recursive: true, force: true });
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: "light" });
 await page.setContent(`<style>${readFileSync(`${site}/static/style.css`, "utf8")}
   body { padding: 56px 64px; height: 630px } h1 { font-size: 68px; margin: 0 0 12px; max-width: none } p { font-size: 27px; margin: 0; color: var(--dim) } .dots { margin-top: 44px } .dots figcaption { display: none } .dots b { font-size: 24px } .dots span { font-size: 20px }
-</style><h1>Until when does this street hold?</h1><p>gridplan · open-source planning for low-voltage grids</p><figure class="dots"><ol>${cards.join("")}</ol></figure>`);
+</style><h1>Until when does this street hold?</h1><p>gridplan · open-source planning for low-voltage grids</p><figure class="dots"><ol>${cards.join("").replaceAll('{{ trans(key="break", lang=lang) }}', "break")}</ol></figure>`);
 await page.screenshot({ path: `${site}/static/og.png` });
 await browser.close();

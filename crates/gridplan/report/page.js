@@ -486,7 +486,7 @@ async function calculate(study) {
 
 // ---------------------------------------------------------------- what can be changed
 
-const asked = { accept: 0, seed: 0, waits: 0, feed: 1, cos: 1, shares: /** @type {Record<string, number>} */ ({}) };
+const asked = { accept: 0, seed: 0, waits: 0, feed: 1, cos: 1, curve: "q_u", shares: /** @type {Record<string, number>} */ ({}) };
 let waiting = 0;
 
 /** A growth that ends at another share: its start stays, the rise is stretched or shortened. */
@@ -507,8 +507,9 @@ function wanted() {
   // A cap asked here, not in the file, says so as its source.
   const feed = cap ? { feed_in: asked.feed === cap.solar ? cap : { ...cap, solar: asked.feed } }
     : asked.feed < 1 ? { feed_in: { solar: asked.feed, source: "Was wäre, wenn im Bericht", date: new Date().toISOString().slice(0, 7) } } : {};
-  const cos = reactive ? { reactive: asked.cos === reactive.solar ? reactive : { ...reactive, solar: asked.cos } }
-    : asked.cos < 1 ? { reactive: { solar: asked.cos, source: "Was wäre, wenn im Bericht", date: new Date().toISOString().slice(0, 7) } } : {};
+  const same = reactive && asked.cos === reactive.solar && asked.curve === reactive.curve;
+  const cos = reactive ? { reactive: same ? reactive : { ...reactive, curve: asked.curve, solar: asked.cos } }
+    : asked.cos < 1 ? { reactive: { curve: asked.curve, solar: asked.cos, source: "Was wäre, wenn im Bericht", date: new Date().toISOString().slice(0, 7) } } : {};
   return { ...stored.study, accept: asked.accept, seed: asked.seed, growth, ...(tariff && { tariff: { ...tariff, share: asked.waits } }), ...feed, ...cos };
 }
 
@@ -556,8 +557,15 @@ function controls() {
   if (study.feed_in || points(study.growth.solar).some(([, share]) => share > 0))
     list.push(slider("feed", "Neue PV speist höchstens", [0, 100, 5], asked.feed, percent, (v) => { asked.feed = v; }));
   asked.cos = study.reactive?.solar ?? 1;
-  if (study.reactive || points(study.growth.solar).some(([, share]) => share > 0))
+  // Without a stated characteristic, the one new systems leave the factory with (VDE-AR-N 4105:2026).
+  asked.curve = study.reactive?.curve ?? "q_u";
+  if (study.reactive || points(study.growth.solar).some(([, share]) => share > 0)) {
+    const curve = el("select", { id: "curve" }, ...Object.entries(CURVES).map(([key, name]) => el("option", { value: key }, name)));
+    curve.value = asked.curve;
+    curve.addEventListener("change", () => { asked.curve = curve.value; ask(); });
+    list.push(el("div", {}, el("label", { for: "curve" }, "Blindleistung neuer PV nach"), curve));
     list.push(slider("cos", "cos φ neuer PV bei Nennleistung", [80, 100, 1], asked.cos, cosine, (v) => { asked.cos = v; }));
+  }
   list.push(slider("accept", "Zukünfte, die reißen dürfen", [1, 50, 1], study.accept, short, (v) => { asked.accept = v; }));
   const dice = el("button", { type: "button", id: "dice" }, "Andere Zukünfte ziehen");
   dice.addEventListener("click", () => { asked.seed += 1; ask(); });
@@ -578,6 +586,8 @@ function changes() {
   const cosBefore = stored.study.reactive?.solar ?? 1;
   const cosNow = now.reactive?.solar ?? 1;
   if (cosNow !== cosBefore) list.push(`neue Solaranlagen bei Nennleistung mit cos φ ${cosine(cosNow)} statt ${cosine(cosBefore)}`);
+  if (stored.study.reactive && now.reactive && now.reactive.curve !== stored.study.reactive.curve)
+    list.push(`Blindleistung nach ${CURVES[now.reactive.curve]} statt ${CURVES[stored.study.reactive.curve]}`);
   if (now.accept !== stored.study.accept) list.push(`Risiko ${short(now.accept)} statt ${short(stored.study.accept)}`);
   if (now.seed !== stored.study.seed) list.push(`andere Ziehungen (Startwert ${now.seed})`);
   $("changed").hidden = $("file-lines").hidden = !list.length;
@@ -591,7 +601,7 @@ function changes() {
     if (!own) lines.push('source = ""', 'date = ""');
   }
   if (now.reactive) {
-    lines.push("", "[reactive]", `solar = ${Number.isInteger(now.reactive.solar) ? now.reactive.solar.toFixed(1) : now.reactive.solar}`);
+    lines.push("", "[reactive]", `curve = "${now.reactive.curve}"`, `solar = ${Number.isInteger(now.reactive.solar) ? now.reactive.solar.toFixed(1) : now.reactive.solar}`);
     if (!stored.study.reactive) lines.push('source = ""', 'date = ""');
   }
   if (now.tariff) lines.push("", "[tariff]", `share = ${Number.isInteger(now.tariff.share) ? now.tariff.share.toFixed(1) : now.tariff.share}`);

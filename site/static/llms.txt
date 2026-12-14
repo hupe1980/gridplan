@@ -17,6 +17,7 @@
 - Status: experimental. It has not been compared with the measured voltage of a real street, and a rising neutral is seen only where a study states the earthing at a home (`[earthing]`, four-wire).
 - How long: for the first year that breaks, 20 broken futures are calculated at every 10-minute step: how long a limit stays broken, and EN 50160's weekly test.
 - Scenarios: a share of cars that waits for a cheap tariff window and starts together, beside charging on arrival.
+- Rules a study can state: a feed-in cap for new solar (§ 9 EEG 2027, for some years or for good), their reactive power by Q(U) or cos φ(P) (VDE-AR-N 4105:2026-03), § 14a EnWG control as a fix.
 
 ## Documentation
 
@@ -27,7 +28,7 @@
 - [The report](https://hupe1980.github.io/gridplan/docs/report/): how to read it and send it on
 - [gridpland](https://hupe1980.github.io/gridplan/docs/service/): the service for a team, its REST and MCP interface, access
 - [Command line](https://hupe1980.github.io/gridplan/docs/cli/): commands, exit codes, use from Rust
-- [Background](https://hupe1980.github.io/gridplan/docs/background/): voltage, loading, phases, § 14a and § 14d EnWG, glossary
+- [Background](https://hupe1980.github.io/gridplan/docs/background/): voltage, loading, phases, § 14a and § 14d EnWG, § 9 EEG, VDE-AR-N 4105, § 19 NAV, glossary
 - [How it calculates](https://hupe1980.github.io/gridplan/docs/model/): futures, days, verdict, how long it lasts, tariffs, assumptions
 - [How it was checked](https://hupe1980.github.io/gridplan/docs/checks/): status, measured homes, SimBench, hand calculation, what is not checked
 

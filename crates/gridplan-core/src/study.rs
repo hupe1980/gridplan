@@ -133,18 +133,33 @@ pub struct FeedIn {
     pub date: String,
 }
 
-/// The reactive power new solar systems draw by the cos φ(P) characteristic of VDE-AR-N 4105: none up
-/// to half their rated power, then more in a straight line to the stated cos φ at rated power. It
-/// lowers the voltage they raise.
+/// The reactive power new solar systems draw, by a characteristic of VDE-AR-N 4105:2026-03
+/// §5.7.2.4. It lowers the voltage they raise.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Reactive {
-    /// cos φ at rated power, under-excited, 0.8 to 1: 0.95 for systems up to 4.6 kVA, 0.9 above.
+    /// The characteristic.
+    pub curve: Curve,
+    /// cos φ at the end of the characteristic, under-excited, 0.8 to 1: 0.95 for systems up to
+    /// 4.6 kVA, 0.9 above.
     pub solar: f64,
     /// Where the characteristic comes from, such as the operator's technical connection rules.
     pub source: String,
     /// When it was set, `YYYY-MM`.
     pub date: String,
+}
+
+/// How a new solar system sets its reactive power (VDE-AR-N 4105:2026-03 §5.7.2.4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Curve {
+    /// From what it makes: none up to half its rated power, then a straight line to the stated
+    /// cos φ at rated power.
+    CosPhiP,
+    /// From the voltage at its connection, the setting a system leaves the factory with: none
+    /// from 0.97 to 1.03 of the rated voltage, then a straight line to the reactive power of the
+    /// stated cos φ at rated power, drawn at 1.07 and above, given at 0.93 and below.
+    QU,
 }
 
 /// What stands behind the loads of the grid. Every load is one home unless stated here.
@@ -692,8 +707,8 @@ fn reactive_problems(reactive: &Reactive, wrong: &mut impl FnMut(&str, Text)) {
         wrong(
             "reactive.solar",
             Text::new(
-                "give the cos φ of a new solar system at rated power, 0.8 to 1, such as 0.95",
-                "Gib den cos φ einer neuen Solaranlage bei Nennleistung an, 0.8 bis 1, etwa 0.95.",
+                "give the cos φ at the end of the characteristic, 0.8 to 1, such as 0.9",
+                "Gib den cos φ am Ende der Kennlinie an, 0.8 bis 1, etwa 0.9.",
             ),
         );
     }

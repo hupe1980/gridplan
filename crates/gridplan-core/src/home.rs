@@ -204,21 +204,33 @@ pub(crate) const FEED_FULL: Assumption = Assumption {
 /// Solar systems that draw no reactive power.
 pub(crate) const REACTIVE_NONE: Assumption = Assumption {
     text: Words {
-        en: "Solar systems draw no reactive power, cos φ 1. The cos φ(P) of VDE-AR-N 4105 that new systems follow where the operator asks for it is stated with [reactive].",
-        de: "Solaranlagen beziehen keine Blindleistung, cos φ 1. Das cos φ(P) der VDE-AR-N 4105, dem neue Anlagen folgen, wo der Netzbetreiber es verlangt, gehört unter [reactive].",
+        en: "Solar systems draw no reactive power, cos φ 1. The Q(U) characteristic new systems leave the factory with under VDE-AR-N 4105:2026, or the cos φ(P) an operator asks for instead, is stated with [reactive].",
+        de: "Solaranlagen beziehen keine Blindleistung, cos φ 1. Die Kennlinie Q(U), mit der neue Anlagen nach VDE-AR-N 4105:2026 ausgeliefert werden, oder das cos φ(P), das ein Netzbetreiber stattdessen verlangt, gehört unter [reactive].",
     },
     source: OWN,
 };
 
-/// New solar systems that draw reactive power.
+/// New solar systems that draw reactive power by cos φ(P).
 pub(crate) const REACTIVE: Assumption = Assumption {
     text: Words {
         en: "New solar systems draw reactive power by cos φ(P): none up to half their rated power, then more in a straight line to the stated cos φ at rated power, from what they make after a cap. Systems in the grid file or in a home today draw none.",
         de: "Neue Solaranlagen beziehen Blindleistung nach cos φ(P): keine bis zur halben Nennleistung, dann in gerader Linie mehr bis zum angegebenen cos φ bei Nennleistung, aus dem, was sie nach einer Grenze erzeugen. Anlagen aus der Netzdatei oder heute schon in einem Haus beziehen keine.",
     },
     source: Words {
-        en: "VDE-AR-N 4105:2018-11, standard cos φ(P) characteristic",
-        de: "VDE-AR-N 4105:2018-11, Standardkennlinie cos φ(P)",
+        en: "VDE-AR-N 4105:2026-03 §5.7.2.4, cos φ(P) characteristic",
+        de: "VDE-AR-N 4105:2026-03 §5.7.2.4, Kennlinie cos φ(P)",
+    },
+};
+
+/// New solar systems that set their reactive power by Q(U).
+pub(crate) const REACTIVE_Q_U: Assumption = Assumption {
+    text: Words {
+        en: "New solar systems set their reactive power by the voltage at their connection, the mean of its phases, Q(U): none from 0.97 to 1.03 of the rated voltage, then in a straight line to the reactive power of the stated cos φ at rated power, drawn at 1.07 and above, given at 0.93 and below, at once, while they make power. A connection's new systems act as one inverter of their summed rated power, sharing the reactive power equally among its phases; rated power in kVA is taken as that in kW. Systems in the grid file or in a home today draw none.",
+        de: "Neue Solaranlagen stellen ihre Blindleistung nach der Spannung an ihrem Anschluss ein, dem Mittel seiner Außenleiter, Q(U): keine von 0,97 bis 1,03 der Nennspannung, dann in gerader Linie bis zur Blindleistung des angegebenen cos φ bei Nennleistung, bezogen ab 1,07, abgegeben bis 0,93, sofort, solange sie Leistung erzeugen. Die neuen Anlagen eines Anschlusses wirken wie ein Wechselrichter ihrer summierten Nennleistung, der die Blindleistung gleich auf seine Außenleiter verteilt; die Nennleistung in kVA gilt als die in kW. Anlagen aus der Netzdatei oder heute schon in einem Haus beziehen keine.",
+    },
+    source: Words {
+        en: "VDE-AR-N 4105:2026-03 §5.7.2.4, Fig. 7, Q(U) characteristic",
+        de: "VDE-AR-N 4105:2026-03 §5.7.2.4, Bild 7, Kennlinie Q(U)",
     },
 };
 

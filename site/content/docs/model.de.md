@@ -50,8 +50,11 @@ In der Vorführung entscheidet der kalte Abend; eine Grenze für die Einspeisung
 nichts. Wo der klare Tag entscheidet, schon. Endet das Spannungsband bei 104 % statt 110 %, reißt die
 Vorführung 2030 durch Solaranlagen am Mittag. [`[feed_in]`](@/docs/study.de.md#feed-in) bei 50 % der
 Nennleistung senkt 2035 von 68 % auf 46 % der Zukünfte und die längste Zeit über dem Band von 7 h 10 min auf
-50 min. [`[reactive]`](@/docs/study.de.md#reactive-power) mit cos φ 0,9 bewirkt mehr: Die Straße hält dann bis
-2030, aber knapp; 2035 reißen 385 von 1.000 Zukünften, und wieder entscheidet der kalte Abend.
+50 min. [`[reactive]`](@/docs/study.de.md#reactive-power) mit cos φ(P) bei cos φ 0,9 bewirkt mehr: Die Straße hält dann
+bis 2030, aber knapp; 2035 reißen 385 von 1.000 Zukünften, und wieder entscheidet der kalte Abend. Q(U), die
+Werkseinstellung, mit demselben cos φ am Ende, ändert in keinem Jahr die Zahl: Es beginnt bei 1,03 der
+Nennspannung und bezieht bei 1,04 ein Viertel dessen, was es kann; es kürzt nur die längste Zeit über dem Band,
+auf 6 h 30 min.
 
 ## Wie lange es dauert {#how-long-it-lasts}
 
@@ -165,7 +168,7 @@ Jeder Bericht nennt alle Annahmen. Diese zählen am meisten:
 | Mit `[earthing]` ist die Straße vieradrig, TN-C-S: ein Neutralleiter in jedem Kabel nach Carsons Gleichungen über Erde von 100 Ω·m, wenn nichts anderes angegeben ist, geerdet am Trafo (fest, wenn nichts anderes angegeben ist) und an jedem Haus, nicht an Kabelverteilern. Spannungen werden gegen ihn bewertet, wie es die EN 50160 tut | IEC 60364-1; Carson 1926 |
 | Ein E-Auto, das auf einen Tarif wartet, beginnt, wenn sein Fenster öffnet; Wärmepumpen folgen ihm nicht | Hein et al. 2026; eigene Annahme von gridplan |
 | Ohne `[feed_in]` speisen Solaranlagen alles ein, was der Haushalt nicht selbst braucht. Mit ihm werden neue Anlagen an ihrem Anschluss begrenzt, dauerhaft oder für die angegebenen Jahre nach ihrem Kommen; Anlagen aus der Netzdatei oder heute schon in einem Haus nicht | § 9 EEG 2027, Begrenzung am Netzverknüpfungspunkt; [angeben](@/docs/study.de.md#feed-in) |
-| Ohne `[reactive]` beziehen Solaranlagen keine Blindleistung. Mit ihm folgen neue Anlagen cos φ(P): cos φ 1 bis zur halben Nennleistung, dann in gerader Linie bis zum angegebenen cos φ bei Nennleistung, aus dem, was sie nach einer Begrenzung erzeugen | VDE-AR-N 4105:2018-11, Standardkennlinie; [angeben](@/docs/study.de.md#reactive-power) |
+| Ohne `[reactive]` beziehen Solaranlagen keine Blindleistung. Mit ihm folgen neue Anlagen Q(U) nach der mittleren Spannung der Außenleiter ihres Anschlusses, solange sie Leistung erzeugen, die eines Anschlusses als ein Wechselrichter, oder cos φ(P) nach dem, was sie nach einer Begrenzung erzeugen | VDE-AR-N 4105:2026-03 §5.7.2.4; [angeben](@/docs/study.de.md#reactive-power) |
 
 Zwei Grenzen der Werte für Wärmepumpen: Die gemessenen nutzen Wasser von 10 bis 12 °C, und eine mit Außenluft
 zieht für dieselbe Wärme mehr. Die gemessenen Winter waren mild. Planst du Luft-Wärmepumpen in älteren Häusern,

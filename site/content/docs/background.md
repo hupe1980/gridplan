@@ -1,6 +1,6 @@
 +++
 title = "Background"
-description = "Why a street breaks: voltage, loading, phases and the neutral, simultaneity, § 14a EnWG and § 9 EEG. With a glossary in English and German."
+description = "Why a street breaks: voltage, loading, phases and the neutral, simultaneity, § 14a EnWG, § 9 EEG and VDE-AR-N 4105. With an English–German glossary."
 weight = 8
 [extra]
 group = "Understand"
@@ -67,6 +67,15 @@ lowers the voltage rise at noon; it does nothing for the cold evening.
 gridplan caps only what a study states under `[feed_in]`: `solar` is the share of the rated power, and the
 optional `years` how long a new system stays capped after it arrives. Systems there today are not capped.
 [Feed-in](@/docs/study.md#feed-in)
+
+## VDE-AR-N 4105
+
+The technical rule for generators on low voltage. Its 2026-03 edition (§5.7.2.4) has new inverters leave the
+factory with the Q(U) characteristic: no reactive power from 0.97 to 1.03 of the rated voltage, then drawn in a
+straight line up to the limit at 1.07, given below 0.97. The operator may set cos φ(P) instead, which draws from
+half the rated power up. Systems up to 4.6 kVA reach cos φ 0.95, larger ones 0.9. Q(U) acts only where the
+voltage is already high; cos φ(P) at every sunny hour, which costs losses but lowers the noon rise more.
+[Reactive power](@/docs/study.md#reactive-power)
 
 ## § 19 NAV
 

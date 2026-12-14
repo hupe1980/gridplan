@@ -53,6 +53,9 @@ pub struct Street {
     pub(crate) watches: Vec<Watch>,
     /// The busbar of a regulated transformer.
     pub(crate) busbar: Option<Busbar>,
+    /// The generator that stands for the new solar systems of each connection, when they set
+    /// their reactive power by Q(U); `None` for a solar system of the grid file.
+    pub(crate) inverters: Vec<Option<Id>>,
 }
 
 impl Street {
@@ -160,7 +163,8 @@ impl Street {
             model.nodes.iter().filter(|n| n.u_rated.0 < LOW_VOLTAGE_V).map(|n| n.id).collect();
 
         let connections = crate::connect::connections(&model, study, &judged, &net.supplied)?;
-        let used = used(&model, &connections);
+        let inverters = inverters(&model, &connections, study);
+        let used = used(&model, &connections, &inverters, study);
         let grid = Grid::new(used.clone()).map_err(|e| refused(&e))?;
         // Without loads the power flow always has a solution, so what fails here is missing data.
         let empty = Grid::new(Model { loads: Vec::new(), ..used.clone() });
@@ -201,6 +205,7 @@ impl Street {
             fixed: Vec::new(),
             watches,
             busbar,
+            inverters,
         })
     }
 
@@ -229,8 +234,9 @@ impl Street {
     }
 }
 
-/// The grid as it is calculated: solar systems are loads whose power changes and is negative.
-fn used(model: &Model, connections: &[Connection]) -> Model {
+/// The grid as it is calculated: solar systems are loads whose power changes and is negative, and
+/// new ones that set their reactive power by Q(U) are generators, switched on where there are any.
+fn used(model: &Model, connections: &[Connection], inverters: &[Option<Id>], study: &Study) -> Model {
     let mut used = model.clone();
     let is_roof = |id: Id| connections.iter().any(|c| c.load == id && c.roof.is_some());
     let (roofs, others) = used.generators.into_iter().partition(|g| is_roof(g.id));
@@ -239,7 +245,39 @@ fn used(model: &Model, connections: &[Connection]) -> Model {
     used.loads.extend(
         roofs.iter().map(|g| with_power(g, vec![0.0; phases_of(g).len()], vec![0.0; phases_of(g).len()])),
     );
+    let ids = connections.iter().zip(inverters).filter_map(|(c, id)| Some((c, (*id)?)));
+    used.generators.extend(ids.map(|(c, id)| inverter(c, id, study, 1.0)));
     used
+}
+
+/// An id for the inverter of every home connection when new solar systems follow Q(U): after
+/// every element of the grid.
+fn inverters(model: &Model, connections: &[Connection], study: &Study) -> Vec<Option<Id>> {
+    let q_u = study.reactive.as_ref().is_some_and(|r| r.curve == crate::study::Curve::QU);
+    let mut next = crate::fix::highest_id(model);
+    let mut id = || {
+        next += 1;
+        next
+    };
+    connections.iter().map(|c| (q_u && c.roof.is_none()).then(&mut id)).collect()
+}
+
+/// The new solar systems of a connection as one generator with the Q(U) characteristic of
+/// VDE-AR-N 4105:2026-03 §5.7.2.4, Fig. 7, with `kva` rated: its reactive power at either end is
+/// that of the study's cos φ at rated power. Its active power is set per moment.
+pub(crate) fn inverter(connection: &Connection, id: Id, study: &Study, kva: f64) -> Load {
+    let cos = study.reactive.as_ref().map_or(1.0, |r| r.solar);
+    let sn = kva * 1e3;
+    let phases: Vec<gridflow::Terminal> =
+        connection.phases.iter().map(|p| crate::connect::TERMINALS[*p]).collect();
+    let control = gridflow::model::Control::Vde4105Qu {
+        // A cos φ of 1 still needs a limit above 0; it stays negligible.
+        q_max_var: sn * (1.0 - cos * cos).sqrt().max(1e-6),
+        watt_priority: false,
+    };
+    Load::new(id, connection.node, gridflow::units::Watts(0.0), gridflow::units::Vars(0.0))
+        .on(&phases)
+        .controlled(gridflow::units::VoltAmperes(sn), control)
 }
 
 /// The street four-wire if the study states its earthing: every low-voltage cable with a neutral of

@@ -430,7 +430,7 @@ fn way(model: &Model, node: Id) -> Option<Vec<(Id, &Line)>> {
 }
 
 /// The highest id in use; ids are unique across all elements of a grid.
-fn highest_id(model: &Model) -> Id {
+pub(crate) fn highest_id(model: &Model) -> Id {
     let nodes = model.nodes.iter().map(|e| e.id);
     let branches = model.lines.iter().map(|e| e.id).chain(model.links.iter().map(|e| e.id));
     let units = model.loads.iter().chain(&model.generators).map(|e| e.id);

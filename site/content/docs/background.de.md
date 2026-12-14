@@ -1,6 +1,6 @@
 +++
 title = "Hintergrund"
-description = "Warum eine Straße reißt: Spannung, Auslastung, Phasen und Neutralleiter, Gleichzeitigkeit, § 14a EnWG und § 9 EEG. Mit Glossar Deutsch–Englisch."
+description = "Warum eine Straße reißt: Spannung, Auslastung, Phasen und Neutralleiter, Gleichzeitigkeit, § 14a EnWG, § 9 EEG und VDE-AR-N 4105. Mit Glossar Deutsch–Englisch."
 weight = 8
 [extra]
 group = "Understand"
@@ -70,6 +70,15 @@ nichts.
 gridplan begrenzt nur, was eine Studie unter `[feed_in]` angibt: `solar` ist der Anteil der Nennleistung, das
 optionale `years`, wie lange eine neue Anlage nach ihrer Ankunft begrenzt bleibt. Anlagen, die es heute schon
 gibt, werden nicht begrenzt. [Einspeisung](@/docs/study.de.md#feed-in)
+
+## VDE-AR-N 4105 {#vde-ar-n-4105}
+
+Die technische Regel für Erzeugungsanlagen am Niederspannungsnetz. Nach ihrer Ausgabe 2026-03 (§5.7.2.4) werden
+neue Wechselrichter mit der Kennlinie Q(U) ausgeliefert: keine Blindleistung von 0,97 bis 1,03 der
+Nennspannung, darüber in gerader Linie bezogen bis zur Grenze bei 1,07, unter 0,97 abgegeben. Der Netzbetreiber
+kann stattdessen cos φ(P) vorgeben, das ab der halben Nennleistung bezieht. Anlagen bis 4,6 kVA erreichen
+cos φ 0,95, größere 0,9. Q(U) wirkt nur, wo die Spannung schon hoch ist; cos φ(P) in jeder sonnigen Stunde, was
+Verluste kostet, aber den Anstieg am Mittag stärker senkt. [Blindleistung](@/docs/study.de.md#reactive-power)
 
 ## § 19 NAV {#ss-19-nav}
 
