@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1] - 2026-12-22
+
+### Changed
+
+- gridflow 0.21. Its CGMES reader is now opt-in, so gridplan's builds and the report's module no longer carry
+  it. No result changes.
+
 ## [0.5.0] - 2026-12-22
 
 Phases turned before anything is built, connection requests answered, and the desk on the stack's design.
@@ -24,7 +31,7 @@ Phases turned before anything is built, connection requests answered, and the de
 - The report stops and says so at the first calculation error.
 - The desk: drawn from the Open Utility Stack's tokens, type ramp and icons on Tailwind CSS 4, with a gallery at
   `/?gallery`, a design lint in the build and accessibility checks in light, dark and more contrast. An unknown
-  street is not asked for again, an unknown path shows a not-found page, and closing the decision form returns
+  street says so and appears once its study is put in, an unknown path shows a not-found page, and closing the decision form returns
   the focus to its button.
 
 ### API
