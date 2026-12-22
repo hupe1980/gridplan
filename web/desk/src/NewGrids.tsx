@@ -37,10 +37,10 @@ export function NewGrids({ now, again }: { now: Now; again: () => void }) {
       </Sub>
       {!read_only && chosen && (
         <p className="flex flex-wrap items-end gap-3">
-          <label className={`${LABEL} max-w-full`}>
+          <label className={`${LABEL} min-w-0 max-w-full`}>
             Annahmen von{" "}
             <select
-              className={`${FIELD} max-w-full`}
+              className={`${FIELD} w-full max-w-full`}
               value={chosen}
               onChange={(event) => setLike(event.target.value)}
             >
