@@ -133,6 +133,38 @@ Whether the cables are enough is an answer, not a premise.
 A share of half to two thirds follows Arnold, *Planungsgrundsätze für Niederspannungsnetze* (2019); the
 choice of feeders is gridplan's own.
 
+## Turning phases
+
+A car on one phase, a small heat pump on one phase, an appliance: which phase each uses is drawn, so in a
+future one phase of a feeder can carry much more than the others. That lowers the voltage of that phase
+first and lets the neutral carry the difference. An operator can turn a house connection at its fuse box by
+one or two positions of the phase sequence (L1→L2→L3→L1), so that what fed L1 feeds L2; the sequence stays, so
+three-phase motors keep their direction. That costs a visit, not a trench.
+
+With `balance_phases = true`, in every year examined and every future, gridplan takes each feeder's
+three-phase connections, largest unbalance first, and gives each the turn that leaves the feeder's phases most
+even so far, judged on the cold days' mean demand and the clear day's mean feed-in. One-phase connections keep
+the phase of the grid file and count in the balance. The calculation then runs as for every fix, on the same
+futures. The work names the connections turned: the mean over the first 100 futures of the last year, rounded
+up, priced at `phase_turn`.
+
+This assumes the operator knows every home's devices when it turns, as smart meters will tell it; in reality
+a connection is turned once, with less knowledge, so this is the most a one-time turn can do. Devices that switch
+a home's phase from moment to moment reach more: in a thesis on a 91-home feeder, five of them raised the
+median solar hosting capacity from 61 % to 83 % of full adoption (Cleenwerck, arXiv 2612.05641, 2026). They are
+not modelled.
+
+| The demonstration | As it is | Phases turned |
+|---|---|---|
+| Futures that break in 2030 | 31 of 500 | 10 of 1,000 |
+| Futures that break in 2035 | 151 of 500 | 129 of 1,000 |
+| Futures that break in 2040 | 410 of 500 | 608 of 1,000 |
+| House connections turned | – | 32 |
+
+Turning alone does not move the year: in 2035, 13 % of futures still break against the 10 % the demonstration
+accepts. It does more than § 14a control (122 of 500 in 2035) and builds nothing. Add
+`[[fix]]` with `balance_phases = true` to `musterstrasse/study.toml` and run it again.
+
 ## The cheapest fix
 
 The cheapest fix is the one with the lowest cost, stated or from your rates, that holds to the last year
@@ -142,6 +174,17 @@ with a settled verdict. Control under § 14a EnWG is never among them: it does n
 Where no fix holds to the last year, the answer names the one with a cost that holds longest, and longer than
 the street without a fix; of two that hold as long, the cheaper. It says until when: the street then needs
 more later, and an area counts that fix rather than nothing.
+
+## A connection request
+
+A [request](@/docs/study.md#connection-requests) is a three-phase connection added at its node to the street of
+its year. Futures are drawn from their seeds, so future 7 is the same with and without it: it fits when none of
+the first 200 futures breaks a limit with it that the future holds without it. That is stricter than the
+street's own verdict, which accepts a share of broken futures, and it never contradicts it. If it does not fit,
+the most that fits is found by halving between nothing and the power asked, eight times, and rounded down to
+0.5 kW. A load drawing its full power at every step is the strictest reading; a heat pump or a charging point
+that is controlled fits more. The hours a limit breaks come from every step of the six days of the first 20
+futures, with the request at full power and without it: what it adds.
 
 ## What it assumes
 

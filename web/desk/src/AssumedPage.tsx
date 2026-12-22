@@ -1,4 +1,6 @@
+import { useId } from "react";
 import { DEVICES } from "./assumptions";
+import { Heading, Lead, Section, Small, Sub, Title } from "./parts";
 import { type Now, number, percent, some, streets } from "./words";
 
 type Assumed = NonNullable<Now["assumed"]>;
@@ -71,53 +73,55 @@ function lines(assumed: Assumed): [said: string, from: string][] {
 export function Assumptions({ now }: { now: Now }) {
   const { assumed, leaders, others, others_total, all } = now;
   const rest = others_total - others.length;
+  const id = useId();
   return (
     <>
-      <section aria-label="Antwort">
-        <h1>
+      <Section aria-labelledby={id}>
+        <Title id={id}>
           {!assumed
             ? "Noch keine Annahmen."
             : others_total
               ? `${streets(all - others_total)} ${all - others_total === 1 ? "rechnet" : "rechnen"} mit denselben Annahmen, ${number(others_total)} mit anderen.`
               : `Alle ${streets(all)} rechnen mit denselben Annahmen.`}
-        </h1>
-        <p className="lead">
-          Darauf beruht jede Antwort im Überblick und in der Liste. Geändert wird eine Annahme in der Studie,
-          der die Straßen folgen; dann rechnen alle neu.
-        </p>
-      </section>
+        </Title>
+        <Lead>
+          {assumed
+            ? "Darauf beruht jede Antwort im Überblick und in der Liste. Geändert wird eine Annahme in der Studie, der die Straßen folgen; dann rechnen alle neu."
+            : "Sobald eine Straße gerechnet ist, steht hier, womit. Leg dazu ein Netz mit seiner Studie in den Ordner."}
+        </Lead>
+      </Section>
       {assumed && (
-        <section aria-labelledby="assumed-title">
-          <h2 id="assumed-title">{others_total ? "Die meisten Straßen" : "Alle Straßen"}</h2>
-          <ul className="assumed">
+        <Section aria-labelledby="assumed-title">
+          <Heading id="assumed-title">{others_total ? "Die meisten Straßen" : "Alle Straßen"}</Heading>
+          <ul className="assumed mt-3 max-w-[62em]">
             {lines(assumed).map(([said, from]) => (
-              <li key={said}>
-                {said} <small>{from}</small>
+              <li key={said} className="border-b border-separator py-2">
+                {said} <Small>{from}</Small>
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
       {leaders.length > 0 && (
-        <section aria-labelledby="leaders-title">
-          <h2 id="leaders-title">Studien, denen andere folgen</h2>
-          <p className="sub">Hier wird geändert, was für alle gilt, die ihnen folgen.</p>
-          <ul>
+        <Section aria-labelledby="leaders-title">
+          <Heading id="leaders-title">Studien, denen andere folgen</Heading>
+          <Sub>Hier wird geändert, was für alle gilt, die ihnen folgen.</Sub>
+          <ul className="grid list-disc gap-1 pl-5">
             {leaders.map(({ file, name }) => (
               <li key={file}>
                 <a href={`/street/${encodeURIComponent(file)}`}>{name}</a>
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
       {others.length > 0 && (
-        <section aria-labelledby="others-title">
-          <h2 id="others-title">Nicht mit denselben Annahmen</h2>
-          <p className="sub">
+        <Section aria-labelledby="others-title">
+          <Heading id="others-title">Nicht mit denselben Annahmen</Heading>
+          <Sub>
             {`Anderes Wachstum, andere Grenzen oder andere Jahre, ihr Platz in der Liste sagt deshalb weniger. ${some(others_total, "Studie", "Studien")}:`}
-          </p>
-          <ul>
+          </Sub>
+          <ul className="grid list-disc gap-1 pl-5 [overflow-wrap:anywhere]">
             {others.map((file) => (
               <li key={file}>
                 <a href={`/street/${encodeURIComponent(file)}`}>{file.replace(/\.toml$/, "")}</a>
@@ -125,7 +129,7 @@ export function Assumptions({ now }: { now: Now }) {
             ))}
             {rest > 0 && <li>{`und ${number(rest)} weitere`}</li>}
           </ul>
-        </section>
+        </Section>
       )}
     </>
   );

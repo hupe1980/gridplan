@@ -13,8 +13,27 @@ export type Problem = Schemas["Problem"];
 export type Refused = Schemas["Refused"];
 export type Plan = Schemas["Plan"];
 export type Period = Schemas["Period"];
+export type Offer = Schemas["Offer"];
 export type Fixed = Schemas["Fixed"];
 export type Decision = Schemas["Decision"];
+
+/** The names a screen reader says where the page shows no text, or shows less of it. Every
+ * `aria-label` of the desk comes from here, so a word is changed in one place. */
+export const named = {
+  areas: "Bereiche",
+  find: "Straße oder Teil des Namens suchen",
+  pages: "Seiten",
+  list: "Straßen",
+  holds: "hält",
+  breaks: "reißt",
+  markAll: "Alle auf dieser Seite markieren",
+  mark: (street: string) => `${street} markieren`,
+  decide: (fix: string) => `${fix} beschließen`,
+  lift: (time: string) => `${time}: aufheben`,
+  share: (device: string, year: string) => `${device} ${year}, Anteil der Haushalte in Prozent`,
+  accept: "Zugelassener Anteil der Zukünfte in Prozent",
+  theme: "Farbschema",
+} as const;
 
 export const number = (value: number) => value.toLocaleString("de-DE", { maximumFractionDigits: 0 });
 const short = (value: number) => value.toLocaleString("de-DE", { maximumFractionDigits: 1 });
@@ -141,8 +160,12 @@ export function streetAnswer({
 export function cost({ price, missing, work }: Pick<Fixed, "price" | "missing" | "work">) {
   if (price) return euro(price.eur);
   if (missing) return missing.de;
-  return work.cable || work.transformer_kva !== null ? "keine Kosten genannt" : "baut nichts";
+  return builds(work) ? "keine Kosten genannt" : "baut nichts";
 }
+
+/** Whether a fix builds or does something that costs: a cable, a transformer, turned connections. */
+export const builds = (work: Fixed["work"]) =>
+  work.cable || work.transformer_kva !== null || (work.turned ?? null) !== null;
 
 /** What a measure does not achieve. */
 export const lacks = ({
@@ -165,14 +188,45 @@ export const sentence = (text: string) => text.replace(/[.\s]*$/, ".");
 export const month = (date: string) => `${date.slice(5)}/${date.slice(0, 4)}`;
 
 /** What a fix does here, from what it builds. */
-export const measures = (fix: Fix, { cable, cable_to: to, cable_m, transformer_kva: kva }: Fixed["work"]) =>
+export const measures = (
+  fix: Fix,
+  { cable, cable_to: to, cable_m, transformer_kva: kva, turned }: Fixed["work"],
+) =>
   [
     cable &&
       `${to.length === 1 ? "zweites" : "zweite"} Kabel bis Knoten ${to.join(" und ")}${cable_m ? `, ${length(cable_m)}` : ""}`,
     !cable && fix.second_cable !== undefined && "kein zweites Kabel nötig",
     kva !== null && `Trafo ${number(kva)} kVA`,
     fix.regulated_voltage !== undefined && `regelt auf ${percent(fix.regulated_voltage)}`,
+    turned != null &&
+      `${number(turned)} ${turned === 1 ? "Hausanschluss" : "Hausanschlüsse"} auf andere Phasen gedreht`,
+    turned == null && fix.balance_phases && "kein Hausanschluss zu drehen",
     fix.limit_14a && "Wärmepumpen und Wallboxen gedrosselt",
   ]
     .filter(Boolean)
     .join(" · ");
+
+const hours = (minutes: number) => `${short(minutes / 60)} h`;
+
+/** A connection request and its answer: what was asked, whether it fits, and what that rests on. */
+export function offered(
+  { request, fits, already, examined, most_kw, minutes, futures }: Offer,
+  name?: string | null,
+) {
+  const where = `Knoten ${request.node}${name ? ` „${name}“` : ""}`;
+  const asked = `${short(request.kw)} kW ${request.kind === "solar" ? "Solar" : "Last"} an ${where} ab ${request.year}`;
+  const said = fits
+    ? "Passt."
+    : most_kw
+      ? `Passt nicht; höchstens ${short(most_kw)} kW passen.`
+      : "Passt nicht; keine feste Leistung passt.";
+  const [middle = 0, longest = 0] = minutes ?? [];
+  const limited =
+    longest > 0
+      ? `Bei voller Leistung kommen ${hours(middle)} der sechs betrachteten Tage hinzu, in denen eine Grenze reißt, in der mittleren von ${futures} Zukünften, höchstens ${hours(longest)}. So lange müsste ein flexibler Anschluss sie begrenzen.`
+      : null;
+  const before = already
+    ? `${already} von ${examined} Zukünften reißen ${request.year} schon ohne sie; das wird ihr nicht angelastet.`
+    : null;
+  return { asked, said, notes: [limited, before].filter(Boolean).join(" ") || null };
+}

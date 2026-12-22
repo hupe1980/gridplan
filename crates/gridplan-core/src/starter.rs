@@ -78,6 +78,7 @@ const MEASURES: &str = "# Medium voltage where it feeds the street, relative to 
      # cable_m = 0                  # euros per metre of second cable\n\
      # transformer = { 400 = 0, 630 = 0 }   # euros by size in kVA: all sizes you use\n\
      # regulated = 0                # what a regulated transformer costs more\n\
+     # phase_turn = 0               # euros for turning one house connection onto other phases\n\
      # source = \"\"\n\
      # date = \"\"\n\
      \n\
@@ -99,6 +100,10 @@ const MEASURES: &str = "# Medium voltage where it feeds the street, relative to 
      # [[fix]]\n\
      # name = \"Regulated transformer\"\n\
      # regulated_voltage = 1.02\n\
+     #\n\
+     # [[fix]]\n\
+     # name = \"Turn phases\"\n\
+     # balance_phases = true        # house connections onto other phases; rate: prices.phase_turn\n\
      #\n\
      # [[fix]]\n\
      # name = \"Limits under section 14a\"\n\
@@ -203,6 +208,7 @@ pub fn like(grid_json: &str, name: &str, study: &Study, of: &str) -> Result<Stri
         like: Some(of.into()),
         homes: Homes::default(),
         fix: study.fix.iter().filter(|fix| !fix.is_own()).cloned().collect(),
+        request: Vec::new(),
         decision: None,
         ..study.clone()
     };
@@ -267,6 +273,7 @@ fn blank(grid: &str, years: &[u16]) -> Study {
         tariff: None,
         prices: None,
         fix: Vec::new(),
+        request: Vec::new(),
         decision: None,
     }
 }

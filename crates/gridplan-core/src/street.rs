@@ -4,7 +4,7 @@ use crate::connect::{Connection, have, phases_of, with_power};
 use crate::fix::{Fix, Stop};
 use crate::judge::Finding;
 use crate::price::Work;
-use crate::problem::{Problem, Text, grid as of_grid, refused, text};
+use crate::problem::{Problem, Text, grid as of_grid, printable, refused, text};
 use crate::study::{Device, Study};
 use crate::watch::{Busbar, Watch};
 use gridflow::model::{Impedance, Load};
@@ -42,6 +42,8 @@ pub struct Street {
     pub judged: BTreeSet<Id>,
     /// Whether controllable devices are limited.
     pub(crate) limited: bool,
+    /// Whether house connections are turned onto other phases, year by year.
+    pub(crate) balanced: bool,
     /// The nodes to which second cables lead that follow from a rule.
     pub cables: Vec<Id>,
     /// Lines that double another one.
@@ -71,6 +73,7 @@ impl Street {
             cable_m: metres.filter(|all| !all.is_empty()).map(|all| all.iter().sum()),
             transformer_kva: closed.next().filter(|_| new).map(|t| t.sn.0 / 1e3),
             regulated: fix.regulated_voltage.is_some(),
+            turned: None,
         }
     }
 
@@ -101,6 +104,16 @@ impl Street {
                 Err(Stop::Wrong(found)) => problems.extend(found),
             }
         }
+        for request in study.request.iter().filter(|r| !street.judged.contains(&r.node)) {
+            let name = printable(&request.name);
+            problems.push(Problem::new(
+                text!("request \"{name}\"", "Anfrage „{name}“"),
+                Text::new(
+                    "node is no low-voltage node of the grid",
+                    "node ist kein Niederspannungsknoten des Netzes.",
+                ),
+            ));
+        }
         if problems.is_empty() { Ok(street) } else { Err(problems) }
     }
 
@@ -110,7 +123,7 @@ impl Street {
         let mut fixed = Street::read(model, study).map_err(Stop::Wrong)?;
         fixed.unrated.retain(|line| !twins.contains(line));
         let (cables, filled) = (cables.to_vec(), self.filled.clone());
-        Ok(Street { limited: fix.limit_14a, twins, cables, filled, ..fixed })
+        Ok(Street { limited: fix.limit_14a, balanced: fix.balance_phases, twins, cables, filled, ..fixed })
     }
 
     /// The street with a fix of the study, by its place there, and second cables to the nodes a
@@ -156,7 +169,7 @@ impl Street {
         chosen.iter().filter_map(end).collect()
     }
 
-    fn read(model: Model, study: &Study) -> Result<Street, Vec<Problem>> {
+    pub(crate) fn read(model: Model, study: &Study) -> Result<Street, Vec<Problem>> {
         let model = four_wired(model, study)?;
         let net = Net::of(&model);
         let judged: BTreeSet<Id> =
@@ -200,6 +213,7 @@ impl Street {
             names: BTreeMap::new(),
             judged,
             limited: false,
+            balanced: false,
             cables: Vec::new(),
             twins: BTreeSet::new(),
             fixed: Vec::new(),

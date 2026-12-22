@@ -182,7 +182,7 @@ fn a_fix_named_like_a_formula_stays_text_in_the_table() {
         + &DECISION.replace("Kabel und Trafo", "=1+1");
     let street = AreaStreet::of("a.toml", &json!(answer(demo::STREET, &study))).unwrap();
     let table = area::table(&Area::new("test", vec![street], Vec::new()));
-    assert!(table.contains(";\"'=1+1\";yes;2033;2035;320;400;;48000;30000;78000;"), "{table}");
+    assert!(table.contains(";\"'=1+1\";yes;2033;2035;320;400;;;48000;30000;78000;"), "{table}");
 }
 
 #[test]

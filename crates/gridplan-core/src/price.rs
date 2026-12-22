@@ -19,6 +19,9 @@ pub struct Prices {
     /// Euros a regulated transformer costs more than another one of its size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub regulated: Option<f64>,
+    /// Euros for turning one house connection onto other phases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase_turn: Option<f64>,
     /// Where the rates come from.
     pub source: String,
     /// When they were published or agreed, `YYYY-MM`.
@@ -39,6 +42,10 @@ pub struct Work {
     pub transformer_kva: Option<f64>,
     /// Whether the new transformer is regulated.
     pub regulated: bool,
+    /// House connections turned onto other phases: the median over the first futures of the last
+    /// year. `None` if the fix turns none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turned: Option<u32>,
 }
 
 /// What a fix costs.
@@ -56,12 +63,18 @@ pub struct Price {
 
 impl Work {
     /// Nothing at all.
-    pub(crate) const NONE: Work =
-        Work { cable: false, cable_to: Vec::new(), cable_m: None, transformer_kva: None, regulated: false };
+    pub(crate) const NONE: Work = Work {
+        cable: false,
+        cable_to: Vec::new(),
+        cable_m: None,
+        transformer_kva: None,
+        regulated: false,
+        turned: None,
+    };
 
     /// Whether anything is built. A limit under § 14a builds nothing.
     pub fn builds(&self) -> bool {
-        self.cable || self.transformer_kva.is_some()
+        self.cable || self.transformer_kva.is_some() || self.turned.is_some()
     }
 
     /// What this costs by the rates, or which figure is missing.
@@ -108,7 +121,18 @@ impl Work {
                 }
             }
         };
-        let eur = cable_eur.unwrap_or(0.0) + transformer_eur.unwrap_or(0.0);
+        let turn_eur = match (self.turned, rates.phase_turn) {
+            (None, _) => 0.0,
+            (Some(_), None) => {
+                return missing(
+                    "phase_turn",
+                    "the rate for turning a house connection",
+                    "der Satz für das Drehen eines Hausanschlusses",
+                );
+            }
+            (Some(count), Some(rate)) => (f64::from(count) * rate).round(),
+        };
+        let eur = cable_eur.unwrap_or(0.0) + transformer_eur.unwrap_or(0.0) + turn_eur;
         Ok(Price { eur, cable_eur, transformer_eur, own: false })
     }
 }
@@ -119,11 +143,11 @@ pub(crate) fn price(fix: &Fix, work: &Work, study: &Study) -> (Option<Price>, Op
     if let Some(Cost { eur, .. }) = fix.cost {
         // One sum is divided only if all of it is for one thing.
         let only = |this: bool, other: bool| (this && !other).then_some(eur);
-        let new = work.transformer_kva.is_some();
+        let (new, turns) = (work.transformer_kva.is_some(), work.turned.is_some());
         let price = Price {
             eur,
-            cable_eur: only(work.cable, new),
-            transformer_eur: only(new, work.cable),
+            cable_eur: only(work.cable, new || turns),
+            transformer_eur: only(new, work.cable || turns),
             own: true,
         };
         return (Some(price), None);
@@ -139,10 +163,12 @@ pub(crate) fn price(fix: &Fix, work: &Work, study: &Study) -> (Option<Price>, Op
 
 /// Everything wrong with the rates.
 pub(crate) fn problems(prices: &Prices, wrong: &mut impl FnMut(&str, Text)) {
-    let Prices { cable_m, transformer, regulated, source, date } = prices;
+    let Prices { cable_m, transformer, regulated, phase_turn, source, date } = prices;
     let amount = |eur: f64| (0.0..1e7).contains(&eur);
     let euros = || Text::new("give an amount in euros", "Gib einen Betrag in Euro an.");
-    for (field, rate) in [("prices.cable_m", cable_m), ("prices.regulated", regulated)] {
+    for (field, rate) in
+        [("prices.cable_m", cable_m), ("prices.regulated", regulated), ("prices.phase_turn", phase_turn)]
+    {
         if rate.is_some_and(|eur| !amount(eur)) {
             wrong(field, euros());
         }
@@ -162,12 +188,12 @@ pub(crate) fn problems(prices: &Prices, wrong: &mut impl FnMut(&str, Text)) {
             wrong("prices.transformer", euros());
         }
     }
-    if cable_m.is_none() && transformer.is_empty() && regulated.is_none() {
+    if cable_m.is_none() && transformer.is_empty() && regulated.is_none() && phase_turn.is_none() {
         wrong(
             "prices",
             Text::new(
-                "states no rate; give cable_m, transformer or regulated",
-                "Nennt keinen Satz. Gib cable_m, transformer oder regulated an.",
+                "states no rate; give cable_m, transformer, regulated or phase_turn",
+                "Nennt keinen Satz. Gib cable_m, transformer, regulated oder phase_turn an.",
             ),
         );
     }
@@ -235,7 +261,14 @@ mod tests {
     fn rates() -> Prices {
         let transformer = [("400".to_owned(), 30_000.0)].into();
         let (source, date) = ("test".into(), "2026-12".into());
-        Prices { cable_m: Some(150.0), transformer, regulated: Some(7_500.0), source, date }
+        Prices {
+            cable_m: Some(150.0),
+            transformer,
+            regulated: Some(7_500.0),
+            phase_turn: Some(400.0),
+            source,
+            date,
+        }
     }
 
     #[test]
@@ -246,6 +279,7 @@ mod tests {
             cable_m: Some(320.4),
             transformer_kva: Some(400.0),
             regulated: true,
+            turned: None,
         };
         let price = all.by(&rates()).unwrap();
         assert_eq!((price.cable_eur, price.transformer_eur), (Some(48_060.0), Some(37_500.0)));
@@ -258,6 +292,14 @@ mod tests {
             missing(Work { transformer_kva: Some(630.0), ..all.clone() }, rates()).de.contains("für 630 kVA")
         );
         assert!(missing(all.clone(), Prices { cable_m: None, ..rates() }).en.contains("prices.cable_m"));
-        assert!(missing(all, Prices { regulated: None, ..rates() }).en.contains("prices.regulated"));
+        assert!(missing(all.clone(), Prices { regulated: None, ..rates() }).en.contains("prices.regulated"));
+
+        let turns = Work { turned: Some(7), ..Work::NONE };
+        assert!(turns.builds());
+        assert_eq!(turns.by(&rates()).unwrap().eur, 2_800.0);
+        let said = missing(turns, Prices { phase_turn: None, ..rates() });
+        assert!(said.en.contains("prices.phase_turn") && said.de.contains("Hausanschluss"));
+        let both = Work { turned: Some(2), ..all };
+        assert_eq!(both.by(&rates()).unwrap().eur, 85_560.0 + 800.0);
     }
 }

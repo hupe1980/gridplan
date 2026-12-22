@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { writeDecision } from "./assumptions";
-import { Problems } from "./parts";
+import { Icon } from "./design/Icon";
+import { Button, FIELD, Heading, LABEL, Note, Problems, Section, Small, Sub } from "./parts";
 import type { Editing } from "./study";
 import { cost, lacks, month, type Outcome, type Street, sentence } from "./words";
 
@@ -15,6 +16,7 @@ export function Decision({
   fix,
   take,
   next,
+  quiet,
 }: {
   street: Street;
   outcome: Outcome;
@@ -24,9 +26,18 @@ export function Decision({
   take: (fix?: string) => void;
   /** The way to the next street of the list. */
   next: ReactNode;
+  /** An open form stays where it is, without the focus: the gallery shows it among others. */
+  quiet?: boolean;
 }) {
   const { decision } = outcome.study;
   const { plan, read_only: fixed } = street;
+  // Closing the form gives the focus back to the button that opened it.
+  const opener = useRef<HTMLButtonElement>(null);
+  const was = useRef(fix);
+  useEffect(() => {
+    if (was.current && !fix && !quiet) opener.current?.focus();
+    was.current = fix;
+  }, [fix, quiet]);
   if ((!decision && outcome.fixes.every((one) => one.left_out)) || (!decision && fixed)) return null;
   const write = (next?: typeof decision) => writeDecision(editing.base.study, decision !== undefined, next);
   const keep = async (study?: string) => {
@@ -38,20 +49,22 @@ export function Decision({
       ? "Der Beschluss steht so im Text, dass er sich nur dort ändern lässt."
       : undefined;
   return (
-    <section aria-labelledby="decision-title">
-      <h2 id="decision-title">Was ist beschlossen?</h2>
+    // A heading, not a landmark: the gallery shows it in several states on one page.
+    <Section>
+      <Heading>Was ist beschlossen?</Heading>
       {decision ? (
-        <div className="decided">
+        <div className="decided my-4 grid max-w-[46rem] gap-1 border-l-2 border-done py-1 pl-4 [overflow-wrap:anywhere]">
           <p>
-            <b>„{decision.fix}“</b>, ab {decision.year} in Betrieb. {sentence(decision.reason)}
+            <span className="font-semibold">„{decision.fix}“</span>, ab {decision.year} in Betrieb.{" "}
+            {sentence(decision.reason)}
           </p>
           {plan?.decided && lacks(plan).length > 0 && <p>{lacks(plan).join(" ")}</p>}
-          <small>
+          <Small>
             {decision.by}, {month(decision.date)}
-          </small>
+          </Small>
         </div>
       ) : (
-        <p className="sub">Noch nichts. Ein Beschluss ersetzt in der Übersicht die günstigste Maßnahme.</p>
+        <Sub>Noch nichts. Ein Beschluss ersetzt in der Übersicht die günstigste Maßnahme.</Sub>
       )}
       {fixed ? null : fix ? (
         <Form
@@ -60,41 +73,41 @@ export function Decision({
           outcome={outcome}
           busy={editing.busy}
           blocked={reason}
+          quiet={quiet}
           keep={(next) => keep(write(next))}
           close={() => take()}
         />
       ) : (
-        <p className="actions">
+        <p className="flex flex-wrap items-center gap-2">
           {decision && next}
-          <button
-            type="button"
+          <Button
+            ref={opener}
+            variant={decision ? "secondary" : "primary"}
             onClick={() =>
               take(decision?.fix ?? outcome.cheapest ?? outcome.fixes.find((one) => !one.left_out)?.fix.name)
             }
           >
             {decision ? "Ändern" : "Maßnahme beschließen"}
-          </button>
+          </Button>
           {decision && (
-            <button
-              type="button"
-              disabled={editing.busy || reason !== undefined}
-              onClick={() => keep(write())}
-            >
-              Zurücknehmen
-            </button>
+            <Button disabled={editing.busy || reason !== undefined} onClick={() => keep(write())}>
+              <Icon name="undo" size={14} /> Zurücknehmen
+            </Button>
           )}
-          {decision && reason && <span className="sub">{reason}</span>}
+          {decision && reason && <span className="text-text-2">{reason}</span>}
         </p>
       )}
       <div role="alert">
         {editing.said && !editing.changed && (
           <>
-            <p className="note">{editing.said.text}</p>
+            <Note tone="critical" role="none">
+              {editing.said.text}
+            </Note>
             <Problems of={editing.said.problems} />
           </>
         )}
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -108,6 +121,7 @@ function Form({
   fix,
   busy,
   blocked,
+  quiet,
   keep,
   close,
 }: {
@@ -115,6 +129,7 @@ function Form({
   fix: string;
   busy: boolean;
   blocked?: string;
+  quiet?: boolean;
   keep: (next: Next) => void;
   close: () => void;
 }) {
@@ -122,9 +137,10 @@ function Form({
   const form = useRef<HTMLFormElement>(null);
   // Opened from the table above, the form comes into sight with the reason in focus.
   useEffect(() => {
+    if (quiet) return;
     form.current?.scrollIntoView({ block: "nearest" });
     form.current?.querySelector("textarea")?.focus();
-  }, []);
+  }, [quiet]);
   const breaks = verdict.first_break?.year ?? null;
   const [next, setNext] = useState<Next>(() => ({
     year: Math.max(new Date().getFullYear(), breaks ?? 0),
@@ -149,17 +165,24 @@ function Form({
   return (
     <form
       ref={form}
-      className="decide"
+      className="decide mt-4 grid max-w-[40rem] gap-4"
+      // Escape steps back, as everywhere on the desk.
+      onKeyDown={(event) => {
+        if (event.key === "Escape") close();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         localStorage.setItem(BY, next.by);
         keep(next);
       }}
     >
-      <fieldset>
-        <legend>Maßnahme</legend>
+      <fieldset className="grid min-w-0 gap-1.5">
+        <legend className="mb-1 font-semibold">Maßnahme</legend>
         {useful.map((one) => (
-          <label key={one.fix.name}>
+          <label
+            key={one.fix.name}
+            className="flex cursor-pointer items-baseline gap-2.5 rounded-control border border-separator px-3 py-2 transition-colors hover:bg-fill has-checked:border-accent has-checked:bg-fill"
+          >
             <input
               type="radio"
               name="fix"
@@ -168,7 +191,7 @@ function Form({
             />
             <span>
               {one.fix.name}
-              <small>
+              <small className="block text-callout text-text-2">
                 {[
                   cost(one),
                   one.verdict.until === null ? "hält nicht" : `hält bis ${one.verdict.until}`,
@@ -181,10 +204,11 @@ function Form({
           </label>
         ))}
       </fieldset>
-      <label>
+      <label className={LABEL}>
         In Betrieb ab
         <input
           type="number"
+          className={`${FIELD} w-40`}
           required
           min={2000}
           max={2100}
@@ -192,34 +216,36 @@ function Form({
           onChange={(event) => set({ year: Math.trunc(event.target.valueAsNumber) || 0 })}
         />
       </label>
-      <label className="wide">
+      <label className={LABEL}>
         Warum diese?
         <textarea
+          className={`${FIELD} py-1.5`}
           rows={2}
           required
           value={next.reason}
           onChange={(event) => set({ reason: event.target.value })}
         />
       </label>
-      <label className="wide">
+      <label className={LABEL}>
         Wer hat entschieden?
         <input
+          className={FIELD}
           required
           value={next.by}
           placeholder="Person oder Team"
           onChange={(event) => set({ by: event.target.value })}
         />
       </label>
-      <p className="sub" aria-live="polite">
+      <p className="text-text-2" aria-live="polite">
         {blocked ?? open.join(" ")}
       </p>
-      <p className="actions">
-        <button type="submit" className="main" disabled={busy || blocked !== undefined}>
+      <p className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" disabled={busy || blocked !== undefined}>
           {busy ? "Wird gespeichert …" : "Beschluss festhalten"}
-        </button>
-        <button type="button" onClick={close}>
+        </Button>
+        <Button onClick={close} aria-keyshortcuts="Escape">
           Abbrechen
-        </button>
+        </Button>
       </p>
     </form>
   );

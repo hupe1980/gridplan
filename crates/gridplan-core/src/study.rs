@@ -328,6 +328,9 @@ pub struct Study {
     /// What could be done about the street.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fix: Vec<Fix>,
+    /// Connection requests to answer, each alone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub request: Vec<crate::Request>,
     /// What was decided for the street.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decision: Option<Decision>,
@@ -540,6 +543,9 @@ impl Study {
             crate::price::decision_problems(decision, &self.fix, &mut wrong);
         }
         crate::fix::problems(&self.fix, &mut |place, message| found.push(Problem::new(place, message)));
+        crate::request::problems(&self.request, &self.years, &mut |place, message| {
+            found.push(Problem::new(place, message));
+        });
         found
     }
 

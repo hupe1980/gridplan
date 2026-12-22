@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "gridpland",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A folder of streets, kept answered. The same answers as `gridplan area` and `gridplan run`."
  },
  "paths": {
@@ -1596,6 +1596,13 @@
         "type": "null"
        }
       ]
+     },
+     "offers": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Offer"
+      },
+      "description": "Answers to the study's connection requests; absent if there are none."
      }
     }
    },
@@ -1689,6 +1696,10 @@
      },
      "limit_14a": {
       "type": "boolean"
+     },
+     "balance_phases": {
+      "type": "boolean",
+      "description": "House connections are turned onto other phases, feeder by feeder, so that the phases carry about the same."
      },
      "cost": {
       "type": "object",
@@ -1920,6 +1931,13 @@
      "regulated": {
       "type": "boolean",
       "description": "Whether that is regulated."
+     },
+     "turned": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "House connections turned onto other phases: the mean over the first 100 futures of the last year, rounded up. Absent if none."
      }
     }
    },
@@ -2047,8 +2065,10 @@
      "regulated",
      "transformer_eur",
      "other_eur",
+     "turned",
      "no_cost",
-     "open"
+     "open",
+     "short"
     ],
     "properties": {
      "from": {
@@ -2104,6 +2124,10 @@
       "type": "number",
       "description": "Costs that cannot be divided."
      },
+     "turned": {
+      "type": "integer",
+      "description": "House connections turned onto other phases."
+     },
      "no_cost": {
       "type": "integer",
       "description": "Measures that build something at an unknown cost."
@@ -2111,6 +2135,10 @@
      "open": {
       "type": "integer",
       "description": "Streets that first break in it and have no measure."
+     },
+     "short": {
+      "type": "integer",
+      "description": "Measures that do not hold to the last year examined, are a bridge only or do nothing in their street: those streets need more."
      }
     }
    },
@@ -2166,6 +2194,10 @@
      "regulated": {
       "type": "number",
       "description": "What a regulated transformer costs more."
+     },
+     "phase_turn": {
+      "type": "number",
+      "description": "Euros for turning one house connection onto other phases."
      },
      "source": {
       "type": "string"
@@ -2247,6 +2279,87 @@
       "minItems": 2,
       "maxItems": 2,
       "description": "The share of all broken futures that would pass the weekly test, as en50160 of futures fits it at 95 % (Clopper & Pearson)."
+     }
+    }
+   },
+   "Offer": {
+    "type": "object",
+    "description": "The answer to a connection request (§ 17 (2) S. 2 EnWG).",
+    "required": [
+     "request",
+     "fits",
+     "already",
+     "examined",
+     "most_kw",
+     "minutes",
+     "futures"
+    ],
+    "properties": {
+     "request": {
+      "type": "object",
+      "required": [
+       "name",
+       "node",
+       "kw",
+       "kind",
+       "year"
+      ],
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "node": {
+        "type": "integer"
+       },
+       "kw": {
+        "type": "number"
+       },
+       "kind": {
+        "type": "string",
+        "enum": [
+         "load",
+         "solar"
+        ]
+       },
+       "year": {
+        "type": "integer"
+       }
+      }
+     },
+     "fits": {
+      "type": "boolean",
+      "description": "Whether, at full power, it breaks a limit in none of the futures examined that the future does not break without it."
+     },
+     "already": {
+      "type": "integer",
+      "description": "Futures that break a limit in that year without it already; such a limit is not blamed on it."
+     },
+     "examined": {
+      "type": "integer",
+      "description": "Futures it is judged on."
+     },
+     "most_kw": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "The most that fits, rounded down to 0.5 kW; null if all of it fits."
+     },
+     "minutes": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Minutes of the six days examined that it adds in which a limit breaks, at full power: middle and longest."
+     },
+     "futures": {
+      "type": "integer",
+      "description": "Futures the minutes come from."
      }
     }
    }

@@ -1,4 +1,5 @@
 import { type Choice, withTime } from "./choice";
+import { Button, Frame, Heading, Section, Small, Sub, TABLE } from "./parts";
 import { euro, length, number, type Period, some, streets } from "./words";
 
 export const when = ({ from, to }: Pick<Period, "from" | "to">) => {
@@ -13,14 +14,14 @@ type Part = { periods: Period[]; choice: Choice; choose: (choice: Choice) => voi
 export function Build({ periods, choice, choose }: Part) {
   if (!periods.length) return null;
   return (
-    <section aria-labelledby="build-title">
-      <h2 id="build-title">Was muss gebaut werden?</h2>
-      <p className="sub">
+    <Section aria-labelledby="build-title">
+      <Heading id="build-title">Was muss gebaut werden?</Heading>
+      <Sub>
         Je Straße die beschlossene Maßnahme, sonst die günstigste, die hält. Ein Zeitraum öffnet seine
         Straßen. Mittelspannung, Hausanschlüsse und der Ersatz alter Anlagen fehlen.
-      </p>
-      <div className="frame">
-        <table id="build" aria-labelledby="build-title">
+      </Sub>
+      <Frame>
+        <table id="build" aria-labelledby="build-title" className={`${TABLE} tabular-nums`}>
           <thead>
             <tr>
               {["Zeitraum", "Straßen", "Trafos", "Zweites Kabel", "Zusammen", "Fehlt darin"].map((text) => (
@@ -40,36 +41,39 @@ export function Build({ periods, choice, choose }: Part) {
                 period.no_length > 0 && `${number(period.no_length)} Kabel unbekannter Länge`,
                 period.no_cost > 0 && `${some(period.no_cost, "Maßnahme", "Maßnahmen")} ohne bekannte Kosten`,
                 period.open > 0 && `${streets(period.open)} ohne bekannte Lösung`,
+                period.short > 0 &&
+                  `${streets(period.short)}, deren Maßnahme nicht bis zum letzten Jahr reicht`,
               ].filter(Boolean);
               return (
                 <tr key={build}>
-                  <th scope="row">
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => choose(withTime(choice, on ? {} : { build }))}
-                    >
+                  <th scope="row" className="whitespace-nowrap">
+                    <Button aria-pressed={on} onClick={() => choose(withTime(choice, on ? {} : { build }))}>
                       {when(period)}
-                    </button>
+                    </Button>
                   </th>
                   <td>
                     {streets(period.streets)}
-                    {period.decided > 0 && <small>{number(period.decided)} beschlossen</small>}
+                    {period.decided > 0 && <Small>{number(period.decided)} beschlossen</Small>}
                   </td>
                   <td data-what="Trafos">
                     {sizes
                       .map(([kva, count]) => `${number(count)} × ${number(Number(kva))} kVA`)
                       .join(", ") || "–"}
-                    {period.regulated > 0 && <small>{number(period.regulated)} regelbar</small>}
-                    {period.transformer_eur > 0 && <small>{euro(period.transformer_eur)}</small>}
+                    {period.regulated > 0 && <Small>{number(period.regulated)} regelbar</Small>}
+                    {period.transformer_eur > 0 && <Small>{euro(period.transformer_eur)}</Small>}
                   </td>
                   <td data-what="Kabel">
                     {period.cable_m ? length(period.cable_m) : "–"}
-                    {period.cable_eur > 0 && <small>{euro(period.cable_eur)}</small>}
+                    {period.cable_eur > 0 && <Small>{euro(period.cable_eur)}</Small>}
                   </td>
                   <td data-what="Zusammen">
-                    <b>{eur ? euro(eur) : "–"}</b>
-                    {period.other_eur > 0 && <small>{euro(period.other_eur)} davon nicht aufgeteilt</small>}
+                    <span className="font-semibold">{eur ? euro(eur) : "–"}</span>
+                    {period.other_eur > 0 && (
+                      <Small>davon {euro(period.other_eur)} weder Trafo noch Kabel</Small>
+                    )}
+                    {period.turned > 0 && (
+                      <Small>darin {number(period.turned)} gedrehte Hausanschlüsse</Small>
+                    )}
                   </td>
                   <td data-what="Fehlt darin">{gaps.join(", ") || "nichts"}</td>
                 </tr>
@@ -77,7 +81,7 @@ export function Build({ periods, choice, choose }: Part) {
             })}
           </tbody>
         </table>
-      </div>
-    </section>
+      </Frame>
+    </Section>
   );
 }

@@ -2,9 +2,10 @@
 import { useRef, useState } from "react";
 import { writeDecision } from "./assumptions";
 import { BY, thisMonth } from "./Decision";
-import { toList } from "./parts";
+import { Icon } from "./design/Icon";
+import { Button, FIELD, LABEL, Note, toList } from "./parts";
 import { put } from "./study";
-import { euro, type Now, number, type Row, type Street, streets } from "./words";
+import { euro, type Now, named, number, type Row, type Street, streets } from "./words";
 
 /** A street can be marked if it has a known measure nobody decided yet. */
 const markable = ({ plan }: Row) => plan !== null && !plan.decided;
@@ -13,6 +14,8 @@ export type Marking = ReturnType<typeof useProgramme>;
 
 /** Largest page the service gives. */
 const MOST = 1_000;
+
+const BOX = "size-[1.15rem] cursor-pointer";
 
 /** Every street of a selection that can be marked, `kept` being its query. */
 async function every(kept: string): Promise<Row[]> {
@@ -62,10 +65,11 @@ export function useProgramme(now: Now, kept: string, again: () => void) {
 
 export function MarkAll({ of: { rows, chosen, all, mark } }: { of: Marking }) {
   return (
-    <th scope="col" className="mark">
+    <th scope="col" className="w-9">
       <input
         type="checkbox"
-        aria-label="Alle auf dieser Seite markieren"
+        className={BOX}
+        aria-label={named.markAll}
         checked={all}
         ref={(box) => {
           if (box) box.indeterminate = !all && chosen.length > 0;
@@ -79,11 +83,12 @@ export function MarkAll({ of: { rows, chosen, all, mark } }: { of: Marking }) {
 export function Mark({ street, of: { chosen, mark } }: { street: Row; of: Marking }) {
   const on = chosen.some(({ file }) => file === street.file);
   return (
-    <td className="mark">
+    <td className="w-9">
       {markable(street) && (
         <input
           type="checkbox"
-          aria-label={`${street.name} markieren`}
+          className={`${BOX} mt-0.5`}
+          aria-label={named.mark(street.name)}
           checked={on}
           onChange={() => mark([street], !on)}
         />
@@ -143,47 +148,50 @@ export function Programme({ of: { chosen, keep, rest, again } }: { of: Marking }
     <>
       <div role="status">
         {done && !busy && (
-          <div className="note">
-            {done.saved > 0 && `${streets(done.saved)} beschlossen.`}
-            {done.left > 0 && ` Angehalten: ${streets(done.left)} noch markiert.`}
+          <Note role="none" tone={done.failed.length ? "critical" : done.left ? "info" : "done"}>
+            <p>
+              {done.saved > 0 && `${streets(done.saved)} beschlossen.`}
+              {done.left > 0 && ` Angehalten: ${streets(done.left)} noch markiert.`}
+            </p>
             {done.failed.slice(0, NAMED).map(({ file, name, why }) => (
-              <div key={file}>{`${name}: ${why}`}</div>
+              <p key={file}>{`${name}: ${why}`}</p>
             ))}
-            {done.failed.length > NAMED && <div>{`und ${number(done.failed.length - NAMED)} weitere`}</div>}
-          </div>
+            {done.failed.length > NAMED && <p>{`und ${number(done.failed.length - NAMED)} weitere`}</p>}
+          </Note>
         )}
       </div>
       {(chosen.length > 0 || busy) && (
         <form
-          className="programme"
+          className="programme material z-[5] mb-4 flex flex-wrap items-end gap-x-4 gap-y-3 rounded-panel border border-separator px-4 py-3 lg:sticky lg:top-[calc(var(--topbar)+0.5rem)]"
           onSubmit={(event) => {
             event.preventDefault();
             decide();
           }}
         >
-          <p>
-            <b>{streets(chosen.length)} markiert</b>, je die günstigste Maßnahme, zusammen {euro(sum)}
+          <p className="basis-full">
+            <span className="font-semibold">{streets(chosen.length)} markiert</span>, je die günstigste
+            Maßnahme, zusammen {euro(sum)}
             {priced.length < chosen.length &&
               ` und ${number(chosen.length - priced.length)} mit unbekannten Kosten`}
             .{" "}
             {rest && !busy && (
-              <button
-                type="button"
-                className="link"
+              <Button
+                variant="plain"
                 onClick={() => {
                   setTrouble(false);
                   rest().catch(() => setTrouble(true));
                 }}
               >
                 Auch alle anderen Seiten markieren
-              </button>
+              </Button>
             )}
             {trouble && " Der Dienst antwortet nicht."}
           </p>
-          <label>
+          <label className={LABEL}>
             In Betrieb ab
             <input
               type="number"
+              className={`${FIELD} w-40`}
               min={2000}
               max={2100}
               placeholder="je nach Straße"
@@ -192,26 +200,30 @@ export function Programme({ of: { chosen, keep, rest, again } }: { of: Marking }
               onChange={(event) => setYear(event.target.value)}
             />
           </label>
-          <label className="wide">
+          <label className={`${LABEL} min-w-0 flex-[1_1_16rem]`}>
             Warum?
-            <input required value={reason} onChange={(event) => setReason(event.target.value)} />
+            <input
+              required
+              className={FIELD}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
           </label>
-          <label>
+          <label className={LABEL}>
             Wer?
-            <input required value={by} onChange={(event) => setBy(event.target.value)} />
+            <input required className={FIELD} value={by} onChange={(event) => setBy(event.target.value)} />
           </label>
-          <button type="submit" className="main" disabled={busy !== undefined}>
+          <Button type="submit" variant="primary" disabled={busy !== undefined}>
             {busy ? `${number(busy.at)} von ${number(busy.of)} …` : "Gemeinsam beschließen"}
-          </button>
+          </Button>
           {busy !== undefined && (
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 stop.current = true;
               }}
             >
-              Anhalten
-            </button>
+              <Icon name="stop" size={14} /> Anhalten
+            </Button>
           )}
         </form>
       )}

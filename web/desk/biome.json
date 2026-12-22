@@ -1,6 +1,17 @@
 {
-  "files": { "includes": ["src/**", "tests/**", "*.ts", "!!src/schema.ts"] },
+  "files": {
+    "includes": [
+      "src/**",
+      "tests/**",
+      "scripts/**",
+      "*.ts",
+      "!!src/schema.ts",
+      "!!src/design/stack.css",
+      "!!src/design/Icon.tsx"
+    ]
+  },
   "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 110 },
+  "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
     "enabled": true,
     "rules": {

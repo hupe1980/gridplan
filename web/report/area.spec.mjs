@@ -38,7 +38,7 @@ test("what has to be built stands by period, and what is missing from the sums b
   const table = page.locator("#build");
   await expect(table.locator("tbody th")).toHaveText(["bis 2026", "2027 bis 2030", "2031 bis 2035", "2036 bis 2040", "2041 bis 2045"]);
   const cells = table.locator("tbody tr").nth(1).locator("td");
-  await expect(cells).toHaveText(["5 Straßen3 beschlossen", "3 × 400 kVA90.000 €", "1.396 m209.325 €", "299.325 €", "1 Kabel unbekannter Länge, 1 Maßnahme ohne bekannte Kosten"]);
+  await expect(cells).toHaveText(["5 Straßen3 beschlossen", "3 × 400 kVA90.000 €", "1.396 m209.325 €", "299.325 €", "1 Kabel unbekannter Länge, 1 Maßnahme ohne bekannte Kosten, 3 Straßen, deren Maßnahme nicht bis zum letzten Jahr reicht"]);
   await expect(table.locator("tbody tr").first()).toContainText("1 Straße1 × 400 kVA30.000 €480 m72.000 €102.000 €");
 });
 

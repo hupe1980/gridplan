@@ -51,13 +51,15 @@
         period.no_length && `${some(period.no_length, "Kabel", "Kabel")} unbekannter Länge`,
         period.no_cost && `${some(period.no_cost, "Maßnahme", "Maßnahmen")} ohne bekannte Kosten`,
         period.open && `${streets(period.open)} ohne bekannte Lösung`,
+        period.short && `${streets(period.short)}, deren Maßnahme nicht bis zum letzten Jahr reicht`,
       ].filter(Boolean);
       return el("tr", {}, el("th", { scope: "row" }, when(period)),
         el("td", {}, streets(period.streets), period.decided ? el("small", {}, `${number(period.decided)} beschlossen`) : null),
         el("td", { "data-what": "Trafos" }, sizes.length ? sizes.map(([kva, count]) => `${number(count)} × ${number(Number(kva))} kVA`).join(", ") : "–",
           period.regulated ? el("small", {}, `${number(period.regulated)} regelbar`) : null, period.transformer_eur ? el("small", {}, euro(period.transformer_eur)) : null),
         el("td", { "data-what": "Kabel" }, period.cable_m ? metres(period.cable_m) : "–", period.cable_eur ? el("small", {}, euro(period.cable_eur)) : null),
-        el("td", { "data-what": "Zusammen" }, el("b", {}, eur ? euro(eur) : "–"), period.other_eur ? el("small", {}, `${euro(period.other_eur)} davon nicht aufgeteilt`) : null),
+        el("td", { "data-what": "Zusammen" }, el("b", {}, eur ? euro(eur) : "–"), period.other_eur ? el("small", {}, `davon ${euro(period.other_eur)} weder Trafo noch Kabel`) : null,
+          period.turned ? el("small", {}, `darin ${number(period.turned)} gedrehte Hausanschlüsse`) : null),
         el("td", { "data-what": "Fehlt darin" }, gaps.join(", ") || "nichts"));
     });
     $("build-part").hidden = !rows.length;
@@ -83,7 +85,7 @@
           ` ${percent(count.broken / count.futures)}`);
       });
       const { plan } = street;
-      const fix = plan ? [plan.name, el("small", {}, [plan.price ? euro(plan.price.eur) : plan.work.cable || plan.work.transformer_kva !== null ? "Kosten unbekannt" : "baut nichts", plan.decided && `beschlossen, ab ${plan.year}`].filter(Boolean).join(" · ")),
+      const fix = plan ? [plan.name, el("small", {}, [plan.price ? euro(plan.price.eur) : plan.work.cable || plan.work.transformer_kva !== null || plan.work.turned != null ? "Kosten unbekannt" : "baut nichts", plan.decided && `beschlossen, ab ${plan.year}`].filter(Boolean).join(" · ")),
         ...lacks(plan).map((lack) => el("small", {}, lack))] : [first ? "keine mit bekannten Kosten" : "nicht nötig"];
       const notes = [some(street.homes, "Haushalt", "Haushalte"), verdict.settled ? "" : "knapp", street.hints ? some(street.hints, "Auffälligkeit im Netz", "Auffälligkeiten im Netz") : ""];
       return el("tr", {},

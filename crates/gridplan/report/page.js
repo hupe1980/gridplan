@@ -108,7 +108,7 @@ function cost(row) {
   const { price, missing, work } = laid(row);
   if (price) return euro(price.eur);
   if (missing) return missing.de;
-  return work.cable || work.transformer_kva !== null ? "keine Kosten genannt" : "baut nichts";
+  return work.cable || work.transformer_kva !== null || work.turned != null ? "keine Kosten genannt" : "baut nichts";
 }
 
 // ---------------------------------------------------------------- the comparison
@@ -465,7 +465,7 @@ async function calculate(study) {
   // The answer before the change, to set beside the one after it.
   const was = before === stored ? $("answer").textContent : before.was;
   const runs = before.runs.map(({ all }) => ({ all: same ? all : [], findings: [], verdict: null, done: false }));
-  const now = { study, runs, laid: before.laid.map(() => null), cheapest: null, longest: null, lasting: null, measured: new Map(), was };
+  const now = { study, runs, laid: before.laid.map(() => null), cheapest: null, longest: null, lasting: null, measured: new Map(), was, failed: /** @type {string | null} */ (null) };
   view = now;
   draw();
   try {
@@ -480,7 +480,9 @@ async function calculate(study) {
     now.lasting = await request({ lasting: { study, findings: runs[0].findings } });
     if (now === view) draw();
   } catch (error) {
-    if (now === view) $("status").textContent = `Das ließ sich nicht rechnen: ${error instanceof Error ? error.message : error}`;
+    // Stop at the first error: the rows still waiting would wait for ever.
+    now.failed = `Das ließ sich nicht rechnen: ${error instanceof Error ? error.message : error}`;
+    if (now === view) draw();
   }
 }
 
@@ -631,6 +633,7 @@ function rests() {
       price.cable_eur !== null && `${number(work.cable_m)} m Kabel zu je ${euro(rates.cable_m)}`,
       price.transformer_eur !== null && `Trafo ${number(work.transformer_kva)} kVA ${euro(price.transformer_eur - (work.regulated ? rates.regulated : 0))}`,
       work.regulated && `Regelung ${euro(rates.regulated)}`,
+      work.turned != null && `${number(work.turned)} gedrehte Hausanschlüsse zu je ${euro(rates.phase_turn)}`,
     ].filter(Boolean);
     return [`${fix.name}: ${euro(price.eur)}${sums.length ? ` aus ${sums.join(", ")}` : ""}.`, `${from.source}, Stand ${month(from.date)}`];
   });
@@ -663,7 +666,7 @@ function draw() {
   const busy = view.runs.filter((run) => !run.done).length;
   // While it calculates, the last answer stays where it is, dimmed: nothing jumps.
   $("top").classList.toggle("stale", busy > 0);
-  $("top").setAttribute("aria-busy", String(busy > 0));
+  $("top").setAttribute("aria-busy", String(busy > 0 && !view.failed));
   if (!busy) {
     const [title, because, long] = answer();
     if ($("answer").textContent !== title) $("answer").textContent = title;
@@ -671,8 +674,8 @@ function draw() {
     $("lasting").textContent = long;
     decision();
   }
-  $("was").textContent = busy ? "Rechnet neu …" : against();
-  $("status").textContent = busy ? `Rechnet in diesem Browser: ${view.runs.length - busy} von ${view.runs.length} Zeilen stehen.` : "";
+  $("was").textContent = view.failed ? "Nicht neu gerechnet." : busy ? "Rechnet neu …" : against();
+  $("status").textContent = view.failed ?? (busy ? `Rechnet in diesem Browser: ${view.runs.length - busy} von ${view.runs.length} Zeilen stehen.` : "");
   compare();
   why();
   story();
@@ -779,8 +782,26 @@ async function main() {
       : "Dieser Bericht wurde ohne das Netz geschrieben und kann deshalb nicht neu rechnen.";
   }
   rests();
+  requests();
   listen();
   draw();
+}
+
+/** The answers to connection requests, as the program gave them. */
+function requests() {
+  const offers = file.outcome.offers ?? [];
+  $("requests").hidden = $("toc-requests").hidden = offers.length === 0;
+  const hours = (minutes) => `${number(minutes / 60, 1)} h`;
+  $("offers").replaceChildren(...offers.map(({ request, fits, already, examined, most_kw, minutes, futures }) => {
+    const what = `${request.name}: ${number(request.kw, 1)} kW ${request.kind === "solar" ? "Solar" : "Last"} an ${nodeOf(request.node)} ab ${request.year}`;
+    const said = fits ? "passt." : most_kw ? `passt nicht; höchstens ${number(most_kw, 1)} kW passen.` : "passt nicht; keine feste Leistung passt.";
+    const limited = minutes && minutes[1] > 0
+      ? `Bei voller Leistung kommen ${hours(minutes[0])} der sechs betrachteten Tage hinzu, in denen eine Grenze reißt, in der mittleren von ${futures} Zukünften, höchstens ${hours(minutes[1])}. So lange müsste ein flexibler Anschluss sie begrenzen.`
+      : "";
+    const before = already ? `${already} von ${examined} Zukünften reißen ${request.year} schon ohne sie; das wird ihr nicht angelastet.` : "";
+    const notes = [limited, before].filter(Boolean).join(" ");
+    return el("li", {}, el("b", {}, what), ` ${said}`, notes ? el("small", {}, notes) : null);
+  }));
 }
 
 main().catch((error) => {

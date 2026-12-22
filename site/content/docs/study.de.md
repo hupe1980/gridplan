@@ -1,6 +1,6 @@
 +++
 title = "Die Studiendatei"
-description = "Jedes Feld einer gridplan-Studie: Jahre, Grenzen, Haushalte, Zuwachs, Begrenzungen, Maßnahmen, Preise und Entscheidung, mit Bereichen und Vorgaben."
+description = "Jedes Feld einer gridplan-Studie: Jahre, Grenzen, Haushalte, Zuwachs, Begrenzungen, Maßnahmen, Preise, Anschlussanfragen und Entscheidung."
 weight = 3
 [extra]
 group = "Use"
@@ -307,10 +307,11 @@ Eine Maßnahme ist eine einzelne oder mehrere zusammen, gemessen an denselben Zu
 | `second_cable_to` | Ein zweites Kabel bis zu diesem Knoten, wenn du es besser weißt als die Regel |
 | `transformer_kva` | Ein Trafo dieser Größe, wenn du es besser weißt |
 | `regulated_voltage` | Ein Trafo, der diese Spannung an der Station hält, bezogen auf die Nennspannung, 0.9 bis 1.1, etwa 1.02 |
+| `balance_phases` | Hausanschlüsse werden auf andere Phasen gedreht, Abgang für Abgang, sodass die Phasen etwa gleich tragen. [Wie](@/docs/model.de.md#turning-phases) |
 | `limit_14a` | Wallboxen und Wärmepumpen werden auf das gehalten, was § 14a EnWG ihnen garantiert, 4,2 kW (BNetzA BK6-22-300). Eine Brücke: Die Ausbaupflicht bleibt |
 | `cost` | `{ eur, source, date }`, etwa ein Angebot. Er zählt anstelle der Preise |
 
-Die ersten beiden sind Regeln: Sie passen zu jeder Straße, also haben Straßen, die dieser [folgen](@/docs/area.de.md),
+`second_cable`, `transformer_steps` und `balance_phases` sind Regeln: Sie passen zu jeder Straße, also haben Straßen, die dieser [folgen](@/docs/area.de.md),
 sie auch. Die Hälfte bis zwei Drittel eines Abgangs sind für ein zweites Kabel üblich. Die Antwort nennt die Knoten,
 die Meter und die Größe, zu denen eine Regel kam, und
 [wie gridplan die Abgänge wählt](@/docs/model.de.md#second-cables-by-a-rule). Um genau diese zu behalten, was immer
@@ -324,18 +325,50 @@ bleibt mit dem Grund im Vergleich.
 ### Preise {#prices}
 
 gridplan multipliziert, was eine Maßnahme baut, mit deinen Sätzen. Die Mengen kennt es: die Meter zweites Kabel aus
-dem Netz und die Größe des Trafos aus der Maßnahme.
+dem Netz, die Größe des Trafos aus der Maßnahme und die Hausanschlüsse, die eine Maßnahme dreht, aus den Zukünften.
 
 | Feld | Bedeutung |
 |---|---|
 | `cable_m` | Euro für einen Meter zweites Kabel, verlegt |
 | `transformer` | Euro für einen Trafo, eingebaut, nach seiner Größe in kVA: `{ 400 = 30000, 630 = 37000 }`. Nenn alle Größen, die du verwendest; `transformer_steps` zählt an ihnen entlang |
 | `regulated` | Was ein regelbarer Trafo mehr kostet als ein anderer seiner Größe |
+| `phase_turn` | Euro für das Drehen eines Hausanschlusses auf andere Phasen: ein Einsatz einer Elektrofachkraft, kein Graben |
 | `source`, `date` | Woher die Sätze stammen, und ihr Monat |
 
 Jeder Satz ist optional, aber der Abschnitt nennt mindestens einen. Fehlt eine Zahl, sind die Kosten unbekannt,
 und die Antwort nennt die Zahl: den Satz oder die Länge des Kabels, wenn das Netz sie nicht angibt. Ein Satz für
 eine ähnliche Größe wird nicht stattdessen verwendet.
+
+### Anschlussanfragen {#connection-requests}
+
+```toml
+[[request]]
+name = "Wallbox Birkenweg 4"
+node = 124
+kw = 22
+kind = "load"
+year = 2030
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `name` | Wie Sie sie nennen, höchstens 60 Zeichen, eindeutig in der Studie |
+| `node` | Der Niederspannungsknoten, an den sie angeschlossen wird |
+| `kw` | Ihre Leistung in kW, über 0 und höchstens 10 000: bezogen, oder in der Spitze eingespeist |
+| `kind` | `load` zieht ihre Leistung zu jeder Zeit, die strengste Lesart einer Anschlussleistung; `solar` speist am klaren Tag ein wie die Anlagen der Netzdatei |
+| `year` | Das Jahr, ab dem sie angeschlossen ist, eines der betrachteten Jahre |
+
+Höchstens acht Anfragen. Jede wird allein beantwortet, an der Straße, wie sie in ihrem Jahr ist, ohne die
+Maßnahmen, auf denselben Zukünften wie die Straße ohne sie: Sie **passt**, wenn sie bei voller Leistung in keiner
+der ersten 200 Zukünfte eine Grenze reißen lässt, die diese Zukunft ohne sie hält. Eine Grenze, die eine Zukunft
+schon reißt, wird ihr nicht angelastet; eine Solaranlage wird nicht für die niedrige Spannung eines Winterabends
+abgelehnt. Passt sie nicht, nennt die Antwort das Meiste, was passt, auf 0,5 kW abgerundet, und wie viele Stunden
+der sechs betrachteten Tage sie bei voller Leistung hinzufügt, in denen eine Grenze reißt: die mittlere und die
+längste über 20 Zukünfte. So viel müsste ein
+flexibler Netzanschluss begrenzen, bevor eine Anfrage abgelehnt wird (§ 17 Abs. 2 S. 2 und Abs. 2b EnWG in der
+Fassung von BT-Drs. 21/9679, in Kraft ab 1. Januar 2027). Reißt die Straße in diesem Jahr schon ohne die
+Anfrage, sagt die Antwort, in wie vielen Zukünften. Anfragen ändern das Urteil der Straße nicht und werden
+nicht mit `like` übernommen.
 
 ### Die Entscheidung {#the-decision}
 

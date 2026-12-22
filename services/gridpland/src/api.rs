@@ -38,6 +38,7 @@ pub fn router(planner: Arc<Planner>) -> Router {
         .route("/api/v1/studies", post(follow))
         .route("/api/v1/events", get(events))
         .nest_service("/mcp", gridplan_service::mcp::service(crate::mcp::tools(planner.clone())))
+        .fallback(missing)
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .with_state(planner)
 }
@@ -45,6 +46,15 @@ pub fn router(planner: Arc<Planner>) -> Router {
 async fn shell() -> impl IntoResponse {
     let page = Html(include_str!("../../../web/desk/dist/index.html"));
     (PLAIN, [(header::CONTENT_SECURITY_POLICY, DESK_POLICY)], page)
+}
+
+/// A page that does not exist is the desk saying so; anything else is an empty 404.
+async fn missing(uri: axum::http::Uri) -> Response {
+    let path = uri.path();
+    if path.starts_with("/api/") || path.starts_with("/mcp") || path.starts_with("/assets/") {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    (StatusCode::NOT_FOUND, shell().await).into_response()
 }
 
 async fn asset(Path(file): Path<String>) -> Response {

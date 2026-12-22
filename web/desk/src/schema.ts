@@ -425,6 +425,8 @@ export interface components {
                 [key: string]: string;
             };
             lasting: components["schemas"]["Lasting"] | null;
+            /** @description Answers to the study's connection requests; absent if there are none. */
+            offers?: components["schemas"]["Offer"][];
         };
         /** @description The street with a fix. */
         Fixed: {
@@ -450,6 +452,8 @@ export interface components {
             transformer_steps?: number;
             regulated_voltage?: number;
             limit_14a?: boolean;
+            /** @description House connections are turned onto other phases, feeder by feeder, so that the phases carry about the same. */
+            balance_phases?: boolean;
             cost?: {
                 eur: number;
                 source: string;
@@ -513,6 +517,8 @@ export interface components {
             transformer_kva: number | null;
             /** @description Whether that is regulated. */
             regulated: boolean;
+            /** @description House connections turned onto other phases: the mean over the first 100 futures of the last year, rounded up. Absent if none. */
+            turned?: number | null;
         };
         /** @description What a fix costs. */
         Price: {
@@ -571,10 +577,14 @@ export interface components {
             transformer_eur: number;
             /** @description Costs that cannot be divided. */
             other_eur: number;
+            /** @description House connections turned onto other phases. */
+            turned: number;
             /** @description Measures that build something at an unknown cost. */
             no_cost: number;
             /** @description Streets that first break in it and have no measure. */
             open: number;
+            /** @description Measures that do not hold to the last year examined, are a bridge only or do nothing in their street: those streets need more. */
+            short: number;
         };
         /** @description What was decided for the street. */
         Decision: {
@@ -596,6 +606,8 @@ export interface components {
             };
             /** @description What a regulated transformer costs more. */
             regulated?: number;
+            /** @description Euros for turning one house connection onto other phases. */
+            phase_turn?: number;
             source: string;
             date: string;
         };
@@ -623,6 +635,29 @@ export interface components {
             en50160: number;
             /** @description The share of all broken futures that would pass the weekly test, as en50160 of futures fits it at 95 % (Clopper & Pearson). */
             passing: number[];
+        };
+        /** @description The answer to a connection request (§ 17 (2) S. 2 EnWG). */
+        Offer: {
+            request: {
+                name: string;
+                node: number;
+                kw: number;
+                /** @enum {string} */
+                kind: "load" | "solar";
+                year: number;
+            };
+            /** @description Whether, at full power, it breaks a limit in none of the futures examined that the future does not break without it. */
+            fits: boolean;
+            /** @description Futures that break a limit in that year without it already; such a limit is not blamed on it. */
+            already: number;
+            /** @description Futures it is judged on. */
+            examined: number;
+            /** @description The most that fits, rounded down to 0.5 kW; null if all of it fits. */
+            most_kw: number | null;
+            /** @description Minutes of the six days examined that it adds in which a limit breaks, at full power: middle and longest. */
+            minutes: number[] | null;
+            /** @description Futures the minutes come from. */
+            futures: number;
         };
     };
     responses: never;

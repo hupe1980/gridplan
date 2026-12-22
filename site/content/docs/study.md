@@ -1,6 +1,6 @@
 +++
 title = "The study file"
-description = "Every field of a gridplan study file: years, limits, homes, growth, caps, fixes, prices and the decision, with ranges, defaults and what is refused."
+description = "Every field of a gridplan study: years, limits, homes, growth, caps, fixes, prices, connection requests and the decision, with ranges and defaults."
 weight = 3
 [extra]
 group = "Use"
@@ -300,10 +300,11 @@ A fix is one measure or several together, judged on the same futures as the stre
 | `second_cable_to` | A second cable to this node, if you know better than the rule |
 | `transformer_kva` | A transformer of this size, if you know better |
 | `regulated_voltage` | A transformer that holds this voltage at the substation, relative to the rated one, 0.9 to 1.1, such as 1.02 |
+| `balance_phases` | House connections are turned onto other phases, feeder by feeder, so that the phases carry about the same. [How](@/docs/model.md#turning-phases) |
 | `limit_14a` | Chargers and heat pumps are held at what § 14a EnWG guarantees them, 4.2 kW (BNetzA BK6-22-300). A bridge: the duty to reinforce stays |
 | `cost` | `{ eur, source, date }`, such as an offer. It counts in place of the prices |
 
-The first two are rules: they fit any street, so streets that [follow](@/docs/area.md) this one have them too.
+`second_cable`, `transformer_steps` and `balance_phases` are rules: they fit any street, so streets that [follow](@/docs/area.md) this one have them too.
 Half to two thirds of a feeder are usual for a second cable. The answer names the nodes, the metres and the size a
 rule came to, and [how gridplan chooses the feeders](@/docs/model.md#second-cables-by-a-rule). To keep exactly these
 whatever you change later, state them as node and size. A fix that names a node, a size or a cost belongs to its
@@ -316,17 +317,47 @@ comparison with the reason.
 ### Prices
 
 gridplan multiplies what a fix builds by your rates. It knows the quantities: the metres of second cable from
-the grid, and the size of the transformer from the fix.
+the grid, the size of the transformer from the fix, and the house connections a fix turns from the futures.
 
 | Field | Meaning |
 |---|---|
 | `cable_m` | Euros for a metre of second cable, laid |
 | `transformer` | Euros for a transformer, fitted, by its size in kVA: `{ 400 = 30000, 630 = 37000 }`. List all sizes you use; `transformer_steps` counts along them |
 | `regulated` | What a regulated transformer costs more than another one of its size |
+| `phase_turn` | Euros for turning one house connection onto other phases: an electrician's visit, no trench |
 | `source`, `date` | Where the rates come from, and their month |
 
 Each rate is optional, but the section states at least one. If a figure is missing, the cost is unknown and
 the answer names the figure: the rate, or the length of the cable if the grid does not say it. No rate of a similar size is used instead.
+
+### Connection requests
+
+```toml
+[[request]]
+name = "Wallbox Birkenweg 4"
+node = 124
+kw = 22
+kind = "load"
+year = 2030
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | What you call it, up to 60 characters, unique in the study |
+| `node` | The low-voltage node it connects to |
+| `kw` | Its power in kW, above 0 and at most 10 000: drawn, or fed in at its peak |
+| `kind` | `load` draws its power at every step, the strictest reading of a connection power; `solar` feeds in on the clear day like the systems of the grid file |
+| `year` | The year from which it is connected, one of the years examined |
+
+Up to eight requests. Each is answered alone, on the street as it is in its year, without the fixes, and on the
+same futures as the street without it: it **fits** when, at full power, it breaks a limit in none of the first 200
+futures that the future does not break without it. A limit a future breaks already is not blamed on it, so solar
+is not refused for a winter evening's low voltage. If it does not fit, the answer names the most that does,
+rounded down to 0.5 kW, and how many hours of the six days examined it adds in which a limit breaks at full
+power: the middle and the longest over 20 futures. That is what a flexible connection agreement would limit before a request is refused
+(§ 17 (2) S. 2 and (2b) EnWG as amended by BT-Drs. 21/9679, in force 1 January 2027). If the street breaks in that
+year without the request already, the answer says in how many futures. Requests do not change the verdict
+of the street and are not taken over with `like`.
 
 ### The decision
 

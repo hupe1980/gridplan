@@ -35,6 +35,10 @@ ask = "Kann gridplan alle Straßen eines Netzbetreibers planen?"
 answer = "Ja, einen Ordner auf einmal. Du legst die Annahmen einmal fest, und jede Straße folgt ihnen. gridplan area sagt, welche Straße zuerst reißt, wie viele in jedem Jahr halten und was bis wann zu bauen ist: Transformatoren, Meter Kabel und Euro. Hundert Straßen mit je zwei Maßnahmen dauern auf 14 Kernen etwa vier Minuten, zehntausend also etwa sieben Stunden, einmal. Danach werden nur die Straßen neu gerechnet, deren Netz oder Rechnung sich geändert hat."
 
 [[extra.faq]]
+ask = "Beantwortet gridplan eine Anschlussanfrage?"
+answer = "Ja: eine Last oder Solaranlage mit ihren kW an einem Knoten ab einem Jahr. Sie passt, wenn sie keine Grenze reißen lässt, die ohne sie hält; sonst nennt die Antwort das Meiste, was passt, und wie lange ein flexibler Netzanschluss nach § 17 Abs. 2b EnWG sie begrenzen müsste."
+
+[[extra.faq]]
 ask = "Was kostet gridplan?"
 answer = "Nichts. gridplan ist Open Source unter MIT oder Apache-2.0."
 +++
@@ -67,7 +71,7 @@ Die Grenze, der Ort, die Jahreszeit und die Uhrzeit. Öffne eine beliebige Zukun
 
 > Kabel und Trafo, 400 kVA: bis 2045 für 78.000 €.
 
-Zweite Kabel, größere oder regelbare Transformatoren und Steuerung nach § 14a, beurteilt auf denselben Zukünften. Eine teure Maßnahme, die nicht hilft, wird auch so gezeigt.
+Zweite Kabel, größere oder regelbare Transformatoren, getauschte Phasen und Steuerung nach § 14a, beurteilt auf denselben Zukünften. Eine teure Maßnahme, die nicht hilft, wird auch so gezeigt.
 
 </div>
 </section>

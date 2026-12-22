@@ -1,0 +1,56 @@
+/*
+ * gridplan's additions to the stack's tokens, which it never redefines. The marks of a street
+ * take two of the stack's chart colours, the same blue and orange as in the report: a filled
+ * dot holds, an open ring breaks a limit, so the shape says it without the colour.
+ */
+@import "tailwindcss" source(none);
+@import "./stack.css";
+
+/* Only the desk's own source: never the committed build, so a build does not depend on the last. */
+@source "../";
+
+@theme inline {
+  --color-holds: var(--chart-2);
+  --color-breaks: var(--chart-3);
+  /* The edge of a field: 3:1 against its surface (WCAG 1.4.11), stronger under more contrast. */
+  --color-edge: color-mix(in srgb, var(--text-2) 72%, transparent);
+  /* A hover fades on the stack's fade, so reduced motion stills every transition at once. */
+  --default-transition-duration: var(--dur-fade);
+  --default-transition-timing-function: var(--ease-out);
+  /* Nothing shows while a page loads for less than this; then a skeleton in its shape. */
+  --animate-later: later var(--dur-fade) var(--ease-out) 300ms both;
+
+  @keyframes later {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  a {
+    text-decoration-line: underline;
+    text-underline-offset: 0.2em;
+  }
+  a:hover {
+    color: var(--accent);
+  }
+}
+
+/* Outside the layers, so it wins over the utilities: the marks in the system's own colours. */
+@media (forced-colors: active) {
+  .fill-holds {
+    fill: CanvasText;
+  }
+  .fill-surface {
+    fill: Canvas;
+  }
+  .stroke-breaks {
+    stroke: CanvasText;
+  }
+}

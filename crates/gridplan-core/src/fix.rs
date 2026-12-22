@@ -48,6 +48,10 @@ pub struct Fix {
     /// Controllable devices are held at the power § 14a EnWG guarantees them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub limit_14a: bool,
+    /// House connections are turned onto other phases, feeder by feeder, so that the phases carry
+    /// about the same.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub balance_phases: bool,
     /// What it costs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<Cost>,
@@ -127,6 +131,17 @@ impl Fix {
                 Words {
  en: "BNetzA BK6-22-300, Anlage 1, Ziffer 4.5; holding the limit at all times: gridplan's own, the hardest use of the rule",
  de: "BNetzA BK6-22-300, Anlage 1, Ziffer 4.5; Begrenzung zu jeder Zeit: eigene Annahme von gridplan, die härteste Anwendung der Regel",
+ },
+            ),
+            of(
+                self.balance_phases,
+                Words {
+ en: "Turning phases: in every year examined, once that year's devices are there, house connections are turned by one or two positions of the phase sequence (L1→L2→L3→L1, so the sequence stays), feeder by feeder, largest unbalance first, until the phases carry the cold days' demand and the clear day's feed-in about equally. The operator is assumed to know every home's devices, so this is the most a one-time turn can do. Devices that switch a home's phase by the moment reach more and are not modelled. Only three-phase connections are turned; one-phase ones keep the phase of the grid file. The count is the mean over the first 100 futures of the last year, rounded up.",
+ de: "Phasen tauschen: In jedem betrachteten Jahr, wenn die Geräte des Jahres da sind, werden Hausanschlüsse um eine oder zwei Stellen der Phasenfolge gedreht (L1→L2→L3→L1, die Drehrichtung bleibt), Abgang für Abgang, die größte Schieflast zuerst, bis die Phasen den Bedarf der kalten Tage und die Einspeisung des klaren Tages etwa gleich tragen. Angenommen ist, dass der Netzbetreiber die Geräte jedes Hauses kennt; mehr kann ein einmaliges Drehen nicht leisten. Geräte, die die Phase eines Hauses von Moment zu Moment wechseln, erreichen mehr und sind nicht abgebildet. Gedreht werden nur dreiphasige Anschlüsse; einphasige behalten die Phase der Netzdatei. Gezählt wird der Mittelwert über die ersten 100 Zukünfte des letzten Jahres, aufgerundet.",
+ },
+                Words {
+ en: "dynamic phase switching reaches more: Cleenwerck, arXiv 2612.05641, 2026; the turn at the house connection keeps the sequence: VDE-AR-N 4100",
+ de: "dynamisches Umschalten erreicht mehr: Cleenwerck, arXiv 2612.05641, 2026; das Drehen am Hausanschluss behält die Drehrichtung: VDE-AR-N 4100",
  },
             ),
         ]
@@ -230,13 +245,14 @@ fn measures(fix: &Fix, wrong: &mut impl FnMut(Text, Text)) {
             ),
         );
     }
-    let measures = [cables, larger, [fix.limit_14a, fix.regulated_voltage.is_some()]];
+    let measures =
+        [cables, larger, [fix.limit_14a, fix.regulated_voltage.is_some()], [fix.balance_phases; 2]];
     if !measures.concat().contains(&true) {
         wrong(
             place(),
             Text::new(
-                "does nothing; give second_cable, transformer_steps, regulated_voltage or limit_14a, or second_cable_to a node and transformer_kva a size",
-                "Bewirkt nichts. Gib second_cable, transformer_steps, regulated_voltage oder limit_14a an, oder mit second_cable_to einen Knoten und mit transformer_kva eine Größe.",
+                "does nothing; give second_cable, transformer_steps, regulated_voltage, balance_phases or limit_14a, or second_cable_to a node and transformer_kva a size",
+                "Bewirkt nichts. Gib second_cable, transformer_steps, regulated_voltage, balance_phases oder limit_14a an, oder mit second_cable_to einen Knoten und mit transformer_kva eine Größe.",
             ),
         );
     }

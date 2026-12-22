@@ -139,6 +139,39 @@ wie jede andere Maßnahme. Ob die Kabel reichen, ist eine Antwort, keine Vorauss
 Ein Anteil von der Hälfte bis zwei Dritteln folgt Arnold, *Planungsgrundsätze für Niederspannungsnetze*
 (2019); die Wahl der Abgänge ist eine eigene Annahme von gridplan.
 
+## Phasen tauschen {#turning-phases}
+
+Ein E-Auto an einer Phase, eine kleine Wärmepumpe an einer Phase, ein Haushaltsgerät: Welche Phase jedes nutzt,
+wird ausgelost, also kann in einer Zukunft eine Phase eines Abgangs viel mehr tragen als die anderen. Das senkt
+die Spannung dieser Phase zuerst und lässt den Neutralleiter den Unterschied tragen. Ein Netzbetreiber kann einen
+Hausanschluss am Hausanschlusskasten um eine oder zwei Stellen der Phasenfolge drehen (L1→L2→L3→L1), sodass, was
+L1 speiste, L2 speist; die Drehrichtung bleibt, Drehstrommotoren laufen weiter richtig herum. Das kostet einen
+Einsatz, keinen Graben.
+
+Mit `balance_phases = true` nimmt gridplan in jedem betrachteten Jahr und jeder Zukunft die dreiphasigen
+Anschlüsse jedes Abgangs, die größte Schieflast zuerst, und gibt jedem die Drehung, die die Phasen des Abgangs bis
+dahin am gleichmäßigsten lässt, gemessen am mittleren Bedarf der kalten Tage und an der mittleren Einspeisung des
+klaren Tages. Einphasige Anschlüsse behalten die Phase der Netzdatei und zählen in der Bilanz mit. Dann wird
+gerechnet wie bei jeder Maßnahme, an denselben Zukünften. Die Arbeit nennt die gedrehten Anschlüsse: den
+Mittelwert über die ersten 100 Zukünfte des letzten Jahres, aufgerundet, bewertet mit `phase_turn`.
+
+Angenommen ist, dass der Netzbetreiber beim Drehen die Geräte jedes Hauses kennt, wie Smart Meter es ihm sagen
+werden; in Wirklichkeit wird ein Anschluss einmal gedreht, mit weniger Wissen, also ist das das Meiste, was ein
+einmaliges Drehen leisten kann. Geräte, die die Phase eines Hauses von Moment zu Moment wechseln, erreichen mehr:
+In einer Dissertation an einem Abgang mit 91 Wohnungen hoben fünf davon die mittlere Aufnahmefähigkeit für
+Solaranlagen von 61 % auf 83 % des Vollausbaus (Cleenwerck, arXiv 2612.05641, 2026). Sie sind nicht abgebildet.
+
+| Die Vorführung | Wie sie ist | Phasen getauscht |
+|---|---|---|
+| Zukünfte, die 2030 reißen | 31 von 500 | 10 von 1.000 |
+| Zukünfte, die 2035 reißen | 151 von 500 | 129 von 1.000 |
+| Zukünfte, die 2040 reißen | 410 von 500 | 608 von 1.000 |
+| Gedrehte Hausanschlüsse | – | 32 |
+
+Drehen allein verschiebt das Jahr nicht: 2035 reißen noch 13 % der Zukünfte, die Vorführung lässt 10 % zu. Es
+leistet mehr als die Steuerung nach § 14a (122 von 500 im Jahr 2035) und baut nichts. Füge `[[fix]]` mit
+`balance_phases = true` zu `musterstrasse/study.toml` hinzu und rechne noch einmal.
+
 ## Die günstigste Maßnahme {#the-cheapest-fix}
 
 Die günstigste Maßnahme ist die mit den niedrigsten Kosten, angegeben oder aus deinen Preisen, die mit einem
@@ -149,6 +182,18 @@ Jahr, wird keine genannt.
 Hält keine Maßnahme bis zum letzten Jahr, nennt die Antwort die mit Kosten, die am längsten hält, und länger als
 die Straße ohne Maßnahme; von zweien, die gleich lange halten, die günstigere. Sie sagt, bis wann: Die Straße
 braucht dann später mehr, und ein Gebiet zählt diese Maßnahme statt gar keiner.
+
+## Eine Anschlussanfrage {#a-connection-request}
+
+Eine [Anfrage](@/docs/study.de.md#connection-requests) ist ein dreiphasiger Anschluss, der an seinem Knoten zur
+Straße seines Jahres kommt. Zukünfte werden aus ihren Seeds gezogen, Zukunft 7 ist also mit und ohne sie
+dieselbe: Sie passt, wenn keine der ersten 200 Zukünfte mit ihr eine Grenze reißt, die diese Zukunft ohne sie
+hält. Das ist strenger als das Urteil der Straße, das einen Anteil gerissener Zukünfte zulässt, und widerspricht
+ihm nie. Sonst wird das Meiste, was passt, durch achtmaliges Halbieren zwischen nichts und der angefragten Leistung
+gesucht und auf 0,5 kW abgerundet. Eine Last, die zu jeder Zeit ihre volle Leistung zieht, ist die strengste
+Lesart; eine gesteuerte Wärmepumpe oder Ladestelle passt mit mehr. Die Stunden, in denen eine Grenze reißt,
+kommen aus jedem Schritt der sechs Tage der ersten 20 Zukünfte, mit der Anfrage bei voller Leistung und ohne
+sie: was sie hinzufügt.
 
 ## Was es annimmt {#what-it-assumes}
 

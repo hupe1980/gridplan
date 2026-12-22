@@ -13,7 +13,14 @@ function folder() {
   execFileSync(program("gridplan"), ["demo", at]);
   const study = readFileSync(join(at, "study.toml"), "utf8").replace(/years = .*/, "years = [2026, 2045]");
   const [head, ...fixes] = study.split("[[fix]]");
-  writeFileSync(join(at, "study.toml"), `${head}[[fix]]${fixes[2]}`);
+  const requests = [
+    ["Wallbox", 11, "load"],
+    ["Ladepark", 200, "load"],
+  ].map(
+    ([name, kw, kind]) =>
+      `\n[[request]]\nname = "${name}"\nnode = 124\nkw = ${kw}\nkind = "${kind}"\nyear = 2026\n`,
+  );
+  writeFileSync(join(at, "study.toml"), `${head}[[fix]]${fixes[2]}${requests.join("")}`);
   const trap = (head ?? "").replace(
     'name = "Musterstraße"',
     `name = "<img src=x onerror=document.title='broken'>"`,
@@ -389,7 +396,7 @@ test("a street that follows another says so", async ({ page, desk }) => {
   await page.goto(`${desk.url}/street/side.toml`);
   await expect(page.getByText("Was hier nicht eigens steht, kommt aus")).toBeVisible();
   // The fixes follow too, and one can be decided here.
-  await expect(page.locator("#order")).toContainText("zweites Kabel bis Knoten 116, 320 m");
+  await expect(page.locator("#fixes")).toContainText("zweites Kabel bis Knoten 116, 320 m");
   await page.getByRole("button", { name: "Kabel und Trafo beschließen" }).click();
   await page.getByLabel("Warum diese?").fill("Nötig");
   await page.getByLabel("Wer hat entschieden?").fill("Netzplanung");
@@ -419,9 +426,14 @@ test("the report calculates and cannot call the service", async ({ page, desk })
   expect(called).toBe("refused");
 });
 
-for (const colorScheme of ["light", "dark"] as const)
-  test(`no accessibility violation, ${colorScheme}`, async ({ page, desk }) => {
-    await page.emulateMedia({ colorScheme });
+for (const [colorScheme, contrast] of [
+  ["light", "no-preference"],
+  ["dark", "no-preference"],
+  ["light", "more"],
+  ["dark", "more"],
+] as const)
+  test(`no accessibility violation, ${colorScheme}, contrast ${contrast}`, async ({ page, desk }) => {
+    await page.emulateMedia({ colorScheme, contrast });
     const text = readFileSync(join(desk.at, "study.toml"), "utf8");
     writeFileSync(join(desk.at, "nord.toml"), text.replace('name = "Musterstraße"', 'name = "Nord"'));
     writeFileSync(join(desk.at, "Neubau.json"), readFileSync(join(desk.at, "street.json")));
@@ -443,7 +455,7 @@ for (const colorScheme of ["light", "dark"] as const)
           await page.getByLabel("Nord markieren").check();
           await expect(page.locator(".programme")).toBeVisible();
         } else {
-          await expect(page.locator("#order")).toBeVisible();
+          await expect(page.locator("#fixes")).toBeVisible();
           await page.getByRole("button", { name: "Maßnahme beschließen" }).click();
           await expect(page.getByLabel("Warum diese?")).toBeVisible();
         }
@@ -454,3 +466,60 @@ for (const colorScheme of ["light", "dark"] as const)
         ).toBeLessThanOrEqual(0);
       }
   });
+
+test("a street answers its connection requests", async ({ page, desk }) => {
+  await answered(page, desk);
+  await page.goto(`${desk.url}/street/study.toml`);
+  const offers = page.locator("#requests li");
+  await expect(offers).toHaveCount(2);
+  await expect(offers.nth(0)).toContainText("Passt.");
+  await expect(offers.nth(1)).toContainText(/Passt nicht; höchstens [\d,]+ kW passen\./);
+  await expect(offers.nth(1)).toContainText("flexibler Anschluss");
+});
+
+test("what is not there says so, and a study put in later appears", async ({ page, desk }) => {
+  await page.goto(`${desk.url}/somewhere`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Diese Seite gibt es nicht.");
+  await page.goto(`${desk.url}/street/later.toml`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Diese Straße gibt es hier nicht.");
+  await expect(page.getByText("Keine Studie im Ordner hat diesen Namen.")).toBeVisible();
+  writeFileSync(join(desk.at, "later.toml"), 'name = "Später"\ngrid = "street.json"\nlike = "study.toml"\n');
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Die Straße hält", { timeout: 30_000 });
+});
+
+test("the gallery shows every part in every state, without a violation, and asks the service nothing", async ({
+  page,
+  desk,
+}) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/")) asked.push(request.url());
+  });
+  for (const theme of ["light", "dark"] as const)
+    for (const contrast of ["no-preference", "more"] as const)
+      for (const width of [360, 1280]) {
+        await page.emulateMedia({ contrast });
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`${desk.url}/?gallery&theme=${theme}`);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(page.getByRole("heading", { name: "Galerie des Desks" })).toBeVisible();
+        // The skeleton shows after its pause.
+        await expect(page.locator(".animate-later").first()).toHaveCSS("opacity", "1");
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        expect(violations.map((v) => `${theme} ${contrast} ${width}: ${v.id}: ${v.nodes[0]?.html}`)).toEqual(
+          [],
+        );
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+        ).toBeLessThanOrEqual(0);
+      }
+  // A theme chosen is part of the address.
+  await page.getByLabel("Hell").check();
+  await expect(page).toHaveURL(/\?gallery&theme=light$/);
+  // What is sent from the gallery stays in the browser.
+  await page.getByLabel("Warum diese?").fill("Galerie");
+  await page.getByLabel("Wer hat entschieden?").fill("Netzplanung");
+  await page.getByRole("button", { name: "Beschluss festhalten" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Nichts wurde gespeichert" })).toBeVisible();
+  expect(asked).toEqual([]);
+});

@@ -35,6 +35,10 @@ ask = "Can it plan all streets of a grid operator?"
 answer = "Yes, a folder at a time. You state the assumptions once and every street follows them. gridplan area says which street breaks first, how many hold in each year, and what has to be built by when: transformers, metres of cable and euros. A hundred streets with two fixes each take about four minutes on 14 cores, so ten thousand take about seven hours, once. After that only the streets whose grid or calculation changed are calculated again."
 
 [[extra.faq]]
+ask = "Can it answer a connection request?"
+answer = "Yes: a load or solar system of some kW at a node from a year. It fits if it breaks no limit that would hold without it; otherwise the answer gives the most that fits and how long a flexible connection under § 17 (2b) EnWG would limit it."
+
+[[extra.faq]]
 ask = "What does it cost?"
 answer = "Nothing. gridplan is open source under MIT or Apache-2.0."
 +++
@@ -67,7 +71,7 @@ The limit, the place, the season and the time of day. Open any future and see th
 
 > Cable and transformer, 400 kVA: until 2045 for € 78,000.
 
-Second cables, larger or regulated transformers and control under § 14a, judged on the same futures. An expensive fix that does not help is shown as such.
+Second cables, larger or regulated transformers, turned phases and control under § 14a, judged on the same futures. An expensive fix that does not help is shown as such.
 
 </div>
 </section>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Assumptions } from "./AssumedPage";
 import { Build, when } from "./Build";
 import {
@@ -12,13 +12,37 @@ import {
   withState,
   withTime,
 } from "./choice";
+import { Icon } from "./design/Icon";
 import { NewGrids } from "./NewGrids";
 import { Mark, MarkAll, type Marking, Programme, useProgramme } from "./Programme";
-import { Bar, Dot, Dots, Key, Note, PATHS, perDot, type View, viewOf } from "./parts";
+import {
+  Bar,
+  Button,
+  Dot,
+  Dots,
+  Failed,
+  Frame,
+  Heading,
+  Key,
+  Lead,
+  Loading,
+  Note,
+  PATHS,
+  Page,
+  perDot,
+  Section,
+  Small,
+  Sub,
+  TABLE,
+  Title,
+  type View,
+  viewOf,
+} from "./parts";
 import { useRead } from "./read";
 import {
   about,
   areaAnswer,
+  builds,
   chosen,
   cost,
   euro,
@@ -26,6 +50,7 @@ import {
   holds,
   lacks,
   type Now,
+  named,
   number,
   percent,
   type Row,
@@ -86,9 +111,16 @@ export function AreaPage({ view: first }: { view: View }) {
     return (
       <>
         {bar}
-        <main>
-          <h1>{error ?? "Wird geöffnet …"}</h1>
-        </main>
+        <Page>
+          {error ? (
+            <Failed
+              what={error}
+              next="Sieh nach, ob gridpland läuft. Die Seite fragt alle fünf Sekunden von selbst wieder."
+            />
+          ) : (
+            <Loading title="Wird geöffnet …" />
+          )}
+        </Page>
       </>
     );
   const names = { overview: "Überblick", streets: "Straßen", open: "Zu klären", assumptions: "Annahmen" };
@@ -96,7 +128,7 @@ export function AreaPage({ view: first }: { view: View }) {
     <>
       <title>{`${names[view]} · ${shown.name} · gridplan`}</title>
       {bar}
-      <main>
+      <Page>
         {view === "overview" && (
           <>
             <Answer now={shown} choice={choice} error={error} go={go} />
@@ -116,12 +148,12 @@ export function AreaPage({ view: first }: { view: View }) {
           ))}
         {view === "open" && <Open now={shown} again={again} />}
         {view === "assumptions" && <Assumptions now={shown} />}
-      </main>
+      </Page>
     </>
   );
 }
 
-function Answer({
+export function Answer({
   now,
   choice,
   error,
@@ -136,6 +168,7 @@ function Answer({
   const known = all + refused_total;
   const empty = !known && !waiting;
   // Streets that were never answered would make a sentence about all of them wrong.
+  const id = useId();
   const [title, because] = empty
     ? ["In diesem Ordner liegt noch keine Studie.", ""]
     : unanswered
@@ -144,26 +177,26 @@ function Answer({
         ? [`Keine Straße passt zu „${choice.find.trim()}“.`, ""]
         : areaAnswer(now);
   return (
-    <section aria-label="Antwort">
-      <h1>{title}</h1>
+    <Section aria-labelledby={id}>
+      <Title id={id}>{title}</Title>
       {empty ? (
-        <p className="lead">
+        <Lead>
           Leg ein Netz hinein und schreib mit <code>gridplan new netz.json</code> seine Studie. Die Antwort
           erscheint hier von selbst.
-        </p>
+        </Lead>
       ) : (
-        <p className="lead">
+        <Lead>
           {first && now.years.some((year) => year.first > 0) && (
             <>
               Zuerst: <a href={`/street/${encodeURIComponent(first.file)}`}>{first.name}</a>.{" "}
             </>
           )}
           {because}
-        </p>
+        </Lead>
       )}
       {now.grids_total + refused_total > 0 && (
-        <Note>
-          {`${some(now.grids_total + refused_total, "Netz wartet", "Netze warten")} auf eine Klärung und ${now.grids_total + refused_total === 1 ? "ist" : "sind"} hier nicht mitgezählt. `}
+        <Note tone="info">
+          {`${some(now.grids_total + refused_total, "Datei wartet", "Dateien warten")} auf eine Klärung und ${now.grids_total + refused_total === 1 ? "ist" : "sind"} hier nicht mitgezählt. `}
           <a
             href={`/open${query({ ...choice, from: 0 })}`}
             onClick={(event) => {
@@ -175,45 +208,53 @@ function Answer({
           </a>
         </Note>
       )}
-      {(error || trouble) && <Note>{error ?? `Der Ordner lässt sich nicht lesen: ${trouble?.de}`}</Note>}
+      {(error || trouble) && (
+        <Note tone="critical">
+          {error
+            ? `${error} Was hier steht, ist der Stand von vorhin; die Seite fragt von selbst wieder.`
+            : `Der Ordner lässt sich nicht lesen: ${trouble?.de}`}
+        </Note>
+      )}
       {waiting > 0 && (
-        <Note>
+        <Note tone="info">
           {`${streets(waiting)} ${waiting === 1 ? "wird" : "werden"} noch gerechnet${seconds_left ? `, ${about(seconds_left)}` : ""}.`}
           {answering && ` Gerade: ${answering.replace(/\.toml$/, "")}.`}
         </Note>
       )}
-    </section>
+    </Section>
   );
 }
 
-type Part = { now: Now; choice: Choice; choose: (choice: Choice) => void };
+export type Part = { now: Now; choice: Choice; choose: (choice: Choice) => void };
 
-function Years({ now: { total, years }, choice, choose }: Part) {
+export function Years({ now: { total, years }, choice, choose }: Part) {
   const each = perDot(total);
   return (
-    <section aria-labelledby="when-title">
-      <h2 id="when-title">Wie viele halten?</h2>
-      <p className="sub">
+    <Section aria-labelledby="when-title">
+      <Heading id="when-title">Wie viele halten?</Heading>
+      <Sub>
         {each === 1 ? "Jeder Punkt ist eine Straße" : `Jeder Punkt steht für ${number(each)} Straßen`}, die
         dringendste zuerst. Ein Jahr öffnet die Straßen, die dann zum ersten Mal reißen. <Key />
-      </p>
-      <ol className="when">
+      </Sub>
+      <ol className="when grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] sm:gap-4">
         {years.map(({ year, broken, first, eur, no_cost, open }) => {
           const on = choice.year === year;
           return (
-            <li key={year}>
+            <li key={year} className="rounded-panel border border-separator bg-surface">
               <button
                 type="button"
                 aria-pressed={on}
                 disabled={!first}
+                className="flex size-full cursor-pointer flex-col items-start rounded-panel p-4 text-left transition-colors hover:enabled:bg-fill disabled:cursor-default aria-pressed:outline-2 aria-pressed:outline-accent"
                 onClick={() => choose(withTime(choice, on ? {} : { year }))}
               >
-                <strong>{year}</strong>
+                <span className="text-title3 font-semibold tabular-nums">{year}</span>
                 <Dots total={total} broken={broken} />
                 <span>
-                  <b>{number(total - broken)}</b> von {number(total)} halten
+                  <span className="font-semibold tabular-nums">{number(total - broken)}</span> von{" "}
+                  {number(total)} halten
                 </span>
-                <small>
+                <small className="mt-0.5 text-callout text-text-2">
                   {first
                     ? `${number(first)} neu: ${eur > 0 ? euro(eur) : "keine Kosten bekannt"}${no_cost && eur > 0 ? `, ${number(no_cost)} ohne bekannte Kosten` : ""}${open ? `, ${number(open)} ohne bekannte Lösung` : ""}`
                     : "nichts Neues"}
@@ -223,7 +264,7 @@ function Years({ now: { total, years }, choice, choose }: Part) {
           );
         })}
       </ol>
-    </section>
+    </Section>
   );
 }
 
@@ -234,7 +275,7 @@ const STATES: [State, (last?: number) => string][] = [
   ["holding", (last) => `Halten bis ${last}`],
 ];
 
-function Order({ now, choice, choose, again }: Part & { again: () => void }) {
+export function Order({ now, choice, choose, again }: Part & { again: () => void }) {
   const years = now.years.map(({ year }) => year);
   const state = stateOf(choice);
   const period = now.build.find(({ to }) => (to ?? 0) === choice.build);
@@ -246,47 +287,39 @@ function Order({ now, choice, choose, again }: Part & { again: () => void }) {
   const table = query({ ...choice, from: 0 });
   const programme = useProgramme(now, table, again);
   return (
-    <section aria-labelledby="order-title">
-      <div className="head">
-        <h1 id="order-title">{query({ ...choice, from: 0 }) ? chosen(choice) : "Welche Straße zuerst?"}</h1>
-        <a href={`/api/v1/area.csv${table}`} download>
+    <Section aria-labelledby="order-title">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Title id="order-title" className="scroll-mt-20">
+          {query({ ...choice, from: 0 }) ? chosen(choice) : "Welche Straße zuerst?"}
+        </Title>
+        <a href={`/api/v1/area.csv${table}`} download className="inline-flex items-center gap-1.5">
+          <Icon name="download" />
           {table ? "Diese" : "Alle"} {number(now.found)} als Tabelle (CSV)
         </a>
       </div>
-      <p className="sub">
-        Die Prozente sagen, in wie vielen der möglichen Zukünfte die Straße eine Grenze reißt.
-      </p>
-      <div className="choice">
+      <Sub>Die Prozente sagen, in wie vielen der möglichen Zukünfte die Straße eine Grenze reißt.</Sub>
+      <div className="mb-4 flex flex-wrap gap-2">
         {time && (
-          <button
-            type="button"
-            aria-label={`${time}: aufheben`}
-            aria-pressed
-            onClick={() => choose(withTime(choice, {}))}
-          >
-            {time} <span aria-hidden="true">×</span>
-          </button>
+          <Button aria-label={named.lift(time)} aria-pressed onClick={() => choose(withTime(choice, {}))}>
+            {time} <Icon name="close" size={14} />
+          </Button>
         )}
-        <button type="button" aria-pressed={state === "any"} onClick={() => choose(withState(choice, "any"))}>
-          Alle · {number(now.counts.any)}
-        </button>
+        <Button aria-pressed={state === "any"} onClick={() => choose(withState(choice, "any"))}>
+          {time ? "Alle davon" : "Alle"} · {number(now.counts.any)}
+        </Button>
         {STATES.map(([one, name]) =>
-          one !== "any" && (now.counts[one] > 0 || state === one) ? (
-            <button
-              key={one}
-              type="button"
-              aria-pressed={state === one}
-              onClick={() => choose(withState(choice, one))}
-            >
+          // Streets that hold have no year to break in: beside a year or a period that chip would drop it.
+          one !== "any" && (now.counts[one] > 0 || state === one) && !(time && one === "holding") ? (
+            <Button key={one} aria-pressed={state === one} onClick={() => choose(withState(choice, one))}>
               {name(years.at(-1))} · {number(now.counts[one])}
-            </button>
+            </Button>
           ) : null,
         )}
       </div>
       <Programme of={programme} />
       {now.streets.length > 0 ? (
-        <div className="frame">
-          <table id="order" aria-labelledby="order-title">
+        <Frame>
+          <table id="order" aria-labelledby="order-title" className={TABLE}>
             <thead>
               <tr>
                 {programme.open && <MarkAll of={programme} />}
@@ -309,32 +342,30 @@ function Order({ now, choice, choose, again }: Part & { again: () => void }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Frame>
       ) : (
-        <p className="lead">Keine Straße passt dazu.</p>
+        <Lead>Keine Straße passt dazu. Nimm einen Filter zurück oder such nach etwas anderem.</Lead>
       )}
       {now.found > PAGE && (
-        <nav className="actions" aria-label="Seiten">
-          <button
-            type="button"
+        <nav className="mt-4 flex flex-wrap items-center gap-3" aria-label={named.pages}>
+          <Button
             disabled={choice.from === 0}
             onClick={() => choose({ ...choice, from: Math.max(0, choice.from - PAGE) })}
           >
-            ← Davor
-          </button>
-          <span aria-live="polite">
+            <Icon name="back" size={14} /> Davor
+          </Button>
+          <span aria-live="polite" className="tabular-nums">
             {number(now.from + 1)} bis {number(now.from + now.streets.length)} von {number(now.found)}
           </span>
-          <button
-            type="button"
+          <Button
             disabled={choice.from + PAGE >= now.found}
             onClick={() => choose({ ...choice, from: choice.from + PAGE })}
           >
-            Danach →
-          </button>
+            Danach <Icon name="chevron" size={14} />
+          </Button>
         </nav>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -361,21 +392,22 @@ function StreetRow({ street, years, kept, programme }: Shown) {
     left && "zuletzt geöffnet",
   ];
   return (
-    <tr ref={row} className={left ? "left" : undefined}>
+    <tr ref={row} className={`scroll-m-24 ${left ? "left bg-fill" : ""}`}>
       {programme.open && <Mark street={street} of={programme} />}
-      <td className="place">{number(street.place)}</td>
+      <td className="place text-callout text-text-2 tabular-nums">{number(street.place)}</td>
       <th scope="row">
         <a href={`/street/${encodeURIComponent(street.file)}${kept}`}>{street.name}</a>
-        <small>{notes.filter(Boolean).join(" · ")}</small>
+        <Small>{notes.filter(Boolean).join(" · ")}</Small>
       </th>
       {years.map((year) => {
         const count = verdict.years.find((one) => one.year === year);
         const ok = holds(verdict, year);
         return (
-          <td key={year} className="year" data-year={year}>
+          <td key={year} className="year whitespace-nowrap tabular-nums" data-year={year}>
             {count ? (
               <>
-                <Dot holds={ok} label={ok ? "hält" : "reißt"} /> {percent(count.broken / count.futures)}
+                <Dot holds={ok} label={ok ? named.holds : named.breaks} />{" "}
+                {percent(count.broken / count.futures)}
               </>
             ) : (
               "–"
@@ -388,16 +420,16 @@ function StreetRow({ street, years, kept, programme }: Shown) {
         {plan ? (
           <>
             {plan.name}
-            <small>
+            <Small>
               {plan.price
                 ? cost({ ...plan, missing: null })
-                : plan.work.cable || plan.work.transformer_kva !== null
+                : builds(plan.work)
                   ? "Kosten unbekannt"
                   : "baut nichts"}
               {plan.decided && ` · beschlossen, ab ${plan.year}`}
-            </small>
+            </Small>
             {lacks(plan).map((lack) => (
-              <small key={lack}>{lack}</small>
+              <Small key={lack}>{lack}</Small>
             ))}
           </>
         ) : verdict.first_break ? (
@@ -412,40 +444,46 @@ function StreetRow({ street, years, kept, programme }: Shown) {
 
 /** What a person has to settle before a street is counted: grids without a study, and studies
  * without an answer. */
-function Open({ now, again }: { now: Now; again: () => void }) {
+export function Open({ now, again }: { now: Now; again: () => void }) {
   const { refused, refused_total } = now;
   const more = (total: number, named: unknown[]) =>
     total > named.length ? ` und ${number(total - named.length)} weitere` : "";
   const due = now.grids_total + refused_total;
+  const id = useId();
   return (
     <>
-      <section aria-label="Antwort">
-        <h1>{due ? `${some(due, "Netz wartet", "Netze warten")} auf eine Klärung.` : "Nichts zu klären."}</h1>
-        <p className="lead">
+      <Section aria-labelledby={id}>
+        <Title id={id}>
+          {due ? `${some(due, "Datei wartet", "Dateien warten")} auf eine Klärung.` : "Nichts zu klären."}
+        </Title>
+        <Lead>
           {!due
             ? "Jedes Netz hat eine Studie, jede Studie eine Antwort."
             : "Erst mit Studie und Antwort zählt ein Netz im Überblick und in der Liste der Straßen."}
-        </p>
-      </section>
+        </Lead>
+        {!due && (
+          <Note tone="done" role="none">
+            Alles gezählt.
+          </Note>
+        )}
+      </Section>
       <NewGrids now={now} again={again} />
       {refused.length > 0 && (
-        <section id="refused" aria-labelledby="refused-title">
-          <h2 id="refused-title">Ohne Antwort</h2>
-          <p className="sub">
-            {streets(refused_total)}, im Überblick nicht mitgezählt. Wie es um sie steht, ist offen.
-          </p>
-          <ul>
+        <Section id="refused" aria-labelledby="refused-title">
+          <Heading id="refused-title">Ohne Antwort</Heading>
+          <Sub>{streets(refused_total)}, im Überblick nicht mitgezählt. Wie es um sie steht, ist offen.</Sub>
+          <ul className="grid gap-2 [overflow-wrap:anywhere]">
             {refused.map(({ file, problems }) => (
               <li key={file}>
                 <a href={`/street/${encodeURIComponent(file)}`}>{file}</a>
                 {problems.map(({ place, message }) => (
-                  <small key={place.de + message.de}>{`${place.de}: ${message.de}`}</small>
+                  <Small key={place.de + message.de}>{`${place.de}: ${message.de}`}</Small>
                 ))}
               </li>
             ))}
           </ul>
-          {refused_total > refused.length && <p>{more(refused_total, refused)}</p>}
-        </section>
+          {refused_total > refused.length && <p className="mt-2">{more(refused_total, refused)}</p>}
+        </Section>
       )}
     </>
   );

@@ -31,6 +31,7 @@ mod judge;
 mod price;
 mod problem;
 mod profile;
+mod request;
 mod starter;
 mod street;
 mod study;
@@ -46,6 +47,7 @@ pub use judge::{Finding, Limit, Measured, Moment, Reading, Season, Spell};
 pub use price::{Decision, Price, Prices, Work};
 pub use problem::{Problem, Text};
 pub use profile::{Profile, Way, profile};
+pub use request::{Kind as RequestKind, MAX_REQUESTS, Offer, Request, ask};
 pub use starter::{like, starter};
 pub use street::{MAX_ELEMENTS, Street};
 pub use study::{
@@ -114,6 +116,9 @@ pub struct Outcome {
     pub longest: Option<String>,
     /// How long a limit stays broken in the first year that does not hold, on the street as it is.
     pub lasting: Option<Lasting>,
+    /// The answers to the study's connection requests, in their order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub offers: Vec<Offer>,
     /// Every future in every year.
     pub findings: Vec<Finding>,
 }
@@ -221,6 +226,16 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
         assumptions.extend(more.collect::<Vec<_>>());
     }
     let offers = fixes.iter().map(offer).collect::<Vec<_>>();
+    let mut answered = Vec::with_capacity(study.request.len());
+    for request in &study.request {
+        let first = |problems: Vec<Problem>| {
+            problems.into_iter().next().unwrap_or_else(|| Problem::new("request", Text::same(String::new())))
+        };
+        answered.push(request::ask(street, study, request, options).map_err(first)?);
+    }
+    if !answered.is_empty() {
+        assumptions.push(request::ASSUMED);
+    }
     Ok(Outcome {
         cheapest: cheapest(study, &verdict, &offers),
         longest: longest(study, &verdict, &offers),
@@ -237,6 +252,7 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
         versions: Versions { gridplan: env!("CARGO_PKG_VERSION").into(), gridflow: gridflow::VERSION.into() },
         fixes,
         lasting,
+        offers: answered,
         findings,
     })
 }
@@ -341,7 +357,25 @@ pub fn lay(street: &Street, study: &Study, index: usize, options: &RunOptions) -
             ));
         }
     }
-    let work = fixed.work(fix);
+    let mut work = fixed.work(fix);
+    if fix.balance_phases {
+        // As the cable rule: the first futures, here only drawn, in the last year.
+        let last = study.years.len().saturating_sub(1);
+        let counts: Vec<u32> = (1..=LOOKS[0])
+            .map(|future| {
+                judge::draw(&fixed, study, future, judge::Steps::None).turned.get(last).copied().unwrap_or(0)
+            })
+            .collect();
+        let total: u32 = counts.iter().sum();
+        let others = fix.second_cable.is_some() || fix.second_cable_to.is_some() || fix.changes_transformer();
+        if total == 0 && !others && !fix.limit_14a {
+            return nothing(Text::new(
+                "no house connection needs turning: the phases of every feeder are as even as turning can make them",
+                "Kein Hausanschluss muss gedreht werden: Die Phasen jedes Abgangs sind so gleich belastet, wie Drehen es erreicht.",
+            ));
+        }
+        work.turned = (total > 0).then(|| total.div_ceil(counts.len() as u32));
+    }
     let (price, missing) = price::price(fix, &work, study);
     Ok(Laid { street: Ok(fixed), work, price, missing })
 }

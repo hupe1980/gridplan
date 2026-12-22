@@ -56,6 +56,7 @@ pub fn answer(outcome: &Outcome) -> String {
     }
     text.push_str(&comparison(outcome));
     text.push_str(&decided(outcome));
+    text.push_str(&requests(outcome));
     let _ = write!(text, "\n\n{} homes, {futures} futures, seed {}.", outcome.homes, outcome.study.seed);
     text.push_str(&stated(outcome));
     if outcome.roofs > 0 {
@@ -250,7 +251,67 @@ fn built(Fixed { fix, work, .. }: &Fixed) -> String {
     if !work.cable && fix.second_cable.is_some() {
         text.push_str("; no second cable needed");
     }
-    text + &work.transformer_kva.map_or(String::new(), |kva| format!("; transformer {kva} kVA"))
+    text += &work.transformer_kva.map_or(String::new(), |kva| format!("; transformer {kva} kVA"));
+    match work.turned {
+        Some(1) => text.push_str("; 1 house connection turned onto other phases"),
+        Some(count) => {
+            let _ = write!(text, "; {count} house connections turned onto other phases");
+        }
+        None if fix.balance_phases => text.push_str("; no house connection to turn"),
+        None => {}
+    }
+    text
+}
+
+/// The answers to connection requests, one line each.
+fn requests(outcome: &Outcome) -> String {
+    let mut text = String::new();
+    for offer in &outcome.offers {
+        let r = &offer.request;
+        let what = match r.kind {
+            crate::RequestKind::Load => "load",
+            crate::RequestKind::Solar => "solar",
+        };
+        let _ = write!(
+            text,
+            "\nRequest \"{}\", {} kW {what} at node {} from {}: ",
+            printable(&r.name),
+            r.kw,
+            r.node,
+            r.year
+        );
+        let hours = |minutes: u32| f64::from(minutes) / 60.0;
+        if offer.fits {
+            text.push_str("fits.");
+        } else {
+            let most = offer.most_kw.unwrap_or(0.0);
+            if most > 0.0 {
+                let _ = write!(text, "does not fit; at most {most} kW does.");
+            } else {
+                text.push_str("does not fit; no static power does.");
+            }
+            if let Some([middle, longest]) = offer.minutes {
+                let _ = write!(
+                    text,
+                    " At full power it adds {:.1} h of the six days examined in which a limit breaks in the middle of {} futures, {:.1} h at most: what a flexible connection would limit.",
+                    hours(middle),
+                    offer.futures,
+                    hours(longest)
+                );
+            }
+        }
+        if offer.already > 0 {
+            let _ = write!(
+                text,
+                " {} of {} futures break a limit in {} without it already; that is not counted against it.",
+                offer.already, offer.examined, r.year
+            );
+        }
+    }
+    if !text.is_empty() {
+        text.push('\n');
+    }
+    text
 }
 
 /// What was decided, and what it does not achieve.

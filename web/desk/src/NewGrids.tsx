@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button, FIELD, Heading, LABEL, Note, Section, Sub } from "./parts";
 import { type Now, number, type Refused, some } from "./words";
 
 /** Grids that lie in the folder without a study, and the way to give them one. */
@@ -28,17 +29,21 @@ export function NewGrids({ now, again }: { now: Now; again: () => void }) {
     again();
   };
   return (
-    <section aria-labelledby="grids-title">
-      <h2 id="grids-title">{some(total, "Netz", "Netze")} ohne Studie</h2>
-      <p className="sub">
+    <Section aria-labelledby="grids-title">
+      <Heading id="grids-title">{some(total, "Netz", "Netze")} ohne Studie</Heading>
+      <Sub className="[overflow-wrap:anywhere]">
         {grids.slice(0, 5).join(", ")}
         {total > 5 && ` und ${number(total - 5)} weitere`}. Ohne Studie wird ein Netz nicht gerechnet.
-      </p>
+      </Sub>
       {!read_only && chosen && (
-        <p className="actions">
-          <label>
+        <p className="flex flex-wrap items-end gap-3">
+          <label className={`${LABEL} max-w-full`}>
             Annahmen von{" "}
-            <select value={chosen} onChange={(event) => setLike(event.target.value)}>
+            <select
+              className={`${FIELD} max-w-full`}
+              value={chosen}
+              onChange={(event) => setLike(event.target.value)}
+            >
               {leaders.map(({ file, name }) => (
                 <option key={file} value={file}>
                   {name}
@@ -46,18 +51,18 @@ export function NewGrids({ now, again }: { now: Now; again: () => void }) {
               ))}
             </select>
           </label>
-          <button type="button" className="main" disabled={busy} onClick={write}>
+          <Button variant="primary" disabled={busy} onClick={write}>
             {busy ? "Wird geschrieben …" : total === 1 ? "Studie anlegen" : "Studien anlegen"}
-          </button>
+          </Button>
         </p>
       )}
       <div role="alert">
         {wrong.map((text) => (
-          <p key={text} className="note">
+          <Note key={text} tone="critical" role="none">
             {text}
-          </p>
+          </Note>
         ))}
       </div>
-    </section>
+    </Section>
   );
 }

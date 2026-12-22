@@ -7,9 +7,10 @@ import {
   writeAccept,
   writeGrowth,
 } from "./assumptions";
-import { Problems } from "./parts";
+import { Icon } from "./design/Icon";
+import { Button, FIELD, Heading, Note, Problems, Section, Small, Sub } from "./parts";
 import type { Editing } from "./study";
-import { percent, type Street, streets } from "./words";
+import { named, percent, type Street, streets } from "./words";
 
 /** The study: its figures as fields, and its text as the file holds it. */
 export function StudyForm({ street, editing }: { street: Street; editing: Editing }) {
@@ -18,21 +19,23 @@ export function StudyForm({ street, editing }: { street: Street; editing: Editin
   const figures = readAssumptions(text);
   const shown = followed ? street.outcome?.study : undefined;
   return (
-    <section aria-labelledby="study-title">
-      <h2 id="study-title">Welche Annahmen?</h2>
+    <Section aria-labelledby="study-title">
+      <Heading id="study-title" className="scroll-mt-20">
+        Welche Annahmen?
+      </Heading>
       {followed ? (
-        <p className="sub">
+        <Sub>
           Was hier nicht eigens steht, kommt aus{" "}
           <a href={`/street/${encodeURIComponent(followed)}#study-title`}>{followed}</a>. Eine Änderung dort
           gilt für alle Straßen, die ihr folgen.
-        </p>
+        </Sub>
       ) : (
-        <p className="sub">
+        <Sub>
           {street.followers > 0
             ? `${streets(street.followers)} ${street.followers === 1 ? "folgt" : "folgen"} diesen Annahmen und ${street.followers === 1 ? "wird" : "werden"} nach einer Änderung neu gerechnet.`
             : "Sie gelten nur für diese Straße."}{" "}
           Zum Ausprobieren ohne Speichern nimm die Regler im Bericht.
-        </p>
+        </Sub>
       )}
       {shown ? (
         <Figures of={{ accept: shown.accept, growth: shown.growth }} />
@@ -46,13 +49,14 @@ export function StudyForm({ street, editing }: { street: Street; editing: Editin
           />
         )
       )}
-      <details open={!shown && !figures}>
-        <summary>Studie als Text</summary>
-        <label className="unseen" htmlFor="study">
+      <details open={!shown && !figures} className="mt-5">
+        <summary className="w-fit cursor-pointer">Studie als Text</summary>
+        <label className="sr-only" htmlFor="study">
           Studiendatei
         </label>
         <textarea
           id="study"
+          className={`${FIELD} mt-3 block w-full resize-y px-4 py-3 font-mono text-callout leading-relaxed`}
           spellCheck={false}
           readOnly={street.read_only}
           rows={Math.min(30, text.split("\n").length + 1)}
@@ -61,33 +65,35 @@ export function StudyForm({ street, editing }: { street: Street; editing: Editin
         />
       </details>
       {street.read_only ? (
-        <p className="sub">Dieser Dienst speichert nichts. Ändern lässt sich die Datei im Ordner.</p>
+        <Sub className="mt-4">
+          <Icon name="lock" size={14} className="mr-1 inline-block align-[-2px]" />
+          Dieser Dienst speichert nichts. Ändern lässt sich die Datei im Ordner.
+        </Sub>
       ) : shown && !changed ? null : (
-        <p className="actions">
-          <button type="button" className="main" onClick={() => save(text)} disabled={busy || !changed}>
+        <p className="mt-4 flex flex-wrap gap-2">
+          <Button variant="primary" onClick={() => save(text)} disabled={busy || !changed}>
             {busy ? "Wird geprüft …" : "Speichern und neu rechnen"}
-          </button>
-          {changed && (
-            <button type="button" onClick={discard}>
-              Verwerfen
-            </button>
-          )}
+          </Button>
+          {changed && <Button onClick={discard}>Verwerfen</Button>}
         </p>
       )}
       <div role="alert">
         {said && changed && (
           <>
-            <p className="note">
+            <Note tone="critical" role="none">
               {said.text} Dein Text steht noch hier. Kopier ihn und verwirf ihn, dann erscheint die Fassung
               aus dem Ordner.
-            </p>
+            </Note>
             <Problems of={said.problems} />
           </>
         )}
       </div>
-    </section>
+    </Section>
   );
 }
+
+const ROW = "mt-1.5 flex flex-wrap gap-x-5 gap-y-2";
+const PAIR = "flex items-center gap-2";
 
 type Change = (write: (study: string) => string) => void;
 
@@ -111,40 +117,42 @@ function Fields({
   change: Change;
 }) {
   return (
-    <fieldset className="figures" disabled={fixed}>
-      <legend className="unseen">Annahmen</legend>
+    <fieldset className="figures mt-4 grid min-w-0 gap-6" disabled={fixed}>
+      <legend className="sr-only">Annahmen</legend>
       {DEVICES.map(([device, name]) => {
         const own = growth[device];
         const set = (next: Partial<Growth>) =>
           change((study) => writeGrowth(study, device, { ...own, ...next }));
         return (
           <div key={device}>
-            <h3>{name}</h3>
-            <p className="shares">
+            <h3 className="text-headline">{name}</h3>
+            <p className={ROW}>
               {own.shares.map(([year, share], index) => (
-                <label key={year}>
+                <label key={year} className={PAIR}>
                   {year}
                   <Percent
                     value={share}
                     wrong={wrong(`growth.${device}.share`)}
-                    name={`${name} ${year}, Anteil der Haushalte in Prozent`}
+                    name={named.share(name, year)}
                     set={(value) => set({ shares: own.shares.with(index, [year, value]) })}
                   />
                 </label>
               ))}
             </p>
-            <p className="origin">
-              <label>
+            <p className={`${ROW} text-text-2`}>
+              <label className={`${PAIR} max-w-[40rem] flex-[1_1_18rem]`}>
                 Quelle
                 <input
+                  className={`${FIELD} min-w-0 flex-1`}
                   value={own.source}
                   aria-invalid={wrong(`growth.${device}.source`) || undefined}
                   onChange={(event) => set({ source: event.target.value })}
                 />
               </label>
-              <label>
+              <label className={PAIR}>
                 Stand
                 <input
+                  className={FIELD}
                   value={own.date}
                   aria-invalid={wrong(`growth.${device}.date`) || undefined}
                   placeholder="2026-12"
@@ -157,14 +165,14 @@ function Fields({
         );
       })}
       <div>
-        <h3>Zugelassen</h3>
-        <p className="shares">
-          <label>
+        <h3 className="text-headline">Zugelassen</h3>
+        <p className={ROW}>
+          <label className={PAIR}>
             Zukünfte, die eine Grenze reißen dürfen
             <Percent
               value={accept}
               wrong={wrong("accept")}
-              name="Zugelassener Anteil der Zukünfte in Prozent"
+              name={named.accept}
               set={(value) => change((study) => writeAccept(study, value))}
             />
           </label>
@@ -190,9 +198,10 @@ function Percent({
   const [typed, setTyped] = useState<string>();
   const outside = typed !== undefined && !(Number(typed) >= 0 && Number(typed) <= 100 && typed.trim() !== "");
   return (
-    <span className="percent">
+    <span className="whitespace-nowrap">
       <input
         type="number"
+        className={`${FIELD} mr-1 w-20 text-right tabular-nums`}
         min={0}
         max={100}
         step="any"
@@ -220,16 +229,16 @@ type Shown = {
 /** The same figures to read. */
 function Figures({ of: { accept, growth } }: { of: Shown }) {
   return (
-    <ul className="plain">
+    <ul className="mt-4 grid list-disc gap-2 pl-5">
       {DEVICES.map(([device, name]) => {
         const own = growth[device];
         const shares = Object.entries(own?.share ?? {}).map(([year, share]) => `${year} ${percent(share)}`);
         return (
           <li key={device}>
             {name}: {shares.join(", ")} der Haushalte
-            <small>
+            <Small>
               {own?.source}, Stand {own?.date}
-            </small>
+            </Small>
           </li>
         );
       })}

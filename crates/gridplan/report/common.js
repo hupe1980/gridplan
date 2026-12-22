@@ -55,13 +55,15 @@ function breakAt(limit, element, transformer, name) {
 }
 
 /** What a fix does here, from what it builds. */
-function measures(fix, { cable, cable_to: to, cable_m, transformer_kva: kva }) {
+function measures(fix, { cable, cable_to: to, cable_m, transformer_kva: kva, turned }) {
   const nodes = `${to.length === 1 ? "zweites" : "zweite"} Kabel bis Knoten ${to.join(" und ")}${cable_m ? `, ${metres(cable_m)}` : ""}`;
   return [
     cable && nodes,
     !cable && fix.second_cable != null && "kein zweites Kabel nötig",
     kva !== null && `Trafo ${number(kva)} kVA`,
     fix.regulated_voltage != null && `regelt auf ${short(fix.regulated_voltage)}`,
+    turned != null && `${number(turned)} ${turned === 1 ? "Hausanschluss" : "Hausanschlüsse"} auf andere Phasen gedreht`,
+    turned == null && fix.balance_phases && "kein Hausanschluss zu drehen",
     fix.limit_14a && "Wärmepumpen und Wallboxen gedrosselt",
   ].filter(Boolean).join(" · ");
 }

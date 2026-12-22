@@ -1,6 +1,41 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] - 2026-12-22
+
+Phases turned before anything is built, connection requests answered, and the desk on the stack's design.
+
+### Study
+
+- `balance_phases = true`: a fix that turns three-phase house connections onto other phases, feeder by feeder,
+  keeping the phase sequence. It assumes the operator knows every home's devices. Taken over with `like`.
+- `prices.phase_turn`: euros per turned connection. Without it the cost is unknown and the answer names the rate.
+- `[[request]]`: up to eight connection requests (load or solar, kW, node, year). Each is judged against the same
+  futures without it: it fits if it breaks no limit that a future holds without it; otherwise the answer gives
+  the most that fits and the hours a flexible connection under § 17 (2b) EnWG would limit. Requests change no
+  verdict and are not taken over with `like`.
+- A request year that is not examined is refused with the years that are.
+
+### Report, area and desk
+
+- A section "Anschlussanfragen" in the report and on the desk street page; the command line prints the answers.
+- A fix names and prices the connections it turns; periods count them, and the street table has
+  `connections turned`.
+- Periods count measures that do not reach the last year (`short`), shown under "Fehlt darin".
+- The report stops and says so at the first calculation error.
+- The desk: drawn from the Open Utility Stack's tokens, type ramp and icons on Tailwind CSS 4, with a gallery at
+  `/?gallery`, a design lint in the build and accessibility checks in light, dark and more contrast. An unknown
+  street is not asked for again, an unknown path shows a not-found page, and closing the decision form returns
+  the focus to its button.
+
+### API
+
+- `balance_phases` in `Fix`, `turned` in `Work` and `Period`, `short` in `Period`, `phase_turn` in `Prices`.
+- `request` in `Study`, `offers` in `Outcome`, the schema `Offer`.
+
+### Changed
+
+- gridflow 0.20 without its CGMES reader, cloudevents-kit 0.3, serde_json 1.0.157. Answers are unchanged.
+- `CLA.md`, a pull request template and `CONTRIBUTING.md`.
 
 ## [0.4.0] - 2026-12-14
 

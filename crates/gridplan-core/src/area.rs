@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 /// The first line of the [`table`].
-pub const TABLE_HEAD: &str = "study;street;homes;holds until;close;breaks in;first;futures broken;futures drawn;cheapest;cheapest eur;measure;decided;in service from;measure holds until;cable m;transformer kVA;regulated;cable eur;transformer eur;measure eur;problem\n";
+pub const TABLE_HEAD: &str = "study;street;homes;holds until;close;breaks in;first;futures broken;futures drawn;cheapest;cheapest eur;measure;decided;in service from;measure holds until;cable m;transformer kVA;regulated;connections turned;cable eur;transformer eur;measure eur;problem\n";
 
 /// The streets of an area, answered one by one.
 #[derive(Clone, Debug, Serialize)]
@@ -159,12 +159,18 @@ pub struct Period {
     pub regulated: u32,
     /// What they cost.
     pub transformer_eur: f64,
-    /// Costs stated as one sum for cable and transformer, or for something else.
+    /// Costs stated as one sum for cable and transformer, or for something else, such as turned
+    /// house connections.
     pub other_eur: f64,
+    /// House connections turned onto other phases.
+    pub turned: u32,
     /// Measures that build something at an unknown cost.
     pub no_cost: u32,
     /// Streets that first break in it and have no measure.
     pub open: u32,
+    /// Measures that do not hold to the last year examined, are a bridge only or do nothing in
+    /// their street: those streets need more.
+    pub short: u32,
 }
 
 impl Period {
@@ -178,6 +184,8 @@ impl Period {
         self.decided += u32::from(plan.decided);
         self.cable_m += plan.work.cable_m.unwrap_or(0.0);
         self.no_length += u32::from(plan.work.cable && plan.work.cable_m.is_none());
+        self.turned += plan.work.turned.unwrap_or(0);
+        self.short += u32::from(plan.ends || plan.bridge || plan.left_out.is_some());
         if let Some(kva) = plan.work.transformer_kva {
             *self.transformers.entry(kva.to_string()).or_default() += 1;
             self.regulated += u32::from(plan.work.regulated);
@@ -598,12 +606,12 @@ pub fn table(area: &Area) -> String {
             whole(futures),
             cell(s.cheapest.as_ref().map_or("", |f| &f.name)),
             s.cheapest.as_ref().map_or(String::new(), |f| format!("{:.0}", f.eur)),
-            s.plan.as_ref().map_or_else(|| ";".repeat(9), columns),
+            s.plan.as_ref().map_or_else(|| ";".repeat(10), columns),
         );
     }
     for refused in &area.refused {
         let problems: Vec<String> = refused.problems.iter().map(ToString::to_string).collect();
-        let _ = writeln!(table, "{}{}{}", cell(&refused.file), ";".repeat(21), cell(&problems.join(" | ")));
+        let _ = writeln!(table, "{}{}{}", cell(&refused.file), ";".repeat(22), cell(&problems.join(" | ")));
     }
     table
 }
@@ -621,6 +629,7 @@ fn columns(plan: &Plan) -> String {
         whole(plan.work.cable_m),
         plan.work.transformer_kva.map_or(String::new(), |kva| kva.to_string()),
         yes(plan.work.regulated).into(),
+        plan.work.turned.map_or(String::new(), |n| n.to_string()),
         whole(price.and_then(|p| p.cable_eur)),
         whole(price.and_then(|p| p.transformer_eur)),
         whole(price.map(|p| p.eur)),

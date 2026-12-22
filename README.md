@@ -73,6 +73,10 @@ yet decided a street with it. [How it was checked](site/content/docs/checks.md) 
   (for as many years as the study states: below 20 kW it ends with the smart meter's control test),
   and draw no reactive power unless the study states Q(U) or cos φ(P) of VDE-AR-N 4105:2026 for new ones.
   The 3 % peak shaving of § 11(2) EnWG is not modelled.
+- Turning house connections onto other phases is judged as if the operator knew every home's devices: an upper
+  bound for a one-time turn. Phases switched while running are not modelled.
+- A connection request is answered on the street as it is in its year, against the same futures without it: a
+  load draws its full power at every step, so a controlled one fits more than the answer says.
 - Each street is judged alone. Medium voltage enters as the voltage you state for cold days and the clear day,
   or else as the grid file's source voltage at every moment, which the answer names.
 - Elements are named as the export names them (pandapower, SimBench), so a finding can be found again in a GIS.

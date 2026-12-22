@@ -7,7 +7,7 @@ use crate::study::{Curve, Device, FeedIn, Study};
 use crate::watch::{Kind, Watch};
 use gridflow::{Batch, BatchSolution, Error, Grid, Id, Options, Profile, SourceProfile, Symmetry, Terminal};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Voltages and loadings are compared with this slack, far below any figure that matters.
 const SLACK: f64 = 1e-9;
@@ -125,6 +125,8 @@ pub(crate) struct Drawn {
     future: u32,
     /// Homes with each device, per year.
     devices: Vec<[u32; 3]>,
+    /// Connections turned onto other phases, per year.
+    pub(crate) turned: Vec<u32>,
     /// (index of the year, step).
     moments: Vec<(usize, usize)>,
     /// Active and reactive power in W and var: moment by moment, connection by connection, phase a to c.
@@ -146,6 +148,8 @@ pub(crate) enum Steps {
     Every,
     /// All of them in one year, by its place in the study; none in the others.
     Year(usize),
+    /// None: only the devices and the turns of each year.
+    None,
 }
 
 /// Draws one future and chooses its moments in every year.
@@ -227,18 +231,20 @@ pub(crate) fn draw(street: &Street, study: &Study, future: u32, steps: Steps) ->
         let mut devices = Device::ALL.map(have);
         devices[Device::Solar as usize] += street.roofs();
         drawn.devices.push(devices);
+        let turn = if street.balanced { turns(street, total) } else { vec![0; count] };
+        drawn.turned.push(turn.iter().filter(|t| **t != 0).count() as u32);
         let chosen = match steps {
-            Steps::Chosen => moments(street, study, total, reactive),
+            Steps::Chosen => moments(street, study, total, &turn, reactive),
             Steps::Every => (0..STEPS).collect(),
             Steps::Year(only) if only == y => (0..STEPS).collect(),
-            Steps::Year(_) => Vec::new(),
+            Steps::Year(_) | Steps::None => Vec::new(),
         };
         for step in chosen {
             drawn.moments.push((y, step));
             for (c, connection) in street.connections.iter().enumerate() {
-                let solar = wired(&connection.phases, made_new(c, step));
-                let active = wired(&connection.phases, total[c][step]);
-                let reactive = wired(&connection.phases, reactive(c, step));
+                let solar = turned(wired(&connection.phases, made_new(c, step)), turn[c]);
+                let active = turned(wired(&connection.phases, total[c][step]), turn[c]);
+                let reactive = turned(wired(&connection.phases, reactive(c, step)), turn[c]);
                 let both = active.iter().zip(solar).zip(reactive);
                 drawn.power.extend(both.map(|((p, s), q)| [(p + s) * 1e3, q * 1e3]));
                 if q_u {
@@ -359,6 +365,7 @@ fn moments(
     street: &Street,
     study: &Study,
     total: &[Vec<[f64; 3]>],
+    turn: &[usize],
     reactive: impl Fn(usize, usize) -> [f64; 3],
 ) -> Vec<usize> {
     // Every connection's power on each phase, active then reactive, as six rows of steps. Single
@@ -367,8 +374,8 @@ fn moments(
     for (c, rows) in power.chunks_mut(6).enumerate() {
         let phases = &street.connections[c].phases;
         for step in 0..STEPS {
-            let active = wired(phases, total[c][step]);
-            let reactive = wired(phases, reactive(c, step));
+            let active = turned(wired(phases, total[c][step]), turn[c]);
+            let reactive = turned(wired(phases, reactive(c, step)), turn[c]);
             for phase in 0..3 {
                 rows[phase][step] = (active[phase] * 1e3) as f32;
                 rows[phase + 3][step] = (reactive[phase] * 1e3) as f32;
@@ -428,6 +435,84 @@ fn wired(phases: &[usize], power: [f64; 3]) -> [f64; 3] {
     }
     let each = power.iter().sum::<f64>() / phases.len().max(1) as f64;
     [0, 1, 2].map(|phase| if phases.contains(&phase) { each } else { 0.0 })
+}
+
+/// Power per phase after the connection is turned by `turn` positions of the phase sequence:
+/// what fed L1 feeds L2 after one turn, L3 after two. The sequence stays, as at a house connection
+/// that is turned rather than swapped.
+fn turned(power: [f64; 3], turn: usize) -> [f64; 3] {
+    let mut out = [0.0; 3];
+    for (k, p) in power.into_iter().enumerate() {
+        out[(k + turn) % 3] = p;
+    }
+    out
+}
+
+/// How far each connection is turned so that, feeder by feeder, the phases carry the cold days'
+/// mean demand and the clear day's mean feed-in about equally. Connections are taken largest
+/// unbalance first, each with the turn that leaves its feeder most even so far; a tie keeps the
+/// smaller turn, so a balanced connection is never turned. Only three-phase connections are
+/// turned: the phase of a one-phase one is the grid file's.
+fn turns(street: &Street, total: &[Vec<[f64; 3]>]) -> Vec<usize> {
+    let split = COLD_DAYS * DAY;
+    let mean = |steps: &[[f64; 3]], sign: f64| {
+        let mut sum = [0.0; 3];
+        for step in steps {
+            sum.iter_mut().zip(step).for_each(|(s, p)| *s += (sign * p).max(0.0));
+        }
+        sum.map(|s| s / steps.len().max(1) as f64)
+    };
+    let weights: Vec<[[f64; 3]; 2]> = total
+        .iter()
+        .zip(&street.connections)
+        .map(|(p, c)| [mean(&p[..split], 1.0), mean(&p[split..], -1.0)].map(|w| wired(&c.phases, w)))
+        .collect();
+    let spread = |w: &[[f64; 3]; 2]| {
+        w.iter()
+            .map(|w| w.iter().fold(f64::MIN, |a, b| a.max(*b)) - w.iter().fold(f64::MAX, |a, b| a.min(*b)))
+            .sum::<f64>()
+    };
+    let uneven = |sum: &[[f64; 3]; 2]| {
+        sum.iter()
+            .map(|s| {
+                let m = s.iter().sum::<f64>() / 3.0;
+                s.iter().map(|x| (x - m) * (x - m)).sum::<f64>()
+            })
+            .sum::<f64>()
+    };
+    let mut turn = vec![0; total.len()];
+    // Per feeder: what its one-phase connections carry, which stays, and the connections to turn.
+    let mut feeders: BTreeMap<Id, ([[f64; 3]; 2], Vec<usize>)> = BTreeMap::new();
+    for (c, connection) in street.connections.iter().enumerate() {
+        let Some(feeder) = street.feeder.get(&connection.node) else { continue };
+        let (fixed, members) = feeders.entry(*feeder).or_default();
+        if connection.phases.len() == 3 {
+            members.push(c);
+        } else {
+            for (f, w) in fixed.iter_mut().zip(&weights[c]) {
+                f.iter_mut().zip(w).for_each(|(f, w)| *f += w);
+            }
+        }
+    }
+    for (fixed, members) in feeders.values_mut() {
+        members.sort_by(|a, b| spread(&weights[*b]).total_cmp(&spread(&weights[*a])).then(a.cmp(b)));
+        let mut sum = *fixed;
+        for c in members.iter() {
+            let with = |t: usize| {
+                let mut next = sum;
+                for (n, w) in next.iter_mut().zip(&weights[*c]) {
+                    n.iter_mut().zip(turned(*w, t)).for_each(|(n, w)| *n += w);
+                }
+                next
+            };
+            let best = (0..3)
+                .min_by(|a, b| uneven(&with(*a)).total_cmp(&uneven(&with(*b))).then(a.cmp(b)))
+                .unwrap_or(0);
+            sum = with(best);
+            turn[*c] = best;
+        }
+    }
+    turn
 }
 
 /// One part, active or reactive, in the order of the connection's phases.
@@ -701,6 +786,9 @@ pub struct Measured {
     pub year: u16,
     /// Every limit broken at some step; empty if none is.
     pub spells: Vec<Spell>,
+    /// Minutes in which any limit is broken.
+    #[serde(default)]
+    pub minutes: u32,
     /// The smallest share of one season's 10-minute values within 0.90 to 1.10 of the rated
     /// voltage, at any judged node and phase.
     pub within: f64,
@@ -787,5 +875,62 @@ pub(crate) fn measure(
         .collect();
     let year = study.years[y];
     let neutral_v = (!neutrals.is_empty()).then_some(neutral_v);
-    Ok(Measured { future, year, spells, within, en50160: !outside && within >= 0.95 - SLACK, neutral_v })
+    let minutes = broken.iter().filter(|flags| flags.contains(&true)).count() as u32 * STEP_MINUTES as u32;
+    Ok(Measured {
+        future,
+        year,
+        spells,
+        minutes,
+        within,
+        en50160: !outside && within >= 0.95 - SLACK,
+        neutral_v,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    #[test]
+    fn a_turn_keeps_the_phase_sequence() {
+        let power = [1.0, 2.0, 3.0];
+        assert_eq!(turned(power, 0), power);
+        assert_eq!(turned(power, 1), [3.0, 1.0, 2.0]);
+        assert_eq!(turned(power, 2), [2.0, 3.0, 1.0]);
+        assert_eq!(turned(turned(power, 1), 2), power);
+    }
+
+    /// Three like homes that load L1 only, on one feeder: the first keeps its phases, the next
+    /// goes to L2, the last to L3. A one-phase home counts and is not turned.
+    #[test]
+    fn three_homes_on_one_phase_are_spread_over_three() {
+        let study = Study::from_toml(crate::demo::STUDY).unwrap();
+        let mut street = Street::new(crate::demo::STREET, &study).unwrap();
+        let node = *street.feeder.keys().next().unwrap();
+        let like = street.connections[0].clone();
+        let home = |phases: Vec<usize>| Connection { node, phases, ..like.clone() };
+        street.connections = vec![home(vec![0, 1, 2]), home(vec![0, 1, 2]), home(vec![0, 1, 2])];
+        let load = vec![[3.0, 0.0, 0.0]; STEPS];
+        assert_eq!(turns(&street, &[load.clone(), load.clone(), load.clone()]), [0, 1, 2]);
+
+        street.connections.insert(0, home(vec![0]));
+        // 9 kW stay on L1: the first goes to L2, the next to L3, the last ties L2 and L3 and takes
+        // the smaller turn.
+        let one = vec![[0.0, 0.0, 9.0]; STEPS];
+        assert_eq!(turns(&street, &[one, load.clone(), load.clone(), load]), [0, 1, 2, 1]);
+    }
+
+    /// A fix that only turns and finds nothing to turn is left out with its reason.
+    #[test]
+    fn a_fix_that_finds_nothing_to_turn_is_left_out() {
+        let text = format!("{}\n[[fix]]\nname = \"P\"\nbalance_phases = true\n", crate::demo::STUDY);
+        let study = Study::from_toml(&text).unwrap();
+        let mut street = Street::new(crate::demo::STREET, &study).unwrap();
+        if let Some(Ok(fixed)) = street.fixed.get_mut(4) {
+            fixed.connections.iter_mut().for_each(|c| c.phases = vec![0]);
+        }
+        let laid = crate::lay(&street, &study, 4, &crate::RunOptions::default()).unwrap();
+        assert!(laid.street.unwrap_err().en.contains("no house connection needs turning"));
+    }
 }
