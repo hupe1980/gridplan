@@ -62,7 +62,8 @@ Dann:
 *Beschließen* neben einer Maßnahme oder *Maßnahme beschließen* unter der Tabelle öffnet ein Formular: die
 Maßnahme, das Jahr, ab dem sie in Betrieb ist, warum, und wer entschieden hat. Während du wählst, sagt die Seite,
 was die Maßnahme nicht erreicht. Der Beschluss kommt als [`[decision]`](@/docs/study.de.md#the-decision) in die
-Studiendatei; sonst ändert sich nichts in der Datei, und nichts wird neu gerechnet. Du kannst ihn ändern oder
+Studiendatei; sonst ändert sich nichts in der Datei. Neu gerechnet wird nur eine Straße mit Anschlussanfragen,
+denn die beschlossene Maßnahme zählt für sie. Du kannst ihn ändern oder
 zurücknehmen. *Nächste Straße* führt dann zur nächsten in der Liste.
 
 **Viele auf einmal:** Markiere Straßen in der Liste und wähl *Gemeinsam beschließen*. Jede bekommt ihre eigene

@@ -20,7 +20,8 @@ Phases are turned once instead of every year. The demonstration keeps every verd
 ### Added
 
 - `[peak_shaving]`: solar systems count with at most this share of their module power (§ 11 (2) EnWG).
-- A `[[request]]` without `kw` asks how much fits. Requests name the fixes with which they fit, from when and at what cost.
+- A `[[request]]` without `kw` asks how much fits. Requests name the fixes with which they fit, from when and at what
+  cost, and count a decided fix, so a decision calculates a street with requests again.
 - The highest ten minutes of households, heat pumps and cars with their simultaneity, and the fixed loads in kW.
 - `area.csv` has the share of broken futures for every year.
 - The desk asks and takes back connection requests, shows how long a limit breaks and what looks odd in a grid, names

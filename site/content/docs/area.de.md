@@ -61,7 +61,8 @@ Maßnahmen brauchen auf 14 Kernen gut eine Minute.
 
 Antworten werden im Ordner `.gridplan` aufbewahrt. Eine Straße wird nur neu gerechnet, wenn sich ihr Netz, die
 Rechnung oder eine Zahl geändert hat, von der die Rechnung abhängt. Ein anderer Name, eine andere Quelle, ein
-anderer Preis oder Beschluss geht sofort in Antworten und Berichte ein. Zehntausend bekannte Antworten sind in
+anderer Preis oder Beschluss geht sofort in Antworten und Berichte ein; nur eine Straße mit Anschlussanfragen wird
+nach einem Beschluss neu gerechnet. Zehntausend bekannte Antworten sind in
 etwa zwei Sekunden geordnet. Du kannst `.gridplan` jederzeit löschen.
 
 ## So liest du sie {#how-to-read-it}

@@ -58,8 +58,8 @@ Then:
 
 *Beschließen* beside a fix, or *Maßnahme beschließen* below the table, opens a form: the fix, the year it is in
 service, why, and who decided. While you choose, the page says what the fix does not achieve. The decision goes
-into the study file as [`[decision]`](@/docs/study.md#the-decision); nothing else in the file changes and nothing
-is calculated again. You can change it or take it back. *Nächste Straße* then leads to the next one in the list.
+into the study file as [`[decision]`](@/docs/study.md#the-decision); nothing else in the file changes. Only a
+street with connection requests is calculated again, because the decided fix counts for them. You can change it or take it back. *Nächste Straße* then leads to the next one in the list.
 
 **Many at once:** mark streets in the list and select *Gemeinsam beschließen*. Each gets its own cheapest lasting
 fix, with one reason for all. Once a whole page is marked, *Auch alle anderen Seiten markieren* takes the rest of the

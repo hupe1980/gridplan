@@ -177,7 +177,9 @@ test("a figure is changed in the form and nothing else in the file", async ({ pa
 
 test("a decision is written, shown everywhere, changed and taken back @alone", async ({ page, desk }) => {
   const file = join(desk.at, "study.toml");
-  const text = readFileSync(file, "utf8");
+  // Without connection requests, for which a decided fix counts, a decision calculates nothing.
+  const text = readFileSync(file, "utf8").split("\n[[request]]")[0] ?? "";
+  writeFileSync(file, text);
   await answered(page, desk);
   await expect(page.getByRole("button", { name: "Noch zu entscheiden · 2" })).toBeVisible();
   await page.goto(`${desk.url}/street/study.toml`);

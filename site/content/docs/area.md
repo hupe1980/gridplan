@@ -61,7 +61,7 @@ two fixes each take a little over a minute on 14 cores.
 
 Answers are kept in the folder `.gridplan`. A street is calculated again only if its grid, the calculation or a
 figure the calculation depends on has changed. Another name, source, price or decision goes into the answers and
-reports at once. Ten thousand known answers are put in order in about two seconds. You can delete `.gridplan` at
+reports at once; only a street with connection requests is calculated again after a decision. Ten thousand known answers are put in order in about two seconds. You can delete `.gridplan` at
 any time.
 
 ## How to read it
