@@ -6,7 +6,8 @@ export default defineConfig({
   fullyParallel: true,
   timeout: 90_000,
   expect: { timeout: 45_000 },
-  workers: 2,
+  // Each service calculates on all cores; the few of a runner are enough for one.
+  workers: process.env.CI ? 1 : 2,
   // Tests that measure time run last, one after the other, with the machine to themselves.
   projects: [
     { name: "desk", grepInvert: /@alone/ },
