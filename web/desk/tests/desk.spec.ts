@@ -14,14 +14,7 @@ function folder() {
   execFileSync(program("gridplan"), ["demo", at]);
   const study = readFileSync(join(at, "study.toml"), "utf8").replace(/years = .*/, "years = [2026, 2045]");
   const [head, ...fixes] = study.split("[[fix]]");
-  const requests = [
-    ["Wallbox", 11, "load"],
-    ["Ladepark", 200, "load"],
-  ].map(
-    ([name, kw, kind]) =>
-      `\n[[request]]\nname = "${name}"\nnode = 124\nkw = ${kw}\nkind = "${kind}"\nyear = 2026\n`,
-  );
-  writeFileSync(join(at, "study.toml"), `${head}[[fix]]${fixes[2]}${requests.join("")}`);
+  writeFileSync(join(at, "study.toml"), `${head}[[fix]]${fixes[2]}`);
   const trap = (head ?? "").replace(
     'name = "Musterstraße"',
     `name = "<img src=x onerror=document.title='broken'>"`,
@@ -31,6 +24,14 @@ function folder() {
 }
 
 type Desk = { at: string; url: string };
+
+/** Adds two connection requests to the first study: one fits, one does not. They take most of its calculation. */
+function ask(desk: Desk) {
+  const file = join(desk.at, "study.toml");
+  const request = (name: string, kw: number) =>
+    `\n[[request]]\nname = "${name}"\nnode = 124\nkw = ${kw}\nkind = "load"\nyear = 2026\n`;
+  writeFileSync(file, readFileSync(file, "utf8") + request("Wallbox", 11) + request("Ladepark", 200));
+}
 const test = base.extend<{ desk: Desk }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright asks for a pattern
   desk: async ({}, use) => {
@@ -178,8 +179,7 @@ test("a figure is changed in the form and nothing else in the file", async ({ pa
 test("a decision is written, shown everywhere, changed and taken back @alone", async ({ page, desk }) => {
   const file = join(desk.at, "study.toml");
   // Without connection requests, for which a decided fix counts, a decision calculates nothing.
-  const text = readFileSync(file, "utf8").split("\n[[request]]")[0] ?? "";
-  writeFileSync(file, text);
+  const text = readFileSync(file, "utf8");
   await answered(page, desk);
   await expect(page.getByRole("button", { name: "Noch zu entscheiden · 2" })).toBeVisible();
   await page.goto(`${desk.url}/street/study.toml`);
@@ -470,6 +470,7 @@ for (const [colorScheme, contrast] of [
     const text = readFileSync(join(desk.at, "study.toml"), "utf8");
     writeFileSync(join(desk.at, "nord.toml"), text.replace('name = "Musterstraße"', 'name = "Nord"'));
     writeFileSync(join(desk.at, "Neubau.json"), readFileSync(join(desk.at, "street.json")));
+    ask(desk);
     await page.goto(`${desk.url}/streets`);
     await expect(page.locator("#order tbody tr")).toHaveCount(3);
     for (const path of ["/", "/streets", "/open", "/assumptions", "/street/study.toml"])
@@ -489,6 +490,7 @@ for (const [colorScheme, contrast] of [
           await expect(page.locator(".programme")).toBeVisible();
         } else {
           await expect(page.locator("#fixes")).toBeVisible();
+          await expect(page.locator("#requests li")).toHaveCount(2);
           await page.getByRole("button", { name: "Maßnahme beschließen" }).click();
           await expect(page.getByLabel("Warum diese?")).toBeVisible();
         }
@@ -501,6 +503,7 @@ for (const [colorScheme, contrast] of [
   });
 
 test("a street answers its connection requests", async ({ page, desk }) => {
+  ask(desk);
   await answered(page, desk);
   await page.goto(`${desk.url}/street/study.toml`);
   const offers = page.locator("#requests li");
