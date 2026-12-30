@@ -3,6 +3,7 @@ title = "Der Bericht"
 description = "So liest du den Bericht, änderst eine Annahme darin und gibst ihn weiter, ohne das Netz aus der Hand zu geben."
 weight = 5
 [extra]
+search = "Netzplanungsbericht lesen und weitergeben"
 group = "Use"
 +++
 
@@ -60,7 +61,8 @@ Kabels.
 
 Der letzte Teil nennt, was im Netz auffällig war, jede Zahl der Studie und jede Annahme des Rechenmodells mit
 ihrer Quelle, den Startwert und die Versionen. Bei Kosten steht, wie sie zustande kommen: Meter mal Satz, und
-der Trafo. *Alle Zahlen* enthält jede Zählung nach Maßnahme und Jahr.
+der Trafo. *Zum Nachrechnen* nennt die [Spitzen und ihre Gleichzeitigkeit](@/docs/model.de.md#peaks-and-simultaneity)
+und die festen Lasten, *Alle Zahlen* jede Zählung nach Maßnahme und Jahr.
 
 ## Weitergeben {#sending-it-on}
 

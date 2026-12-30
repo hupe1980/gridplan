@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{{ page.title }} · gridplan{% endblock %}
-{% block og_title %}{{ page.title }} · gridplan{% endblock %}
+{% block title %}{{ page.extra.search }} · gridplan{% endblock %}
+{% block og_title %}{{ page.extra.search }} · gridplan{% endblock %}
 {% block description %}{{ page.description }}{% endblock %}
 {% block og_description %}{{ page.description }}{% endblock %}
 {% block data %}
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[
-{"@type":"TechArticle","headline":{{ page.title | json_encode | safe }},"description":{{ page.description | json_encode | safe }},"url":{{ page.permalink | json_encode | safe }},"inLanguage":{{ lang | json_encode | safe }},"isPartOf":{"@type":"WebSite","name":"gridplan","url":{{ config.base_url | json_encode | safe }}}},
+{"@type":"TechArticle","headline":{{ page.extra.search | json_encode | safe }},"image":{{ get_url(path="og.png") | json_encode | safe }},"author":{"@type":"Organization","name":"gridplan","url":{{ config.extra.repository | json_encode | safe }}},"about":[{% for n in [1,2,3] %}{{ trans(key="about" ~ n, lang=lang) | json_encode | safe }}{% if not loop.last %},{% endif %}{% endfor %}],"description":{{ page.description | json_encode | safe }},"url":{{ page.permalink | json_encode | safe }},"inLanguage":{{ lang | json_encode | safe }},"isPartOf":{"@type":"WebSite","name":"gridplan","url":{{ config.base_url | json_encode | safe }}}},
 {"@type":"BreadcrumbList","itemListElement":[
 {"@type":"ListItem","position":1,"name":"gridplan","item":{{ get_url(path='@/_index.md') | json_encode | safe }}},
 {"@type":"ListItem","position":2,"name":{{ trans(key="docs", lang=lang) | json_encode | safe }},"item":{{ get_url(path='@/docs/_index.md') | json_encode | safe }}},

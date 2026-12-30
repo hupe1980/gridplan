@@ -264,6 +264,7 @@ fn blank(grid: &str, years: &[u16]) -> Study {
         voltage: Voltage { min: 0.9, max: 1.1 },
         loading: None,
         feed_in: None,
+        peak_shaving: None,
         reactive: None,
         medium_voltage: None,
         cable: None,

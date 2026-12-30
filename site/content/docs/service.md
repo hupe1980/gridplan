@@ -3,6 +3,7 @@ title = "gridpland, the service"
 description = "Keep a folder of streets answered, work through it in the browser, and let programs and assistants read the answers."
 weight = 6
 [extra]
+search = "Grid planning service for teams: REST and MCP"
 group = "Use"
 +++
 
@@ -46,7 +47,8 @@ Then:
   and the streets. It stays while you move between them.
 - **Select a year** in the overview to see the streets that break for the first time then, or a **period** in
   *Was muss gebaut werden?* to see where something is built then. Either opens the list.
-- **Select a state:** still to decide, decided, without a known solution, or holding to the end. It combines
+- **Select a state:** still to decide, decided, decided but not enough, without a known solution, or holding to the
+  end. It combines
   with the search and the year or period, and the number on each button says how many streets it gives.
 - **Open a street** and go on to the next one of the same selection. The way back leads to where you were.
 - **Send the address** to a colleague: it contains the selection.
@@ -66,6 +68,14 @@ service by the year in which it would first break, this year at the earliest. A 
 changed or decided in the meantime, or whose cheapest fix has changed, is left as it is and named. *Anhalten*
 stops after the street that is being saved; the others stay marked.
 
+## Answer a connection request
+
+*Anfrage prüfen* on a street asks for a name, the node, what is to be connected, its power and the year. Leave the
+power empty to ask how much fits. The request goes into the study file as
+[`[[request]]`](@/docs/study.md#connection-requests), the street is calculated again, and the answer stands beside it:
+whether it fits, how much does, with which fix, and what a flexible connection would limit. *Entfernen* takes it out
+of the file again. Nothing about a person belongs in the name.
+
 ## Add grids
 
 Put new grid files into the folder. *Zu klären* names those without a study and writes one for each, which
@@ -78,7 +88,8 @@ Put new grid files into the folder. *Zu klären* names those without a study and
 Change a share, its source and date, or the accepted share, and select *Speichern und neu rechnen*. Only those
 figures change in the file; comments and everything else stay. The whole study is there as text too. A study
 with a mistake is not saved; the fields it names are marked. Leaving the page with unsaved changes asks first.
-If someone else changed the file in the meantime, your text stays in the page and nothing is overwritten.
+If someone else changed the file in the meantime, or it is gone for a moment, your text stays in the page and nothing
+is overwritten.
 To try a figure without saving it, open the report and use its sliders.
 
 If other streets [follow this one](@/docs/area.md), the page says how many will be calculated again. A street
@@ -98,11 +109,11 @@ that follows another shows the followed figures and links to the study where the
 | `GET /api/v1/events` | What changed, see below |
 | `GET /openapi.json` | The description of all of these |
 
-`find` narrows the totals and the list; `year`, `build`, `unsolved` and `decided` narrow the list and combine with
-it; `from` turns the page. `year=0` gives the streets that hold to the end, `decided=false` those that break
-without a decision, and `build=2035` those with something to build in the period that ends in 2035, or that break
+`find` narrows the totals and the list; `year`, `build`, `unsolved`, `decided` and `short` narrow the list and combine
+with it; `from` turns the page. `year=0` gives the streets that hold to the end, `decided=false` those that break
+without a decision, `short=true` those whose decision comes too late, ends too early, is a bridge or does nothing, and `build=2035` those with something to build in the period that ends in 2035, or that break
 in it without a known fix; `build=0` is the period after the last examined year. A refusal is a problem
-document after RFC 9457.
+document after RFC 9457. The table has the refused studies too, unless you narrow it by year, period or state.
 
 ### Events
 

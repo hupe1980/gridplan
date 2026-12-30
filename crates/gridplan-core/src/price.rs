@@ -42,8 +42,8 @@ pub struct Work {
     pub transformer_kva: Option<f64>,
     /// Whether the new transformer is regulated.
     pub regulated: bool,
-    /// House connections turned onto other phases: the median over the first futures of the last
-    /// year. `None` if the fix turns none.
+    /// House connections turned onto other phases, once: the mean over the first futures, rounded
+    /// up. `None` if the fix turns none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turned: Option<u32>,
 }

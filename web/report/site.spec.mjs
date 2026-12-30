@@ -48,6 +48,8 @@ test("every page says what it is, once", async ({ page }) => {
     await expect(page.locator("h1")).toHaveCount(1);
     const title = await page.title();
     const about = await page.locator('meta[name="description"]').getAttribute("content");
+    // What a search result shows before it cuts.
+    expect(title.length, title).toBeLessThanOrEqual(65);
     expect(about.length, `${name}: ${about}`).toBeGreaterThan(50);
     expect(about.length, `${name}: ${about}`).toBeLessThan(165);
     for (const text of [title, about]) {

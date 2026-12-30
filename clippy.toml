@@ -1,4 +1,4 @@
-doc-valid-idents = ["EnWG", "SimBench", ".."]
+doc-valid-idents = ["EnWG", "SimBench", "BGBl", ".."]
 allow-indexing-slicing-in-tests = true
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true

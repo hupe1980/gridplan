@@ -60,6 +60,22 @@ fn another_price_name_source_or_decision_restates_to_what_a_calculation_gives() 
 }
 
 #[test]
+fn another_price_or_name_of_a_fix_reaches_the_answers_to_requests() {
+    let asked = "\n[[request]]\nname = \"Ladepunkt\"\nnode = 124\nkw = 40\nkind = \"load\"\nyear = 2035\n";
+    let first = answer(demo::STREET, &(short() + asked));
+    let study = short()
+        .replace("cable_m = 150", "cable_m = 80")
+        .replace("name = \"Kabel und Trafo\"", "name = \"Beides\"")
+        + asked;
+    let calculated = answer(demo::STREET, &study);
+    let ways = calculated.offers[0].ways.as_ref().unwrap();
+    assert!(ways.iter().any(|way| way.fix == "Beides"), "{ways:?}");
+    let mut restated = json!(first);
+    restate(&mut restated, &Study::from_toml(&study).unwrap()).unwrap();
+    assert_eq!(restated, json!(calculated));
+}
+
+#[test]
 fn a_cost_needs_every_figure_and_an_own_one_counts_before_the_rates() {
     let outcome = answer(demo::STREET, &short());
     let eur = |index: usize| outcome.fixes[index].price.as_ref().map(|price| price.eur);

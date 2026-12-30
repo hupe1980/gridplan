@@ -133,6 +133,22 @@ pub struct FeedIn {
     pub date: String,
 }
 
+/// Peak shaving in the planning of the grid (§ 11 (2) EnWG, in force 2027-01-01): solar systems,
+/// those there today too, are counted with at most this share of their module power, so that up to
+/// 3 % of a year's energy may be lost. With a [`FeedIn`] cap the smaller of the two counts, never
+/// their product.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PeakShaving {
+    /// Of the module power, above 0 to 1: 0.7 is the factor VDE FNN gives for solar systems at every
+    /// voltage level.
+    pub solar: f64,
+    /// Where the factor comes from.
+    pub source: String,
+    /// When it was published, `YYYY-MM`.
+    pub date: String,
+}
+
 /// The reactive power new solar systems draw, by a characteristic of VDE-AR-N 4105:2026-03
 /// §5.7.2.4. It lowers the voltage they raise.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -319,6 +335,9 @@ pub struct Study {
     /// A cap on what new solar systems feed in; without it, they feed in all they make.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub feed_in: Option<FeedIn>,
+    /// Peak shaving as a rule of planning; without it, solar systems make all they can.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak_shaving: Option<PeakShaving>,
     /// The reactive power of new solar systems; without it, they draw none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reactive: Option<Reactive>,
@@ -422,6 +441,7 @@ impl Study {
             "loading",
             "tariff",
             "feed_in",
+            "peak_shaving",
             "reactive",
             "prices",
         ] {
@@ -528,6 +548,18 @@ impl Study {
         self.earthing.iter().for_each(|e| earthing_problems(e, self.cable.is_some(), &mut wrong));
         self.loading.iter().for_each(|loading| loading_problems(loading, &mut wrong));
         self.feed_in.iter().for_each(|feed_in| feed_in_problems(feed_in, &mut wrong));
+        if let Some(PeakShaving { solar, source, date }) = &self.peak_shaving {
+            if !(*solar > 0.0 && *solar <= 1.0) {
+                wrong(
+                    "peak_shaving.solar",
+                    Text::new(
+                        "give a share of the module power above 0 and up to 1, such as 0.7",
+                        "Gib einen Anteil der Modulleistung über 0 und höchstens 1 an, etwa 0.7.",
+                    ),
+                );
+            }
+            source_problems("peak_shaving", source, date, &mut wrong);
+        }
         self.reactive.iter().for_each(|reactive| reactive_problems(reactive, &mut wrong));
         self.medium_voltage.iter().for_each(|mv| medium_voltage_problems(mv, &mut wrong));
         for device in Device::ALL {
@@ -568,7 +600,21 @@ impl Study {
             }
         };
         leave_out(&mut asked, &["name", "grid", "like", "prices", "decision"]);
-        for sourced in ["cable", "earthing", "medium_voltage", "loading", "tariff", "feed_in", "reactive"] {
+        // A request in or after the year of a decision is judged with what was decided.
+        if let Some(decision) = self.decision.as_ref().filter(|_| !self.request.is_empty()) {
+            let fix = self.fix.iter().position(|fix| fix.name == decision.fix);
+            asked["decided"] = serde_json::json!([fix, decision.year]);
+        }
+        for sourced in [
+            "cable",
+            "earthing",
+            "medium_voltage",
+            "loading",
+            "tariff",
+            "feed_in",
+            "peak_shaving",
+            "reactive",
+        ] {
             if let Some(of) = asked.get_mut(sourced) {
                 leave_out(of, &["source", "date"]);
             }

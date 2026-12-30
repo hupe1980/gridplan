@@ -31,6 +31,7 @@ export const named = {
   decide: (fix: string) => `${fix} beschließen`,
   lift: (time: string) => `${time}: aufheben`,
   share: (device: string, year: string) => `${device} ${year}, Anteil der Haushalte in Prozent`,
+  drop: (request: string) => `Anfrage ${request} entfernen`,
   accept: "Zugelassener Anteil der Zukünfte in Prozent",
   theme: "Farbschema",
 } as const;
@@ -42,7 +43,10 @@ export const euro = (amount: number) =>
   amount >= 1e6 ? `${short(amount / 1e6)}\u00a0Mio.\u00a0€` : `${number(amount)}\u00a0€`;
 export const length = (metres: number) =>
   metres >= 1e4 ? `${short(metres / 1e3)}\u00a0km` : `${number(metres)}\u00a0m`;
+/** A count as a share of a whole. */
 export const percent = (share: number) => `${number(share * 100)} %`;
+/** A share somebody stated, as they stated it: 7,5 % stays 7,5 %. */
+export const stated = (share: number) => `${short(share * 100)} %`;
 export const some = (count: number, one: string, many: string) =>
   `${number(count)} ${count === 1 ? one : many}`;
 export const streets = (count: number) => some(count, "Straße", "Straßen");
@@ -86,6 +90,9 @@ export function areaAnswer({ total, years, build }: Now): [title: string, becaus
     );
   const unpriced = years.reduce((sum, year) => sum + year.no_cost, 0);
   if (unpriced > 0) because.push(`Bei ${number(unpriced)} weiteren sind die Kosten unbekannt.`);
+  // Where no fix lasts, the one that holds longest is counted: the lead says so.
+  const ends = build.reduce((sum, period) => sum + period.short, 0);
+  if (ends > 0) because.push(`Bei ${streets(ends)} reicht die gezählte Maßnahme nicht bis ${last.year}.`);
   if (open > 0) because.push(`Für ${streets(open)} ist keine Maßnahme bekannt.`);
   return [`${turn.year} halten ${still(turn.broken)} von ${streets(total)}${later}.`, because.join(" ")];
 }
@@ -97,7 +104,7 @@ export function chosen(choice: Choice) {
   const parts = [
     state === "holding"
       ? "Straßen, die halten"
-      : `${state === "unsolved" ? "Straßen ohne bekannte Lösung" : state === "decided" ? "Straßen mit Beschluss" : state === "undecided" ? "Noch zu entscheiden" : "Alle Straßen"}`,
+      : `${state === "unsolved" ? "Straßen ohne bekannte Lösung" : state === "short" ? "Beschluss reicht nicht" : state === "decided" ? "Straßen mit Beschluss" : state === "undecided" ? "Noch zu entscheiden" : "Alle Straßen"}`,
   ];
   if (year) parts.push(`reißen zuerst ${year}`);
   if (build !== undefined) parts.push(build ? `Bau bis ${build}` : "Bau später");
@@ -152,7 +159,7 @@ export function streetAnswer({
   const close = verdict.settled ? "" : " Das ist knapp: Andere Ziehungen könnten es anders sehen.";
   return [
     `${until} ${fix}`,
-    `${found.year} reißt in ${count?.broken} von ${number(count?.futures ?? 0)} Zukünften eine Grenze. Zuerst: ${where}${season}${time}.${close}`,
+    `${verdict.said.de} Genau sind es ${found.year} ${number(count?.broken ?? 0)} von ${number(count?.futures ?? 0)}. Zuerst: ${where}${season}${time}.${close}`,
   ];
 }
 
@@ -172,13 +179,15 @@ export const lacks = ({
   left_out,
   until,
   ends,
+  idle,
   late,
   bridge,
-}: Pick<Plan, "left_out" | "until" | "ends" | "late" | "bridge">) =>
+}: Pick<Plan, "left_out" | "until" | "ends" | "idle" | "late" | "bridge">) =>
   [
     left_out !== null && `Sie bewirkt hier nichts. ${left_out.de}`,
     ends &&
       (until === null ? "Auch damit hält die Straße nicht." : `Damit hält die Straße nur bis ${until}.`),
+    idle && left_out === null && "Ohne sie hielte die Straße genauso lange.",
     late !== null && `Schon ${late} reißt eine Grenze, vor der Inbetriebnahme.`,
     bridge && "Das ist nur eine Brücke: Die Ausbaupflicht bleibt.",
   ].filter((lack) => lack !== false);
@@ -197,7 +206,7 @@ export const measures = (
       `${to.length === 1 ? "zweites" : "zweite"} Kabel bis Knoten ${to.join(" und ")}${cable_m ? `, ${length(cable_m)}` : ""}`,
     !cable && fix.second_cable !== undefined && "kein zweites Kabel nötig",
     kva !== null && `Trafo ${number(kva)} kVA`,
-    fix.regulated_voltage !== undefined && `regelt auf ${percent(fix.regulated_voltage)}`,
+    fix.regulated_voltage !== undefined && `regelt auf ${stated(fix.regulated_voltage)}`,
     turned != null &&
       `${number(turned)} ${turned === 1 ? "Hausanschluss" : "Hausanschlüsse"} auf andere Phasen gedreht`,
     turned == null && fix.balance_phases && "kein Hausanschluss zu drehen",
@@ -206,27 +215,14 @@ export const measures = (
     .filter(Boolean)
     .join(" · ");
 
-const hours = (minutes: number) => `${short(minutes / 60)} h`;
+/** What a connection request asks for. */
+export const asks = ({ node, kw, kind, year }: Offer["request"], name?: string | null) =>
+  `${kw === undefined ? "Wie viel" : `${short(kw)} kW`} ${kind === "solar" ? "Solar" : "Last"} an Knoten ${node}${name ? ` „${name}“` : ""} ab ${year}`;
 
-/** A connection request and its answer: what was asked, whether it fits, and what that rests on. */
-export function offered(
-  { request, fits, already, examined, most_kw, minutes, futures }: Offer,
-  name?: string | null,
-) {
-  const where = `Knoten ${request.node}${name ? ` „${name}“` : ""}`;
-  const asked = `${short(request.kw)} kW ${request.kind === "solar" ? "Solar" : "Last"} an ${where} ab ${request.year}`;
-  const said = fits
-    ? "Passt."
+/** Its answer in a word or two; the core says the rest. */
+export const fitting = ({ request, fits, most_kw }: Offer) =>
+  request.kw !== undefined && fits
+    ? "passt"
     : most_kw
-      ? `Passt nicht; höchstens ${short(most_kw)} kW passen.`
-      : "Passt nicht; keine feste Leistung passt.";
-  const [middle = 0, longest = 0] = minutes ?? [];
-  const limited =
-    longest > 0
-      ? `Bei voller Leistung kommen ${hours(middle)} der sechs betrachteten Tage hinzu, in denen eine Grenze reißt, in der mittleren von ${futures} Zukünften, höchstens ${hours(longest)}. So lange müsste ein flexibler Anschluss sie begrenzen.`
-      : null;
-  const before = already
-    ? `${already} von ${examined} Zukünften reißen ${request.year} schon ohne sie; das wird ihr nicht angelastet.`
-    : null;
-  return { asked, said, notes: [limited, before].filter(Boolean).join(" ") || null };
-}
+      ? `${request.kw === undefined ? "bis" : "höchstens"} ${short(most_kw)} kW`
+      : "passt nicht";

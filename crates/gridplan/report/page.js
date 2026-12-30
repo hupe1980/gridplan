@@ -17,8 +17,7 @@ function remember(data) {
     longest: file.outcome.longest,
     lasting: file.outcome.lasting,
     measured: new Map(),
-    laid: file.outcome.fixes.map(({ fix, left_out, work, price, missing }) =>
-      ({ left_out, work, price, missing, cables: fix.second_cable === undefined ? [] : work.cable_to })),
+    laid: file.outcome.fixes.map(({ rules, left_out, work, price, missing }) => ({ left_out, work, price, missing, rules })),
     runs: [file.outcome, ...file.outcome.fixes].map(({ findings, verdict }) => ({ all: findings, findings, verdict, done: true })),
   };
   view = stored;
@@ -71,19 +70,13 @@ function answer() {
   const first = verdict.first_break;
   if (first) {
     const count = verdict.years.find((year) => year.year === first.year);
-    because.push(`${first.year} reißt in ${count.broken} von ${number(count.futures)} Zukünften eine Grenze, zugelassen sind ${short(view.study.accept)}.`);
+    because.push(`${verdict.said.de} Genau sind es ${first.year} ${number(count.broken)} von ${number(count.futures)}; zugelassen sind ${short(view.study.accept)}.`);
     const season = { winter: " an einem kalten Tag", summer: " an einem klaren Sommertag" }[first.season] ?? "";
     const time = first.minute === null ? "" : ` gegen ${clock(first.minute)} Uhr`;
     because.push(`Zuerst: ${brokenAt(first.limit, first.element)},${season}${time}.`.replace(",.", "."));
     const { lasting } = view;
     if (lasting?.year === first.year) {
-      const { futures, en50160, passing: [low, high], longest: [middle, most] } = lasting;
-      const pass = en50160 === futures ? `allen ${futures}` : en50160 ? `${en50160} von ihnen` : "keiner";
-      // EN 50160 judges voltage only: under an overload the sentence says so.
-      const test = first.limit.endsWith("voltage")
-        ? `Die Spannung besteht in ${pass} die Wochenprüfung der EN 50160.`
-        : `Die EN 50160 prüft nur die Spannung: Sie besteht in ${pass} die Wochenprüfung.`;
-      long = `Am Stück reißt eine Grenze typisch ${span(middle)}, höchstens ${span(most)}: ${futures} gerissene Zukünfte, jeder Zehn-Minuten-Schritt durchgerechnet. ${test} Unter allen gerissenen Zukünften wären es ${percent(low)} bis ${percent(high)}.`;
+      long = lasting.said.de;
     }
   }
   if (!verdict.settled) because.push(CLOSE);
@@ -97,8 +90,9 @@ function decision() {
   if (!made) return;
   const row = fixes().findIndex((fix) => fix.name === made.fix) + 1;
   const { until } = view.runs[row].verdict;
-  const broken = view.runs[0].verdict.first_break?.year ?? null;
-  const left = lacks({ left_out: laid(row).left_out, until, ends: until !== years[years.length - 1], late: broken !== null && broken < made.year ? broken : null,
+  const { until: without, first_break: breaks } = view.runs[0].verdict;
+  const broken = breaks?.year ?? null;
+  const left = lacks({ left_out: laid(row).left_out, until, ends: until !== years[years.length - 1], idle: broken !== null && (until ?? 0) <= (without ?? 0), late: broken !== null && broken < made.year ? broken : null,
     bridge: fixes().some((fix) => fix.name === made.fix && fix.limit_14a) });
   $("decided").replaceChildren(el("span", {}, el("b", {}, "Beschlossen: "), `„${made.fix}“, ab ${made.year} in Betrieb. ${[made.reason.replace(/[.\s]*$/, "."), ...left].join(" ")}`),
     el("small", {}, `${made.by}, ${month(made.date)}`));
@@ -172,8 +166,7 @@ function ticks(from, to) {
   return list;
 }
 
-/** One dot per future over the value it reaches, stacked where several meet. */
-/** One dot per future; `per` gives the limit of an element where limits differ, and a dot is its share of it. */
+/** One dot per future over the value it reaches, stacked where several meet; `per` gives the limit of an element where limits differ, and a dot is its share of it. */
 function dots(box, title, sub, key, limit, worse, per) {
   const run = view.runs[chosen.row];
   const card = el("div", { class: "plot" }, el("h3", {}, title), el("p", {}, sub));
@@ -220,6 +213,13 @@ function dots(box, title, sub, key, limit, worse, per) {
   card.append(svg);
 }
 
+/** The loading a transformer or cable is allowed, as a share of its rating. */
+function rated(id) {
+  const { loading } = view.study;
+  if (!loading) return 1;
+  return file.outcome.transformers.includes(id) ? loading.transformer : loading.cable;
+}
+
 function why() {
   const run = view.runs[chosen.row];
   const count = run.verdict?.years[chosen.year];
@@ -235,9 +235,8 @@ function why() {
   const each = "Jeder Punkt ist der schlimmste Moment einer Zukunft.";
   dots($("plots"), "Tiefste Spannung", `Anteil der Nennspannung. ${each}`, "lowest", min, (v) => v < min - 1e-9);
   const { loading } = view.study;
-  const per = loading && ((id) => (file.outcome.transformers.includes(id) ? loading.transformer : loading.cable));
   const of = loading ? `Anteil des Zulässigen: Trafo ${short(loading.transformer)}, Kabel ${short(loading.cable)} der Bemessung.` : "Anteil der Bemessung, Trafo oder Kabel.";
-  dots($("plots"), "Höchste Auslastung", `${of} ${each}`, "loading", 1, (v) => v > 1 + 1e-9, per);
+  dots($("plots"), "Höchste Auslastung", `${of} ${each}`, "loading", 1, (v) => v > 1 + 1e-9, loading && rated);
   dots($("plots"), "Höchste Spannung", `Anteil der Nennspannung. ${each}`, "highest", max, (v) => v > max + 1e-9);
 }
 
@@ -269,11 +268,17 @@ async function lasts(f) {
   const now = view;
   now.measured.set(key, "asked");
   const fix = chosen.row ? chosen.row - 1 : null;
-  const cables = chosen.row ? laid(chosen.row).cables : [];
-  const measured = await request({ measure: { study: now.study, fix, cables, future: f.future, year: f.year } }, true).catch(() => null);
+  const rules = chosen.row ? laid(chosen.row).rules : {};
+  const measured = await request({ measure: { study: now.study, fix, rules, future: f.future, year: f.year } }, true).catch(() => null);
   if (!measured) return void now.measured.delete(key);
   now.measured.set(key, measured);
   if (now === view) story();
+}
+
+/** The limit a future is told by: the one the answer names, if it breaks here, otherwise its first. */
+function leading(f) {
+  const named = view.runs[chosen.row].verdict?.first_break?.limit;
+  return f.broken.includes(named) ? named : f.broken.find((limit) => READING[limit]);
 }
 
 function story() {
@@ -291,7 +296,7 @@ function story() {
   parts.push(f.broken.length ? `Das hält nicht: ${f.broken.map((limit) => LIMITS[limit]).join(", ")}.` : "Das hält.");
   $("story").textContent = parts.join(" ");
   if (module) lasts(f);
-  const worst = f.broken.map((limit) => READING[limit]).find(Boolean) ?? "lowest";
+  const worst = READING[leading(f)] ?? "lowest";
   if (module && f[worst]) street(f, worst);
 }
 
@@ -299,8 +304,8 @@ let streetAsked = 0;
 async function street(f, worst) {
   const ask = ++streetAsked;
   const fix = chosen.row ? chosen.row - 1 : null;
-  const cables = chosen.row ? laid(chosen.row).cables : [];
-  const profile = await request({ profile: { study: view.study, fix, cables, finding: f, at: f[worst].at } }, true).catch(() => null);
+  const rules = chosen.row ? laid(chosen.row).rules : {};
+  const profile = await request({ profile: { study: view.study, fix, rules, finding: f, at: f[worst].at } }, true).catch(() => null);
   if (ask !== streetAsked || !profile) return;
   drawStreet(profile, f, worst);
 }
@@ -419,12 +424,12 @@ async function request(what, first = false) {
 async function settle(now, row, looks) {
   const run = now.runs[row];
   const fix = row ? row - 1 : null;
-  const cables = row ? now.laid[fix].cables : [];
+  const rules = row ? now.laid[fix].rules : {};
   for (const look of looks) {
     const have = run.all.length / years.length;
     const parts = [];
     for (let from = have + 1; from <= look; from += 10) {
-      parts.push(request({ futures: { study: now.study, fix, cables, from, to: Math.min(look, from + 9) } }));
+      parts.push(request({ futures: { study: now.study, fix, rules, from, to: Math.min(look, from + 9) } }));
     }
     const found = (await Promise.all(parts)).flat();
     if (now !== view) return;
@@ -447,7 +452,7 @@ async function lay(now, index, looks, before) {
   now.laid[index] = laid;
   const run = now.runs[index + 1];
   if (laid.left_out) Object.assign(run, { all: [], done: true });
-  else if (before && JSON.stringify(before.cables) !== JSON.stringify(laid.cables)) run.all = [];
+  else if (before && JSON.stringify(before.rules) !== JSON.stringify(laid.rules)) run.all = [];
   if (!live().includes(chosen.row)) chosen.row = 0;
   soon();
   if (!laid.left_out) await settle(now, index + 1, looks);
@@ -460,7 +465,9 @@ async function calculate(study) {
     view = stored;
     return draw();
   }
-  const same = JSON.stringify([study.growth, study.seed, study.tariff, study.feed_in, study.reactive]) === JSON.stringify([view.study.growth, view.study.seed, view.study.tariff, view.study.feed_in, view.study.reactive]);
+  // Futures are the same whatever risk is accepted; only their reading changes.
+  const drawn = ({ accept: _, ...rest }) => JSON.stringify(rest);
+  const same = drawn(study) === drawn(view.study);
   const before = view;
   // The answer before the change, to set beside the one after it.
   const was = before === stored ? $("answer").textContent : before.was;
@@ -637,8 +644,20 @@ function rests() {
     ].filter(Boolean);
     return [`${fix.name}: ${euro(price.eur)}${sums.length ? ` aus ${sums.join(", ")}` : ""}.`, `${from.source}, Stand ${month(from.date)}`];
   });
-  const parts = [el("h3", {}, "Aus der Studie"), list([...there, ...growthOf(study), ...mediumOf(study), ...feedOf(study), ...reactiveOf(study), ...waits, ...neutral, ...costs,
+  const { peaks, fixed, names } = file.outcome;
+  const peak = (year, group) => peaks.find((one) => one.year === year && one.group === group);
+  const told = ({ count, kw, simultaneity: factor }) => (count ? `${number(count)}: ${number(kw)} kW${factor === undefined ? "" : `, g = ${number(factor, 2)}`}` : "–");
+  const check = [el("h3", {}, "Zum Nachrechnen"),
+    el("p", {}, "Die höchsten zehn Minuten der kalten Tage je Gruppe, ohne Maßnahme: Anzahl, zusammen höchstens so viel Leistung und der Gleichzeitigkeitsfaktor g, bezogen auf die Nennleistungen. Gezeigt ist die mittlere von 100 Zukünften."),
+    el("div", { class: "frame", tabindex: "0", role: "region", "aria-label": "Zum Nachrechnen" }, el("table", { id: "peaks" },
+      el("thead", {}, el("tr", {}, ...["Jahr", "Haushalte ohne Geräte", "Wärmepumpen", "E-Autos", "Alles zusammen"].map((text) => el("th", { scope: "col" }, text)))),
+      el("tbody", {}, ...file.outcome.study.years.map((year) => el("tr", {}, el("th", { scope: "row" }, String(year)),
+        ...["household", "heat_pump", "car"].map((group) => el("td", {}, told(peak(year, group)))), el("td", {}, `${number(peak(year, "all").kw)} kW`)))))),
+    ...(fixed.length ? [el("p", {}, `Dazu kommen feste Lasten und Erzeuger, zu jeder Zeit zusammen ${number(fixed.reduce((sum, { kw }) => sum + kw, 0), 1)} kW:`),
+      list(fixed.map(({ id, kw }) => [`${id}${names[id] ? ` „${names[id]}“` : ""}: ${number(kw, 1)} kW`, "Netzdatei"]))] : [])];
+  const parts = [el("h3", {}, "Aus der Studie"), list([...there, ...growthOf(study), ...mediumOf(study), ...feedOf(study), ...shavingOf(study), ...reactiveOf(study), ...waits, ...neutral, ...costs,
     limitsOf(study)]),
+    ...check,
     el("h3", {}, "Aus dem Rechenmodell"), list(assumptions.map(({ text, source }) => [text.de, source.de])),
     el("h3", {}, "Gerechnet"),
     el("p", {}, `Welche Momente das Netz am stärksten belasten, sagen Ableitungen des Lastflusses voraus, ein lineares Modell. Jedes Urteil und jede Zahl kommt aber aus vollen dreiphasigen Lastflüssen: das Urteil aus diesen Momenten, wie lange eine Grenze reißt aus jedem Zehn-Minuten-Schritt von bis zu 20 gerissenen Zukünften. Gezogen wird, bis das Urteil feststeht, höchstens 1.000 Zukünfte; „knapp“ heißt, dass es dann noch offen ist. Startwert ${study.seed}, gridplan ${versions.gridplan}, gridflow ${versions.gridflow}. Dieselbe Studie gibt überall dieselben Zahlen.`)];
@@ -690,9 +709,9 @@ function against() {
   const at = Math.max(0, years.indexOf(file.first_break?.year ?? years[years.length - 1]));
   const [was, is] = [file, now].map((verdict) => verdict?.years[at]);
   const title = view.was && view.was !== $("answer").textContent ? `In der Datei: ${view.was} ` : "";
-  const count = was && is && was.broken !== is.broken
-    ? `${years[at]} reißen ${number(is.broken)} statt ${number(was.broken)} von ${number(is.futures)} Zukünften.`
-    : "";
+  // Each answer draws until it is settled, so the two may rest on different numbers of futures.
+  const [before, after] = [was, is].map((year) => (year?.futures ? percent(year.broken / year.futures) : ""));
+  const count = before && after && before !== after ? `${years[at]} reißen ${after} der Zukünfte statt ${before}.` : "";
   return `${title}${count}`.trim();
 }
 
@@ -740,10 +759,16 @@ function listen() {
   $("back").hidden = location.hash !== "#gebiet";
   $("worst").addEventListener("click", () => {
     const run = view.runs[chosen.row];
-    const { min } = view.study.voltage;
+    const { min, max } = view.study.voltage;
     // How far a future is beyond, or how near to, the limits.
-    const strain = (f) => (f.lowest ? Math.max((1 - f.lowest.value) / (1 - min), f.loading?.value ?? 0, (f.highest.value - 1) / (view.study.voltage.max - 1)) : Infinity);
+    const load = (reading) => (reading ? reading.value / rated(reading.element) : 0);
+    const strain = (f) => (f.lowest ? Math.max((1 - f.lowest.value) / (1 - min), load(f.loading), (f.highest.value - 1) / (max - 1)) : Infinity);
     const shown = run.findings.slice(0, SHOWN * years.length).filter((f) => f.year === years[chosen.year]);
+    // Where the answer names a limit, the worst of those that break it: another one would explain something else.
+    const named = run.verdict?.first_break?.limit;
+    const those = shown.filter((f) => f.broken.includes(named));
+    const by = { low_voltage: (f) => -f.lowest?.value, high_voltage: (f) => f.highest?.value, overload: (f) => load(f.loading) }[named];
+    if (by && those.length) return choose({ future: those.reduce((a, b) => (by(b) > by(a) ? b : a)).future });
     if (shown.length) choose({ future: shown.reduce((a, b) => (strain(b) > strain(a) ? b : a)).future });
   });
   $("reset").addEventListener("click", () => {
@@ -791,16 +816,10 @@ async function main() {
 function requests() {
   const offers = file.outcome.offers ?? [];
   $("requests").hidden = $("toc-requests").hidden = offers.length === 0;
-  const hours = (minutes) => `${number(minutes / 60, 1)} h`;
-  $("offers").replaceChildren(...offers.map(({ request, fits, already, examined, most_kw, minutes, futures }) => {
-    const what = `${request.name}: ${number(request.kw, 1)} kW ${request.kind === "solar" ? "Solar" : "Last"} an ${nodeOf(request.node)} ab ${request.year}`;
-    const said = fits ? "passt." : most_kw ? `passt nicht; höchstens ${number(most_kw, 1)} kW passen.` : "passt nicht; keine feste Leistung passt.";
-    const limited = minutes && minutes[1] > 0
-      ? `Bei voller Leistung kommen ${hours(minutes[0])} der sechs betrachteten Tage hinzu, in denen eine Grenze reißt, in der mittleren von ${futures} Zukünften, höchstens ${hours(minutes[1])}. So lange müsste ein flexibler Anschluss sie begrenzen.`
-      : "";
-    const before = already ? `${already} von ${examined} Zukünften reißen ${request.year} schon ohne sie; das wird ihr nicht angelastet.` : "";
-    const notes = [limited, before].filter(Boolean).join(" ");
-    return el("li", {}, el("b", {}, what), ` ${said}`, notes ? el("small", {}, notes) : null);
+  $("offers").replaceChildren(...offers.map(({ request, said }) => {
+    const power = request.kw === undefined ? "wie viel" : `${number(request.kw, 1)} kW`;
+    const what = `${request.name}: ${power} ${request.kind === "solar" ? "Solar" : "Last"} an ${nodeOf(request.node)} ab ${request.year}`;
+    return el("li", {}, el("b", {}, what), el("small", {}, said.de));
   }));
 }
 

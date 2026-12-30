@@ -126,7 +126,7 @@ export function Programme({ of: { chosen, keep, rest, again } }: { of: Marking }
       setBusy({ at: index + 1, of: chosen.length });
       const wrong = await one(file, {
         fix: plan?.name ?? "",
-        year: Number(year) || Math.max(new Date().getFullYear(), plan?.year ?? 0),
+        year: Number(year) || Math.max(new Date().getFullYear() + 1, plan?.year ?? 0),
         reason,
         by,
       });
@@ -143,6 +143,7 @@ export function Programme({ of: { chosen, keep, rest, again } }: { of: Marking }
     toList();
   };
   const priced = chosen.flatMap(({ plan }) => (plan?.price ? [plan.price.eur] : []));
+  const ends = chosen.filter(({ plan }) => plan?.ends).length;
   const sum = priced.reduce((all, eur) => all + eur, 0);
   return (
     <>
@@ -173,7 +174,7 @@ export function Programme({ of: { chosen, keep, rest, again } }: { of: Marking }
             Maßnahme, zusammen {euro(sum)}
             {priced.length < chosen.length &&
               ` und ${number(chosen.length - priced.length)} mit unbekannten Kosten`}
-            .{" "}
+            . {ends > 0 && `Bei ${streets(ends)} reicht sie nicht bis zum letzten Jahr. `}
             {rest && !busy && (
               <Button
                 variant="plain"
@@ -195,7 +196,7 @@ export function Programme({ of: { chosen, keep, rest, again } }: { of: Marking }
               min={2000}
               max={2100}
               placeholder="je nach Straße"
-              title="Ohne Angabe: das Jahr, in dem die Straße sonst zum ersten Mal reißt, frühestens dieses"
+              title="Ohne Angabe: das Jahr, in dem die Straße sonst zum ersten Mal reißt, frühestens nächstes"
               value={year}
               onChange={(event) => setYear(event.target.value)}
             />
@@ -239,11 +240,13 @@ async function one(file: string, wish: Wish): Promise<{ why: string; again: bool
   const response = await fetch(`/api/v1/streets/${encodeURIComponent(file)}`).catch(() => undefined);
   if (!response?.ok) return { why: "Der Dienst antwortet nicht.", again: true };
   const street = (await response.json()) as Street;
-  if (street.plan?.decided) return { why: "Jemand hat inzwischen schon entschieden.", again: false };
+  // The study may hold a decision the answer does not know yet: its text counts.
+  const faster = { why: "Jemand hat inzwischen schon entschieden.", again: false };
+  if (street.plan?.decided) return faster;
   if (street.plan?.name !== wish.fix)
     return { why: "Die günstigste Maßnahme ist inzwischen eine andere.", again: false };
   const text = writeDecision(street.study, false, { ...wish, date: thisMonth() });
-  if (text === undefined) return { why: "Die Studie lässt sich nur als Text ändern.", again: false };
+  if (text === undefined) return faster;
   const wrong = await put(file, street.etag, text);
   return (
     wrong && {

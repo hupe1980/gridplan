@@ -25,6 +25,9 @@ struct Chosen {
     unsolved: bool,
     /// true: streets with a decision; false: streets that break and have none.
     decided: Option<bool>,
+    /// Only streets whose decision is not enough: it ends early, comes late, is a bridge or does nothing.
+    #[serde(default)]
+    short: bool,
     /// Streets with something to build in this period, named by its last year as in `build`; 0 for
     /// the period after the last examined year.
     build: Option<u16>,
@@ -45,8 +48,17 @@ impl Tools {
         annotations(read_only_hint = true)
     )]
     fn list_streets(&self, Parameters(which): Parameters<Chosen>) -> Result<CallToolResult, ErrorData> {
-        let Chosen { find, year, unsolved, decided, build, from } = which;
-        structured(&self.planner.now(&Choice { find, year, unsolved, decided, build, from, limit: None }))
+        let Chosen { find, year, unsolved, decided, short, build, from } = which;
+        structured(&self.planner.now(&Choice {
+            find,
+            year,
+            unsolved,
+            decided,
+            short,
+            build,
+            from,
+            limit: None,
+        }))
     }
 
     #[tool(

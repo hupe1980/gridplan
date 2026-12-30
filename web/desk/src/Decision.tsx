@@ -46,7 +46,9 @@ export function Decision({
   const reason = editing.changed
     ? "Speichere oder verwirf zuerst deine Änderung an den Annahmen."
     : write(decision) === undefined
-      ? "Der Beschluss steht so im Text, dass er sich nur dort ändern lässt."
+      ? street.current
+        ? "Der Beschluss steht so im Text, dass er sich nur dort ändern lässt."
+        : "Die Studie ist neuer als diese Antwort. Gleich steht hier, was sie beschließt."
       : undefined;
   return (
     // A heading, not a landmark: the gallery shows it in several states on one page.
@@ -143,7 +145,7 @@ function Form({
   }, [quiet]);
   const breaks = verdict.first_break?.year ?? null;
   const [next, setNext] = useState<Next>(() => ({
-    year: Math.max(new Date().getFullYear(), breaks ?? 0),
+    year: Math.max(new Date().getFullYear() + 1, breaks ?? 0),
     reason: "",
     by: localStorage.getItem(BY) ?? "",
     ...study.decision,
@@ -159,6 +161,7 @@ function Form({
     left_out: taken?.left_out ?? null,
     until,
     ends: until !== verdict.years.at(-1)?.year,
+    idle: breaks !== null && (until ?? 0) <= (verdict.until ?? 0),
     late: breaks !== null && breaks < next.year ? breaks : null,
     bridge: taken?.fix.limit_14a === true,
   });

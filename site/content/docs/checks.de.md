@@ -3,6 +3,7 @@ title = "Wie es geprüft wurde"
 description = "Womit gridplan verglichen wurde: gemessene Häuser, eine Ladestudie, SimBench-Netze, Handrechnungen, wiederholte Seeds; und womit noch nicht."
 weight = 10
 [extra]
+search = "Geprüft an gemessenen Häusern und SimBench"
 group = "Understand"
 +++
 

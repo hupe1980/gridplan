@@ -2,8 +2,9 @@
 #![allow(clippy::unwrap_used)]
 
 use gridplan_core::area::{Area, AreaStreet};
-use gridplan_core::{RunOptions, Street, Study, demo, futures, run};
+use gridplan_core::{Rules, RunOptions, Street, Study, demo, futures, run};
 
+const TURNED: Rules = Rules { cables: Vec::new(), turn: Some(2035) };
 const TURN: &str = "\n[[fix]]\nname = \"Phasen tauschen\"\nbalance_phases = true\n";
 
 fn study(extra: &str, rate: bool) -> Study {
@@ -15,21 +16,6 @@ fn study(extra: &str, rate: bool) -> Study {
 
 fn options() -> RunOptions {
     RunOptions { threads: Some(4), ..RunOptions::default() }
-}
-
-#[test]
-#[ignore = "prints what turning does to the demonstration"]
-fn what_turning_does_to_the_demonstration() {
-    let study = study(TURN, true);
-    let street = Street::new(demo::STREET, &study).unwrap();
-    let outcome = run(&street, &study, &options()).unwrap();
-    let show =
-        |name: &str, v: &gridplan_core::Verdict| println!("{name}: until {:?}, {:?}", v.until, v.years);
-    show("as it is", &outcome.verdict);
-    for fixed in &outcome.fixes {
-        show(&fixed.fix.name, &fixed.verdict);
-        println!("  work {:?} price {:?} missing {:?}", fixed.work, fixed.price, fixed.missing);
-    }
 }
 
 fn answer(study: &Study) -> gridplan_core::Outcome {
@@ -47,9 +33,14 @@ fn turning_phases_breaks_fewer_futures_and_costs_the_turned_connections() {
         let y = v.years.iter().find(|y| y.year == year).unwrap();
         f64::from(y.broken) / f64::from(y.futures)
     };
-    for year in [2030, 2035, 2040] {
-        assert!(share(&turned.verdict, year) < 0.8 * share(&outcome.verdict, year), "{year}");
-    }
+    // Turned once, in the first year that breaks: nothing changes before, most is won then, and
+    // what arrives later finds the phases as they are.
+    assert_eq!(turned.rules.turn, Some(2035));
+    let left = |year| share(&turned.verdict, year) / share(&outcome.verdict, year);
+    assert!((left(2030) - 1.0).abs() < 0.35, "{}", left(2030));
+    assert!(left(2035) < 0.8 && left(2035) < left(2040), "{} {}", left(2035), left(2040));
+    // A turn is an electrician's visit; a few make the difference, not two in three houses.
+    assert!(count <= 20, "{count}");
 }
 
 #[test]
@@ -66,7 +57,9 @@ fn without_its_rate_the_cost_is_unknown_and_named() {
 fn the_answer_says_what_turning_assumes_in_both_languages() {
     let outcome = answer(&study(TURN, true));
     let said = outcome.assumptions.iter().find(|a| a.text.en.starts_with("Turning phases")).unwrap();
-    assert!(said.text.en.contains("know every home's devices") && said.text.de.contains("kennt"));
+    assert!(
+        said.text.en.contains("know the devices every home has by then") && said.text.de.contains("kennt")
+    );
     assert!(said.source.en.contains("arXiv 2612.05641") && said.source.de.contains("arXiv 2612.05641"));
     assert!(!answer(&study("", true)).assumptions.iter().any(|a| a.text.en.starts_with("Turning phases")));
 }
@@ -77,7 +70,7 @@ fn the_same_study_turns_the_same_way() {
     let street = Street::new(demo::STREET, &study).unwrap();
     let once = |threads| {
         let found = futures(
-            &street.with_cables(&study, 4, &[]).unwrap(),
+            &street.with_fix(&study, 4, &TURNED).unwrap(),
             &study,
             1..=40,
             &RunOptions { threads: Some(threads), ..RunOptions::default() },
@@ -111,7 +104,7 @@ fn a_fix_that_only_turns_is_valid_and_a_rate_out_of_range_is_refused() {
 fn turning_adds_little_to_the_time_a_study_takes() {
     let study = study(TURN, true);
     let street = Street::new(demo::STREET, &study).unwrap();
-    let balanced = street.with_cables(&study, 4, &[]).unwrap();
+    let balanced = street.with_fix(&study, 4, &TURNED).unwrap();
     let one = RunOptions { threads: Some(1), ..RunOptions::default() };
     let time = |street: &Street| {
         let start = std::time::Instant::now();

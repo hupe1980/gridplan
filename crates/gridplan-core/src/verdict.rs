@@ -1,6 +1,7 @@
 //! From findings to an answer: until which year, how sure, and what breaks first.
 
 use crate::judge::{Finding, Limit, Season};
+use crate::problem::{Text, text};
 use gridflow::Id;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -32,7 +33,9 @@ pub struct YearCount {
     pub broken: u32,
     /// Futures drawn.
     pub futures: u32,
-    /// The share of broken futures that fits these counts, at 95 % (Clopper & Pearson 1934).
+    /// The share of broken futures that fits these counts, at 95 % over all looks together
+    /// (Clopper & Pearson 1934, Bonferroni): the year is open exactly while the accepted share lies
+    /// within it.
     pub range: [f64; 2],
     /// Whether the year holds.
     pub state: State,
@@ -66,6 +69,8 @@ pub struct Verdict {
     pub years: Vec<YearCount>,
     /// What breaks first; `None` if every year holds.
     pub first_break: Option<FirstBreak>,
+    /// The counts as a sentence: "A limit breaks in 3 of 10 futures by 2035 and in 9 of 10 by 2045."
+    pub said: Text,
 }
 
 impl Verdict {
@@ -84,7 +89,7 @@ impl Verdict {
                     year: *year,
                     broken,
                     futures,
-                    range: range(broken, futures),
+                    range: range(broken, futures, ERROR),
                     state: state(broken, futures, accept),
                 }
             })
@@ -98,9 +103,35 @@ impl Verdict {
             until: held.checked_sub(1).map(|last| years[last]),
             settled,
             first_break: first.and_then(|f| first_break(findings, years[f])),
+            said: said(&counts, first),
             years: counts,
         }
     }
+}
+
+/// The first year that does not hold, or the last one, and the first in which nine in ten futures
+/// break, as natural frequencies: tenths of the futures, to the nearest. Ten of ten means all of them.
+fn said(years: &[YearCount], first: Option<usize>) -> Text {
+    let tenths = |y: &YearCount| match (y.broken, y.futures.max(1)) {
+        (broken, futures) if broken == futures => 10,
+        (broken, futures) => ((broken * 20 + futures) / (futures * 2)).min(9),
+    };
+    let share = |y: &YearCount| match (y.broken, tenths(y)) {
+        (0, _) => {
+            Text::new(format!("none of {} futures", y.futures), format!("keiner von {} Zukünften", y.futures))
+        }
+        (_, 0) => Text::new("fewer than 1 of 10 futures", "weniger als 1 von 10 Zukünften"),
+        (_, n) => text!("{n} of 10 futures", "{n} von 10 Zukünften"),
+    };
+    let Some(year) = first.and_then(|f| years.get(f)).or(years.last()) else { return Text::same("") };
+    let (at, Text { en, de }) = (year.year, share(year));
+    let now = tenths(year);
+    let most = years.iter().find(|y| y.broken * 10 >= y.futures * 9 && y.year > at && tenths(y) > now);
+    let [more_en, more_de] = most.map_or([String::new(), String::new()], |y| {
+        let (year, Text { en, de }) = (y.year, share(y));
+        [format!(", in {year} in {en}"), format!(", {year} in {de}")]
+    });
+    text!("In {at} a limit breaks in {en}{more_en}.", "{at} reißt in {de} eine Grenze{more_de}.")
 }
 
 fn first_break(findings: &[Finding], year: u16) -> Option<FirstBreak> {
@@ -158,8 +189,8 @@ fn at_most(k: u32, n: u32, p: f64) -> f64 {
     sum.min(1.0)
 }
 
-/// The exact 95 % interval of a share.
-pub(crate) fn range(k: u32, n: u32) -> [f64; 2] {
+/// The exact interval of a share, wrong in at most `error` of all cases on either side.
+pub(crate) fn range(k: u32, n: u32, error: f64) -> [f64; 2] {
     let solve = |keep_low: &dyn Fn(f64) -> bool| {
         let (mut low, mut high) = (0.0, 1.0);
         for _ in 0..40 {
@@ -171,8 +202,8 @@ pub(crate) fn range(k: u32, n: u32) -> [f64; 2] {
     if n == 0 {
         return [0.0, 1.0];
     }
-    let low = if k == 0 { 0.0 } else { solve(&|p| 1.0 - at_most(k - 1, n, p) < 0.025) };
-    let high = if k == n { 1.0 } else { solve(&|p| at_most(k, n, p) > 0.025) };
+    let low = if k == 0 { 0.0 } else { solve(&|p| 1.0 - at_most(k - 1, n, p) < error) };
+    let high = if k == n { 1.0 } else { solve(&|p| at_most(k, n, p) > error) };
     [low, high]
 }
 
@@ -183,15 +214,27 @@ mod tests {
     #[test]
     fn the_exact_interval_matches_published_values() {
         // Clopper-Pearson, 95 %: 10 of 100 is 4.90 % to 17.62 %; 0 of 100 is 0 to 3.62 %.
-        let [low, high] = range(10, 100);
+        let [low, high] = range(10, 100, 0.025);
         assert!((low - 0.0490).abs() < 1e-4 && (high - 0.1762).abs() < 1e-4, "{low} {high}");
-        let [low, high] = range(0, 100);
+        let [low, high] = range(0, 100, 0.025);
         assert!(low == 0.0 && (high - 0.0362).abs() < 1e-4, "{high}");
-        assert!((range(1_000, 1_000)[0] - 0.9963).abs() < 1e-4);
+        assert!((range(1_000, 1_000, 0.025)[0] - 0.9963).abs() < 1e-4);
         // The interval of the misses is the mirror image.
-        let ([low, high], [miss, most]) = (range(823, 1_000), range(177, 1_000));
+        let ([low, high], [miss, most]) = (range(823, 1_000, 0.025), range(177, 1_000, 0.025));
         assert!((low - (1.0 - most)).abs() < 1e-9 && (high - (1.0 - miss)).abs() < 1e-9, "{low} {high}");
         assert!(low < 0.823 && high > 0.823);
+    }
+
+    #[test]
+    fn natural_frequencies_neither_hide_nor_overstate() {
+        let said = |broken, futures| {
+            let year = |year| YearCount { year, broken, futures, range: [0.0, 1.0], state: State::Breaks };
+            said(&[year(2030)], Some(0)).de
+        };
+        assert!(said(175, 200).contains("9 von 10"), "{}", said(175, 200));
+        assert!(said(67, 100).contains("7 von 10"));
+        assert!(said(199, 200).contains("9 von 10") && said(200, 200).contains("10 von 10"));
+        assert!(said(4, 100).contains("weniger als 1 von 10") && said(5, 100).contains("1 von 10"));
     }
 
     #[test]
@@ -201,6 +244,39 @@ mod tests {
         assert_eq!(state(17, 100, 0.10), State::Open);
         assert_eq!(state(19, 100, 0.10), State::Breaks);
         assert_eq!(state(100, 1_000, 0.10), State::Open);
+    }
+
+    #[test]
+    fn a_year_is_open_exactly_while_its_range_holds_the_accepted_share() {
+        for n in LOOKS {
+            for k in 0..=n / 3 {
+                let [low, high] = range(k, n, ERROR);
+                let open = low < 0.10 && 0.10 < high;
+                assert_eq!(state(k, n, 0.10) == State::Open, open, "{k} of {n}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_range_read_after_stopping_early_still_holds_the_true_share() {
+        // Stopping when the count is clear favours extreme counts; a plain 95 % range misses more.
+        for truth in [0.05, 0.12, 0.17] {
+            let (mut missed, runs) = (0_u32, 1_000_u32);
+            for run in 0..runs {
+                let mut draw = crate::draw::Draw::keyed(&[7, u64::from(run)]);
+                let (mut broken, mut drawn) = (0, 0);
+                for look in LOOKS {
+                    broken += (drawn..look).filter(|_| draw.unit() < truth).count() as u32;
+                    drawn = look;
+                    if state(broken, drawn, 0.10) != State::Open {
+                        break;
+                    }
+                }
+                let [low, high] = range(broken, drawn, ERROR);
+                missed += u32::from(!(low..=high).contains(&truth));
+            }
+            assert!(f64::from(missed) / f64::from(runs) <= 0.05, "{missed} of {runs} at {truth}");
+        }
     }
 
     #[test]

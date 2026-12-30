@@ -3,6 +3,7 @@ title = "Kommandozeile"
 description = "Jeder Befehl von gridplan, das JSON-Ergebnis, die Exit-Codes und wie du die Rechnung aus Rust nutzt."
 weight = 7
 [extra]
+search = "Kommandozeile, JSON-Ergebnis und Rust-Bibliothek"
 group = "Use"
 +++
 
@@ -35,9 +36,11 @@ Das schreibt das Netz mit den Lasten des Moments der niedrigsten Spannung in Zuk
 
 | Feld | Enthält |
 |---|---|
-| `verdict` | `until`, `settled`, `first_break` und für jedes Jahr die gezogenen und gerissenen Zukünfte, den 95-%-Bereich des gerissenen Anteils und ob es hält |
+| `verdict` | `until`, `settled`, `first_break` und für jedes Jahr die gezogenen und gerissenen Zukünfte, den 95-%-Bereich des gerissenen Anteils und ob es hält; `said` sagt die Anteile in einem Satz |
 | `fixes`, `cheapest`, `longest` | Dasselbe für jede Maßnahme, was sie baut und kostet, welche Zahl dafür fehlt oder warum sie hier nichts bewirkt (`left_out`); den Namen der günstigsten, die hält, und wo keine hält, den der Maßnahme mit Kosten, die am längsten hält |
+| `offers` | Die Antwort auf jede [Anschlussanfrage](@/docs/study.de.md#connection-requests): ob sie passt, das Meiste, was passt, gerissene Zukünfte ohne und mit ihr, die Maßnahmen, mit denen sie passt, die Minuten, die ein flexibler Netzanschluss begrenzen würde, und die Antwort in Worten, `said` |
 | `lasting` | Für das erste Jahr, das nicht hält: das Jahr, die Zukünfte, die in jedem Zeitschritt gerechnet wurden (höchstens 20), die längste Zeit, die eine Grenze in der mittleren und höchstens gerissen bleibt, in Minuten, wie viele den Wochentest der EN 50160 bestehen, und den Anteil aller gerissenen Zukünfte, der ihn bestünde, zu 95 %. `null`, wenn jedes Jahr hält |
+| `peaks`, `fixed` | Die [höchsten zehn Minuten](@/docs/model.de.md#peaks-and-simultaneity) von Haushalten, Wärmepumpen, E-Autos und allen zusammen je Jahr, mit Anzahl und Gleichzeitigkeit; Lasten und Erzeuger, die sich nie ändern, in kW |
 | `findings` | Jede Zukunft in jedem Jahr: Geräte, niedrigste und höchste Spannung, höchste Auslastung, gerissene Grenzen |
 | `study`, `assumptions`, `versions` | Worauf die Antwort beruht |
 | `homes`, `roofs`, `transformers`, `names` | Haushalte der Straße, Solaranlagen des Netzes, die Ids der Transformatoren, die Namen aus dem Export nach Id |

@@ -28,6 +28,7 @@ mod hint;
 mod home;
 pub mod import;
 mod judge;
+mod peak;
 mod price;
 mod problem;
 mod profile;
@@ -44,12 +45,13 @@ pub use fix::{Cost, Fix, MAX_FIXES};
 pub use hint::Hint;
 pub use home::{ASSUMPTIONS, Assumption, Words};
 pub use judge::{Finding, Limit, Measured, Moment, Reading, Season, Spell};
+pub use peak::{Group, Peak};
 pub use price::{Decision, Price, Prices, Work};
 pub use problem::{Problem, Text};
 pub use profile::{Profile, Way, profile};
-pub use request::{Kind as RequestKind, MAX_REQUESTS, Offer, Request, ask};
+pub use request::{Kind as RequestKind, MAX_REQUESTS, Offer, Request, Way as OfferWay, ask};
 pub use starter::{like, starter};
-pub use street::{MAX_ELEMENTS, Street};
+pub use street::{MAX_ELEMENTS, Rules, Street};
 pub use study::{
     Cable, Curve, Device, Earthing, FeedIn, Growth, Growths, Homes, Known, Loading, MAX_FILE_BYTES,
     MAX_YEARS, MediumVoltage, Reactive, Study, Tariff, Voltage,
@@ -93,6 +95,10 @@ pub struct Outcome {
     pub assumptions: Vec<Assumption>,
     /// Homes in the street.
     pub homes: u32,
+    /// The fixed loads and generators, which keep their power at all times.
+    pub fixed: Vec<Constant>,
+    /// What homes, heat pumps and cars add up to, year by year.
+    pub peaks: Vec<Peak>,
     /// Solar systems the grid file has.
     pub roofs: u32,
     /// Lines whose zero-sequence impedance follows from the neutral the study states.
@@ -123,6 +129,15 @@ pub struct Outcome {
     pub findings: Vec<Finding>,
 }
 
+/// A load of the grid file that keeps its power at all times, or a generator, with negative power.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Constant {
+    /// Its number.
+    pub id: gridflow::Id,
+    /// Its power in kW.
+    pub kw: f64,
+}
+
 /// How long a limit stays broken in the first year that does not hold, from the broken futures
 /// with the lowest numbers, each calculated at every step.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -139,6 +154,8 @@ pub struct Lasting {
     /// The share of all broken futures that would pass it, as these fit it at 95 % (Clopper &
     /// Pearson 1934): the futures calculated are drawn like any others.
     pub passing: [f64; 2],
+    /// All of it in a sentence.
+    pub said: Text,
 }
 
 /// The street with a fix.
@@ -149,6 +166,8 @@ pub struct Fixed {
     /// Why it does nothing in this street. The verdict is then the one without it, and there are no
     /// findings.
     pub left_out: Option<Text>,
+    /// What its rules came to in this street.
+    pub rules: Rules,
     /// What it builds.
     pub work: Work,
     /// What that costs, if it is known.
@@ -168,6 +187,9 @@ impl Fixed {
         self.fix.limit_14a
     }
 }
+
+/// The version of the library that calculates the grid.
+pub const GRIDFLOW: &str = gridflow::VERSION;
 
 /// Versions of the programs behind an outcome.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -197,6 +219,8 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
         (known, home::KNOWN),
         (study.tariff.is_some(), home::TARIFF),
         (study.feed_in.is_none() && solar, home::FEED_FULL),
+        (study.peak_shaving.is_none() && solar, home::NOT_SHAVED),
+        (study.peak_shaving.is_some(), home::SHAVED),
         (study.reactive.is_none() && solar, home::REACTIVE_NONE),
         (study.feed_in.is_some(), home::FEED_CAPPED),
         (study.reactive.as_ref().is_some_and(|r| r.curve == Curve::CosPhiP), home::REACTIVE),
@@ -204,12 +228,14 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
     ];
     assumptions.extend(used.into_iter().filter(|(used, _)| *used).map(|(_, assumption)| assumption));
     let mut fixes = Vec::new();
+    let mut with = Vec::new();
     for (index, fix) in study.fix.iter().enumerate() {
         let laid = lay(street, study, index, options)?;
         fixes.push(match laid.street {
             Err(why) => Fixed {
                 fix: fix.clone(),
                 left_out: Some(why),
+                rules: Rules::default(),
                 work: Work::NONE,
                 price: None,
                 missing: None,
@@ -219,7 +245,18 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
             Ok(street) => {
                 let (verdict, findings) = settle(&street, study, options)?;
                 let (work, price, missing) = (laid.work, laid.price, laid.missing);
-                Fixed { fix: fix.clone(), left_out: None, work, price, missing, verdict, findings }
+                let fixed = Fixed {
+                    fix: fix.clone(),
+                    left_out: None,
+                    rules: street.rules.clone(),
+                    work,
+                    price,
+                    missing,
+                    verdict,
+                    findings,
+                };
+                with.push((index, street));
+                fixed
             }
         });
         let more = fix.assumptions().into_iter().filter(|a| !assumptions.contains(a));
@@ -231,7 +268,7 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
         let first = |problems: Vec<Problem>| {
             problems.into_iter().next().unwrap_or_else(|| Problem::new("request", Text::same(String::new())))
         };
-        answered.push(request::ask(street, study, request, options).map_err(first)?);
+        answered.push(request::answer(street, study, request, &with, &fixes, options).map_err(first)?);
     }
     if !answered.is_empty() {
         assumptions.push(request::ASSUMED);
@@ -244,12 +281,14 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
         hints: street.hints.clone(),
         assumptions,
         homes: street.homes(),
+        fixed: street.constant(study),
+        peaks: peak::peaks(street, study, options),
         roofs: street.roofs(),
         filled: street.filled.clone(),
         transformers: street.model.transformers.iter().map(|t| t.id).collect(),
         not_judged: street.unrated.clone(),
         names: street.names.clone(),
-        versions: Versions { gridplan: env!("CARGO_PKG_VERSION").into(), gridflow: gridflow::VERSION.into() },
+        versions: Versions { gridplan: env!("CARGO_PKG_VERSION").into(), gridflow: GRIDFLOW.into() },
         fixes,
         lasting,
         offers: answered,
@@ -285,7 +324,8 @@ pub fn lasting(
     findings: &[Finding],
     options: &RunOptions,
 ) -> Result<Option<Lasting>, Problem> {
-    let Some(year) = verdict.first_break.as_ref().map(|first| first.year) else { return Ok(None) };
+    let Some(first) = &verdict.first_break else { return Ok(None) };
+    let year = first.year;
     let broken = findings.iter().filter(|f| f.year == year && !f.broken.is_empty());
     let mut sample: Vec<u32> = broken.map(|f| f.future).collect();
     sample.sort_unstable();
@@ -293,8 +333,9 @@ pub fn lasting(
     sample.truncate(SAMPLE);
     let mut longest = Vec::with_capacity(sample.len());
     let mut en50160 = 0;
-    for future in &sample {
-        let Some(measured) = measure(street, study, *future, year, options)? else { return Ok(None) };
+    let one = RunOptions { threads: Some(1), ..options.clone() };
+    for measured in in_parallel(&sample, threads(options), |f| measure(street, study, *f, year, &one)) {
+        let Some(measured) = measured? else { return Ok(None) };
         longest.push(measured.spells.iter().map(|s| s.longest).max().unwrap_or(0));
         en50160 += u32::from(measured.en50160);
     }
@@ -304,8 +345,11 @@ pub fn lasting(
         return Ok(None);
     };
     let futures = sample.len() as u32;
-    let passing = verdict::range(en50160, futures);
-    Ok(Some(Lasting { year, futures, longest: [*middle, *most], en50160, passing }))
+    let passing = verdict::range(en50160, futures, 0.025);
+    let mut lasting =
+        Lasting { year, futures, longest: [*middle, *most], en50160, passing, said: Text::same("") };
+    lasting.said = text::lasting(&lasting, first.limit);
+    Ok(Some(lasting))
 }
 
 fn threads(options: &RunOptions) -> usize {
@@ -331,8 +375,9 @@ pub struct Laid {
     pub missing: Option<Text>,
 }
 
-/// The street with a fix of the study, by its place there. A rule for second cables looks at the
-/// first futures with the rest of the fix, to see which feeders need one.
+/// The street with a fix of the study, by its place there. Its rules look at the first futures:
+/// that for turning phases at the first year that breaks with the rest of the fix, that for second
+/// cables at the feeders that then still need one.
 ///
 /// # Errors
 /// As for [`run`], or no such fix.
@@ -344,38 +389,51 @@ pub fn lay(street: &Street, study: &Study, index: usize, options: &RunOptions) -
         Ok(rest) => rest,
         Err(why) => return nothing(why.clone()),
     };
+    let first = |problems: Vec<Problem>| problems.into_iter().next().unwrap_or_else(none);
+    let mut rules = Rules::default();
     let mut fixed = rest.clone();
+    let mut found = if fix.balance_phases || fix.second_cable.is_some() {
+        futures(rest, study, 1..=LOOKS[0], options)?
+    } else {
+        Vec::new()
+    };
+    let mut turned = 0;
+    if fix.balance_phases {
+        rules.turn = Verdict::of(&found, &study.years, study.accept).first_break.map(|first| first.year);
+        if let Some(y) = rules.turn.and_then(|turn| study.years.iter().position(|year| *year == turn)) {
+            fixed = street.with_fix(study, index, &rules).map_err(first)?;
+            let numbers: Vec<u32> = (1..=LOOKS[0]).collect();
+            let counts = in_parallel(&numbers, threads(options), |future| {
+                judge::draw(&fixed, study, *future, judge::Steps::None).turned.get(y).copied().unwrap_or(0)
+            });
+            turned = counts.iter().sum::<u32>().div_ceil(LOOKS[0]);
+            if fix.second_cable.is_some() {
+                found = futures(&fixed, study, 1..=LOOKS[0], options)?;
+            }
+        }
+    }
     if let Some(share) = fix.second_cable {
-        let cables = rest.needed(study, share, &futures(rest, study, 1..=LOOKS[0], options)?);
-        if !cables.is_empty() {
-            let first = |problems: Vec<Problem>| problems.into_iter().next().unwrap_or_else(none);
-            fixed = street.with_cables(study, index, &cables).map_err(first)?;
-        } else if !fix.changes_transformer() && !fix.limit_14a {
-            return nothing(Text::new(
+        rules.cables = fixed.needed(study, share, &found);
+        if !rules.cables.is_empty() {
+            fixed = street.with_fix(study, index, &rules).map_err(first)?;
+        }
+    }
+    let others = fix.second_cable_to.is_some() || fix.changes_transformer() || fix.limit_14a;
+    if !others && rules.cables.is_empty() && turned == 0 {
+        return nothing(if fix.balance_phases {
+            Text::new(
+                "no limit breaks often enough, or no turned house connection would even the phases",
+                "Es reißt nicht oft genug eine Grenze, oder kein gedrehter Hausanschluss würde die Phasen ausgleichen.",
+            )
+        } else {
+            Text::new(
                 "no feeder breaks a limit often enough to need a second cable",
                 "In keinem Abgang reißt oft genug eine Grenze, um ein zweites Kabel zu brauchen.",
-            ));
-        }
+            )
+        });
     }
     let mut work = fixed.work(fix);
-    if fix.balance_phases {
-        // As the cable rule: the first futures, here only drawn, in the last year.
-        let last = study.years.len().saturating_sub(1);
-        let counts: Vec<u32> = (1..=LOOKS[0])
-            .map(|future| {
-                judge::draw(&fixed, study, future, judge::Steps::None).turned.get(last).copied().unwrap_or(0)
-            })
-            .collect();
-        let total: u32 = counts.iter().sum();
-        let others = fix.second_cable.is_some() || fix.second_cable_to.is_some() || fix.changes_transformer();
-        if total == 0 && !others && !fix.limit_14a {
-            return nothing(Text::new(
-                "no house connection needs turning: the phases of every feeder are as even as turning can make them",
-                "Kein Hausanschluss muss gedreht werden: Die Phasen jedes Abgangs sind so gleich belastet, wie Drehen es erreicht.",
-            ));
-        }
-        work.turned = (total > 0).then(|| total.div_ceil(counts.len() as u32));
-    }
+    work.turned = (turned > 0).then_some(turned);
     let (price, missing) = price::price(fix, &work, study);
     Ok(Laid { street: Ok(fixed), work, price, missing })
 }
@@ -417,7 +475,9 @@ pub fn restate(outcome: &mut serde_json::Value, study: &Study) -> Option<()> {
         return None;
     }
     let mut offers = Vec::new();
+    let mut names = Vec::new();
     for (fixed, fix) in fixes.iter_mut().zip(&study.fix) {
+        names.push(fixed.get("fix")?.get("name")?.as_str()?.to_owned());
         let work: Work = serde_json::from_value(fixed.get("work")?.clone()).ok()?;
         let nothing = fixed.get("left_out").is_some_and(|why| !why.is_null());
         let (price, missing) = if nothing { (None, None) } else { price::price(fix, &work, study) };
@@ -430,6 +490,15 @@ pub fn restate(outcome: &mut serde_json::Value, study: &Study) -> Option<()> {
     let offers: Vec<_> = offers.iter().map(|(verdict, eur)| (verdict, *eur)).collect();
     outcome["cheapest"] = serde_json::json!(cheapest(study, &verdict, &offers));
     outcome["longest"] = serde_json::json!(longest(study, &verdict, &offers));
+    for asked in outcome.get_mut("offers").and_then(|o| o.as_array_mut()).into_iter().flatten() {
+        let mut offer: Offer = serde_json::from_value(asked.clone()).ok()?;
+        let fix = |name: &str| {
+            let index = names.iter().position(|before| before == name)?;
+            Some((study.fix.get(index)?.name.clone(), offers.get(index)?.1))
+        };
+        request::restate(&mut offer, study.accept, fix)?;
+        *asked = serde_json::json!(offer);
+    }
     outcome["study"] = serde_json::json!(study);
     Some(())
 }
@@ -461,18 +530,30 @@ pub fn futures(
     numbers: std::ops::RangeInclusive<u32>,
     options: &RunOptions,
 ) -> Result<Vec<Finding>, Problem> {
-    let threads = threads(options);
-    // Enough futures at a time to keep all cores busy, few enough to stay small in memory.
+    let steps = if options.every_step { Steps::Every } else { Steps::Chosen };
+    judged(street, study, &numbers.collect::<Vec<_>>(), steps, options)
+}
+
+/// The findings of some futures at these steps.
+fn judged(
+    street: &Street,
+    study: &Study,
+    numbers: &[u32],
+    steps: Steps<'_>,
+    options: &RunOptions,
+) -> Result<Vec<Finding>, Problem> {
+    // A group is drawn, solved and read on one thread, so no thread waits for another. It is large
+    // enough to share one factorisation and small enough to share out evenly and to stay small in memory.
     let moments = if options.every_step { 1_000 } else { 60 } * study.years.len();
-    let at_once =
-        (2_000_000 / (moments * (street.connections.len() + street.judged.len()) * 3)).clamp(1, 100);
-    let numbers: Vec<u32> = numbers.collect();
+    let size = (200_000 / (moments * (street.connections.len() + street.judged.len()) * 3)).clamp(1, 5);
+    let groups: Vec<&[u32]> = numbers.chunks(size).collect();
+    let found = in_parallel(&groups, threads(options), |group| {
+        let drawn: Vec<_> = group.iter().map(|future| judge::draw(street, study, *future, steps)).collect();
+        judge::judge(street, &street.grid, study, &drawn, Some(1))
+    });
     let mut findings = Vec::with_capacity(numbers.len() * study.years.len());
-    for some in numbers.chunks(at_once) {
-        let steps = if options.every_step { Steps::Every } else { Steps::Chosen };
-        let drawn = in_parallel(some, threads, |future| judge::draw(street, study, *future, steps));
-        let judged = judge::judge(street, &street.grid, study, &drawn, Some(threads));
-        findings.extend(judged.map_err(|e| refused(&e))?);
+    for group in found {
+        findings.extend(group.map_err(|e| refused(&e))?);
     }
     Ok(findings)
 }
@@ -483,17 +564,28 @@ pub fn snapshot(street: &Street, study: &Study, finding: &Finding, at: Moment) -
     judge::snapshot(street, study, finding.future, finding.year, at)
 }
 
-/// `f` of every item, in order, on up to `threads` threads.
+/// `f` of every item, in order, on up to `threads` threads, each taking the next item when it is done.
 fn in_parallel<T: Sync, R: Send>(items: &[T], threads: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    if threads <= 1 || items.len() <= 1 {
+    let threads = threads.min(items.len());
+    if threads <= 1 {
         return items.iter().map(f).collect();
     }
-    std::thread::scope(|scope| {
-        let share = items.len().div_ceil(threads);
-        let work: Vec<_> =
-            items.chunks(share).map(|part| scope.spawn(|| part.iter().map(&f).collect::<Vec<R>>())).collect();
-        work.into_iter()
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let work = || {
+        let mut done = Vec::new();
+        loop {
+            let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some(item) = items.get(index) else { return done };
+            done.push((index, f(item)));
+        }
+    };
+    let mut done: Vec<(usize, R)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
+        workers
+            .into_iter()
             .flat_map(|w| w.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
             .collect()
-    })
+    });
+    done.sort_unstable_by_key(|(index, _)| *index);
+    done.into_iter().map(|(_, result)| result).collect()
 }

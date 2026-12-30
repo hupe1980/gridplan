@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "gridpland",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "A folder of streets, kept answered. The same answers as `gridplan area` and `gridplan run`."
  },
  "paths": {
@@ -17,6 +17,16 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Now"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "A query value that is none.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
         }
        }
       }
@@ -46,6 +56,14 @@
        "type": "boolean"
       },
       "description": "Only streets that break, without a decision and without a known fix."
+     },
+     {
+      "name": "short",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "Only streets whose decision is not enough: it ends before the last year, comes too late, is a bridge or does nothing."
      },
      {
       "name": "decided",
@@ -125,6 +143,14 @@
       "description": "Only streets that break, without a decision and without a known fix."
      },
      {
+      "name": "short",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "Only streets whose decision is not enough: it ends before the last year, comes too late, is a bridge or does nothing."
+     },
+     {
       "name": "decided",
       "in": "query",
       "schema": {
@@ -154,6 +180,16 @@
      },
      "404": {
       "description": "Unknown",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "A query value that is none.",
       "content": {
        "application/problem+json": {
         "schema": {
@@ -306,6 +342,16 @@
         }
        }
       }
+     },
+     "413": {
+      "description": "A study larger than 1 MiB.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
      }
     }
    }
@@ -373,6 +419,16 @@
         }
        }
       }
+     },
+     "400": {
+      "description": "A query value that is none.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Refusal"
+        }
+       }
+      }
      }
     },
     "parameters": [
@@ -399,6 +455,14 @@
        "type": "boolean"
       },
       "description": "Only streets that break, without a decision and without a known fix."
+     },
+     {
+      "name": "short",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      },
+      "description": "Only streets whose decision is not enough: it ends before the last year, comes too late, is a bridge or does nothing."
      },
      {
       "name": "decided",
@@ -544,7 +608,9 @@
      "counts",
      "grids_total",
      "grids",
-     "leaders"
+     "leaders",
+     "next",
+     "followers"
     ],
     "properties": {
      "name": {
@@ -694,6 +760,21 @@
        "$ref": "#/components/schemas/Neighbour"
       },
       "description": "Studies a new one can follow, those most streets follow first."
+     },
+     "next": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Neighbour"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The first street that breaks and has no decision, among those the search finds."
+     },
+     "followers": {
+      "type": "integer",
+      "description": "How many streets follow another study."
      }
     }
    },
@@ -947,6 +1028,26 @@
       "additionalProperties": {
        "$ref": "#/components/schemas/Growth"
       }
+     },
+     "peak_shaving": {
+      "type": "object",
+      "description": "Peak shaving in planning: every solar system counts with at most this share of its module power, above 0 and up to 1, with source and date (VDE FNN note of February 2017: 0.7). Without it, all it makes.",
+      "required": [
+       "solar",
+       "source",
+       "date"
+      ],
+      "properties": {
+       "solar": {
+        "type": "number"
+       },
+       "source": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      }
      }
     }
    },
@@ -1002,7 +1103,8 @@
      "until",
      "settled",
      "years",
-     "first_break"
+     "first_break",
+     "said"
     ],
     "properties": {
      "until": {
@@ -1035,6 +1137,10 @@
         "type": "null"
        }
       ]
+     },
+     "said": {
+      "$ref": "#/components/schemas/Text",
+      "description": "In which share of the futures a limit breaks, in one sentence, in English and German."
      }
     }
    },
@@ -1063,7 +1169,7 @@
       "items": {
        "type": "number"
       },
-      "description": "The share that fits these counts, at 95 %."
+      "description": "The share that fits these counts, at 95 % over all looks at the futures; it leaves out the accepted share exactly where the year is settled."
      },
      "state": {
       "enum": [
@@ -1282,7 +1388,9 @@
      "filled",
      "not_judged",
      "names",
-     "lasting"
+     "lasting",
+     "fixed",
+     "peaks"
     ],
     "properties": {
      "verdict": {
@@ -1506,14 +1614,50 @@
           "type": "string"
          }
         }
+       },
+       "peak_shaving": {
+        "type": "object",
+        "description": "Peak shaving in planning: every solar system counts with at most this share of its module power, above 0 and up to 1, with source and date (VDE FNN note of February 2017: 0.7). Without it, all it makes.",
+        "required": [
+         "solar",
+         "source",
+         "date"
+        ],
+        "properties": {
+         "solar": {
+          "type": "number"
+         },
+         "source": {
+          "type": "string"
+         },
+         "date": {
+          "type": "string"
+         }
+        }
        }
       }
      },
      "hints": {
       "type": "array",
+      "description": "What looks odd in the grid.",
       "items": {
        "type": "object",
-       "additionalProperties": true
+       "required": [
+        "text",
+        "elements"
+       ],
+       "properties": {
+        "text": {
+         "$ref": "#/components/schemas/Text"
+        },
+        "elements": {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         },
+         "description": "The numbers of the elements it is about."
+        }
+       }
       }
      },
      "assumptions": {
@@ -1603,6 +1747,64 @@
        "$ref": "#/components/schemas/Offer"
       },
       "description": "Answers to the study's connection requests; absent if there are none."
+     },
+     "fixed": {
+      "type": "array",
+      "description": "Loads and generators that keep their power at all times.",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "kw"
+       ],
+       "properties": {
+        "id": {
+         "type": "integer"
+        },
+        "kw": {
+         "type": "number",
+         "description": "Negative for a generator."
+        }
+       }
+      }
+     },
+     "peaks": {
+      "type": "array",
+      "description": "The highest ten minutes of the cold days for each group of loads and year, the middle one of 100 futures.",
+      "items": {
+       "type": "object",
+       "required": [
+        "year",
+        "group",
+        "count",
+        "kw"
+       ],
+       "properties": {
+        "year": {
+         "type": "integer"
+        },
+        "group": {
+         "type": "string",
+         "enum": [
+          "household",
+          "heat_pump",
+          "car",
+          "all"
+         ]
+        },
+        "count": {
+         "type": "integer",
+         "description": "Homes or devices."
+        },
+        "kw": {
+         "type": "number"
+        },
+        "simultaneity": {
+         "type": "number",
+         "description": "kw over the sum of the rated powers; households have none."
+        }
+       }
+      }
      }
     }
    },
@@ -1615,7 +1817,8 @@
      "verdict",
      "work",
      "price",
-     "missing"
+     "missing",
+     "rules"
     ],
     "properties": {
      "fix": {
@@ -1659,6 +1862,30 @@
        }
       ],
       "description": "The figure missing for a cost although rates are stated."
+     },
+     "rules": {
+      "type": "object",
+      "description": "What the fix's rules came to in this street.",
+      "required": [
+       "cables",
+       "turn"
+      ],
+      "properties": {
+       "cables": {
+        "type": "array",
+        "items": {
+         "type": "integer"
+        },
+        "description": "The nodes to which second cables lead."
+       },
+       "turn": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "The year in which house connections are turned onto other phases, once."
+       }
+      }
      }
     }
    },
@@ -1699,7 +1926,7 @@
      },
      "balance_phases": {
       "type": "boolean",
-      "description": "House connections are turned onto other phases, feeder by feeder, so that the phases carry about the same."
+      "description": "House connections are turned onto other phases once, in the first year that breaks, as few as take away most of the unevenness."
      },
      "cost": {
       "type": "object",
@@ -1987,7 +2214,8 @@
      "until",
      "ends",
      "bridge",
-     "late"
+     "late",
+     "idle"
     ],
     "properties": {
      "name": {
@@ -2047,6 +2275,10 @@
        "null"
       ],
       "description": "The first year that breaks, if the fix comes later than that."
+     },
+     "idle": {
+      "type": "boolean",
+      "description": "Whether the street breaks and holds no longer with it than without."
      }
     }
    },
@@ -2068,7 +2300,9 @@
      "turned",
      "no_cost",
      "open",
-     "short"
+     "short",
+     "unpriced_transformers",
+     "unpriced_cable_m"
     ],
     "properties": {
      "from": {
@@ -2139,6 +2373,14 @@
      "short": {
       "type": "integer",
       "description": "Measures that do not hold to the last year examined, are a bridge only or do nothing in their street: those streets need more."
+     },
+     "unpriced_transformers": {
+      "type": "integer",
+      "description": "Transformers counted here whose cost is unknown."
+     },
+     "unpriced_cable_m": {
+      "type": "number",
+      "description": "Metres of cable counted here whose cost is unknown."
      }
     }
    },
@@ -2215,7 +2457,8 @@
      "undecided",
      "decided",
      "unsolved",
-     "holding"
+     "holding",
+     "short"
     ],
     "properties": {
      "any": {
@@ -2237,6 +2480,10 @@
      "holding": {
       "type": "integer",
       "description": "Those that hold to the end, whatever year or period is chosen."
+     },
+     "short": {
+      "type": "integer",
+      "description": "Those whose decision is not enough."
      }
     }
    },
@@ -2248,7 +2495,8 @@
      "futures",
      "longest",
      "en50160",
-     "passing"
+     "passing",
+     "said"
     ],
     "properties": {
      "year": {
@@ -2279,6 +2527,9 @@
       "minItems": 2,
       "maxItems": 2,
       "description": "The share of all broken futures that would pass the weekly test, as en50160 of futures fits it at 95 % (Clopper & Pearson)."
+     },
+     "said": {
+      "$ref": "#/components/schemas/Text"
      }
     }
    },
@@ -2288,11 +2539,16 @@
     "required": [
      "request",
      "fits",
-     "already",
-     "examined",
      "most_kw",
+     "broken",
+     "examined",
+     "settled",
+     "until",
      "minutes",
-     "futures"
+     "futures",
+     "counted",
+     "ways",
+     "said"
     ],
     "properties": {
      "request": {
@@ -2300,7 +2556,6 @@
       "required": [
        "name",
        "node",
-       "kw",
        "kind",
        "year"
       ],
@@ -2312,7 +2567,8 @@
         "type": "integer"
        },
        "kw": {
-        "type": "number"
+        "type": "number",
+        "description": "Its power; without it the question is how much fits."
        },
        "kind": {
         "type": "string",
@@ -2328,22 +2584,38 @@
      },
      "fits": {
       "type": "boolean",
-      "description": "Whether, at full power, it breaks a limit in none of the futures examined that the future does not break without it."
-     },
-     "already": {
-      "type": "integer",
-      "description": "Futures that break a limit in that year without it already; such a limit is not blamed on it."
-     },
-     "examined": {
-      "type": "integer",
-      "description": "Futures it is judged on."
+      "description": "Whether the street with it breaks a limit in no more futures than the study accepts, or, where it breaks too often without it already, breaks no limit further. For a request without a power, whether anything fits."
      },
      "most_kw": {
       "type": [
        "number",
        "null"
       ],
-      "description": "The most that fits, rounded down to 0.5 kW; null if all of it fits."
+      "description": "The most that fits, in steps of 0.5 kW; null if all of it fits."
+     },
+     "broken": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Futures that break a limit in its year, without it and with it."
+     },
+     "examined": {
+      "type": "integer",
+      "description": "Futures it is judged on."
+     },
+     "settled": {
+      "type": "boolean",
+      "description": "False if other draws could say otherwise."
+     },
+     "until": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Until when the street holds with it; null if it does not fit."
      },
      "minutes": {
       "type": [
@@ -2355,11 +2627,65 @@
       },
       "minItems": 2,
       "maxItems": 2,
-      "description": "Minutes of the six days examined that it adds in which a limit breaks, at full power: middle and longest."
+      "description": "Minutes of the six days examined that it adds in which a limit breaks, at full power: middle and longest. Null if it fits."
      },
      "futures": {
       "type": "integer",
       "description": "Futures the minutes come from."
+     },
+     "counted": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The decided fix it is judged with, in service by its year."
+     },
+     "ways": {
+      "description": "The fixes with which all of it fits, the decided one first, then by cost. Null if it needs none.",
+      "anyOf": [
+       {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "fix",
+          "from",
+          "eur",
+          "decided",
+          "bridge"
+         ],
+         "properties": {
+          "fix": {
+           "type": "string"
+          },
+          "from": {
+           "type": "integer",
+           "description": "The first examined year in which it fits."
+          },
+          "eur": {
+           "type": [
+            "number",
+            "null"
+           ]
+          },
+          "decided": {
+           "type": "boolean"
+          },
+          "bridge": {
+           "type": "boolean",
+           "description": "Limits under § 14a EnWG do not end the duty to reinforce."
+          }
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "said": {
+      "$ref": "#/components/schemas/Text",
+      "description": "The answer in words."
      }
     }
    }

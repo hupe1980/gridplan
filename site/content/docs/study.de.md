@@ -3,6 +3,7 @@ title = "Die Studiendatei"
 description = "Jedes Feld einer gridplan-Studie: Jahre, Grenzen, Haushalte, Zuwachs, Begrenzungen, Maßnahmen, Preise, Anschlussanfragen und Entscheidung."
 weight = 3
 [extra]
+search = "Studiendatei: Zuwachs, Grenzen, Maßnahmen, Kosten"
 group = "Use"
 +++
 
@@ -89,7 +90,7 @@ limit_14a = true
 |---|---|
 | `name` | Wie du die Straße nennst, höchstens 60 Zeichen; der Titel des Berichts. Optional |
 | `grid` | Das Netz, relativ zur Studie: eine Datei von pandapower oder gridflow oder ein Ordner mit den Tabellen von SimBench |
-| `like` | Eine Studie im selben Ordner. `years`, `accept`, `seed`, `voltage`, `medium_voltage`, `loading`, `tariff`, `feed_in`, `reactive`, `prices`, der Zuwachs jedes Geräts und die Maßnahmen, die [Regeln](#fixes) sind, kommen aus ihr, wenn sie hier nicht stehen. [Viele Straßen](@/docs/area.de.md) |
+| `like` | Eine Studie im selben Ordner. `years`, `accept`, `seed`, `voltage`, `medium_voltage`, `loading`, `tariff`, `feed_in`, `peak_shaving`, `reactive`, `prices`, der Zuwachs jedes Geräts und die Maßnahmen, die [Regeln](#fixes) sind, kommen aus ihr, wenn sie hier nicht stehen. [Viele Straßen](@/docs/area.de.md) |
 | `years` | Die untersuchten Jahre, aufsteigend, jedes einmal, 1 bis 12 |
 | `accept` | Der Anteil der Zukünfte, die eine Grenze reißen dürfen, über 0 und höchstens 0.5. Deine Entscheidung: Eine amtliche Zahl gibt es nicht |
 | `seed` | Der Startwert der Zufallsziehungen. Optional, 1 |
@@ -99,12 +100,13 @@ limit_14a = true
 | `cable.neutral` | Der Querschnitt des Neutralleiters im Verhältnis zum Außenleiter, 0.2 bis 1.5. Nötig, wenn Kabel keine Nullimpedanz haben, oder mit `earthing`; mit `source` und `date` |
 | `earthing` | Die Straße vieradrig, siehe unten. Optional |
 | `homes.count` | Haushalte hinter einer Last, nach Nummer der Last, mindestens 1. Jede andere Last ist ein Haushalt |
-| `homes.fixed` | Lasten, die keine Haushalte sind, und Erzeuger, die keine Solaranlagen sind. Sie behalten jederzeit die Leistung der Netzdatei |
+| `homes.fixed` | Lasten, die keine Haushalte sind, und Erzeuger, die keine Solaranlagen sind. Sie behalten jederzeit die Leistung der Netzdatei, und die Antwort nennt sie mit ihr |
 | `homes.known` | Haushalte, die heute eine Wärmepumpe (`heat_pump`), ein E-Auto (`car`) oder eine Solaranlage (`solar`) haben, als Listen von Nummern der Lasten. Eine Nummer steht dort einmal für jeden solchen Haushalt dahinter |
 | `growth.heat_pump`, `.car`, `.solar` | Wie sich ein Gerät verbreitet, siehe unten |
 | `tariff` | E-Autos, die auf ein günstiges Zeitfenster warten, siehe unten. Optional |
 | `feed_in` | Eine Begrenzung dessen, was neue Solaranlagen einspeisen, siehe unten. Optional, keine Begrenzung |
 | `reactive` | Die Blindleistung, die neue Solaranlagen beziehen, Q(U) oder cos φ(P), siehe unten. Optional, keine |
+| `peak_shaving` | Womit eine Solaranlage in der Planung höchstens zählt, siehe unten. Optional, mit allem, was sie erzeugt |
 | `fix` | Was man tun könnte, bis zu achtmal |
 | `prices` | Was Kabel und Trafos kosten, siehe unten. Optional |
 | `decision` | Was du entschieden hast, siehe unten. Optional |
@@ -169,10 +171,10 @@ belastet ist. Sie werden mit `like` übernommen. [Was sie in der Vorführung bew
 ### Einspeisung {#feed-in}
 
 Ohne diesen Abschnitt schickt eine Solaranlage alles in die Straße, was sie über den Eigenverbrauch des Haushalts
-hinaus erzeugt, und die Antwort sagt es unter ihren Annahmen. § 9 EEG 2027 begrenzt neue Dachanlagen auf 50 % ihrer
-Nennleistung: unter 20 kW nur, bis ihr Smart Meter eingebaut ist und die Steuerbarkeitsprüfung des Netzbetreibers
-bestanden hat, von 20 bis unter 100 kW dauerhaft. Ältere Regeln begrenzten auf 70 %, dann auf 60 %; ein
-Netzbetreiber kann andere Grenzen vereinbaren. Gib die Begrenzung an, und wie lange sie gilt:
+hinaus erzeugt, und die Antwort sagt es unter ihren Annahmen. § 9 EEG 2027 (BGBl. 2026 I
+Nr. 426) begrenzt neue Dachanlagen auf 50 % ihrer Nennleistung: unter 20 kW nur ohne Direktvermarktung und bis ihr
+Smart Meter eingebaut ist und den Steuerungstest des Netzbetreibers bestanden hat, von 20 bis unter 100 kW
+dauerhaft. Gib die Begrenzung an, und wie lange sie gilt:
 
 ```toml
 [feed_in]
@@ -198,6 +200,32 @@ größeren an, oder keine Jahre, wo wenige ein Smart Meter bekommen. Anlagen, di
 da sind, zählen, als kämen sie in diesem Jahr. Der Bericht hat einen Regler für die Begrenzung, auch wenn die Studie
 keine nennt; er behält die `years` der Studie, und ohne sie gilt die Begrenzung dauerhaft. Sie wird mit `like`
 übernommen.
+
+### Spitzenkappung {#peak-shaving}
+
+Ein Netzbetreiber muss ein Netz nicht für das letzte Kilowatt Solar bauen. Ab dem 1. Januar 2027 muss er mit
+Spitzenkappung planen: Je Anlage und Jahr dürfen bis zu 3 % der Energie entfallen (§ 11 Abs. 2 EnWG, BGBl. 2026 I
+Nr. 425). Für Solaranlagen macht der VDE-FNN-Hinweis *Spitzenkappung* (Februar 2017, Tabelle 1) daraus eine
+Planungsgröße: 70 % der Modulleistung, in jeder Spannungsebene, für neue und bestehende Anlagen.
+
+```toml
+[peak_shaving]
+solar = 0.7
+source = "VDE FNN, Hinweis Spitzenkappung, Tabelle 1"
+date = "2017-02"
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `solar` | Womit eine Solaranlage höchstens zählt, im Verhältnis zu ihrer Modulleistung, über 0 und höchstens 1 |
+| `source`, `date` | Woher die Zahl kommt, und ihr Monat |
+
+Das gilt für jede Solaranlage, auch für die der Netzdatei, an der Anlage selbst. Eine Begrenzung aus `[feed_in]`
+gilt am Anschluss, nach dem Eigenverbrauch. Mit beiden zählt das Kleinere, nie das Produkt: Einer Anlage, die schon
+begrenzt ist, nimmt die Kappung weniger Energie. Die Zahl erlaubt, so zu planen; sie setzt voraus, dass der
+Netzbetreiber die Anlagen sehen und steuern kann. Ohne diesen Abschnitt zählen Solaranlagen mit allem, was sie
+erzeugen, bis 85 % ihrer Leistung, und die Antwort sagt es. Sie wird mit `like` übernommen.
+[Was sie in der Vorführung bewirkt](@/docs/model.de.md#what-breaks)
 
 ### Blindleistung {#reactive-power}
 
@@ -307,7 +335,7 @@ Eine Maßnahme ist eine einzelne oder mehrere zusammen, gemessen an denselben Zu
 | `second_cable_to` | Ein zweites Kabel bis zu diesem Knoten, wenn du es besser weißt als die Regel |
 | `transformer_kva` | Ein Trafo dieser Größe, wenn du es besser weißt |
 | `regulated_voltage` | Ein Trafo, der diese Spannung an der Station hält, bezogen auf die Nennspannung, 0.9 bis 1.1, etwa 1.02 |
-| `balance_phases` | Hausanschlüsse werden auf andere Phasen gedreht, Abgang für Abgang, sodass die Phasen etwa gleich tragen. [Wie](@/docs/model.de.md#turning-phases) |
+| `balance_phases` | Hausanschlüsse werden einmal auf andere Phasen gedreht, im ersten Jahr, das reißt, so wenige wie nötig. [Wie](@/docs/model.de.md#turning-phases) |
 | `limit_14a` | Wallboxen und Wärmepumpen werden auf das gehalten, was § 14a EnWG ihnen garantiert, 4,2 kW (BNetzA BK6-22-300). Eine Brücke: Die Ausbaupflicht bleibt |
 | `cost` | `{ eur, source, date }`, etwa ein Angebot. Er zählt anstelle der Preise |
 
@@ -352,23 +380,29 @@ year = 2030
 
 | Feld | Bedeutung |
 |---|---|
-| `name` | Wie Sie sie nennen, höchstens 60 Zeichen, eindeutig in der Studie |
+| `name` | Wie du sie nennst, höchstens 60 Zeichen, eindeutig in der Studie |
 | `node` | Der Niederspannungsknoten, an den sie angeschlossen wird |
-| `kw` | Ihre Leistung in kW, über 0 und höchstens 10 000: bezogen, oder in der Spitze eingespeist |
+| `kw` | Ihre Leistung in kW, über 0 und höchstens 10 000: bezogen, oder in der Spitze eingespeist. Optional: Ohne sie sagt die Antwort, wie viel passt |
 | `kind` | `load` zieht ihre Leistung zu jeder Zeit, die strengste Lesart einer Anschlussleistung; `solar` speist am klaren Tag ein wie die Anlagen der Netzdatei |
 | `year` | Das Jahr, ab dem sie angeschlossen ist, eines der betrachteten Jahre |
 
-Höchstens acht Anfragen. Jede wird allein beantwortet, an der Straße, wie sie in ihrem Jahr ist, ohne die
-Maßnahmen, auf denselben Zukünften wie die Straße ohne sie: Sie **passt**, wenn sie bei voller Leistung in keiner
-der ersten 200 Zukünfte eine Grenze reißen lässt, die diese Zukunft ohne sie hält. Eine Grenze, die eine Zukunft
-schon reißt, wird ihr nicht angelastet; eine Solaranlage wird nicht für die niedrige Spannung eines Winterabends
-abgelehnt. Passt sie nicht, nennt die Antwort das Meiste, was passt, auf 0,5 kW abgerundet, und wie viele Stunden
-der sechs betrachteten Tage sie bei voller Leistung hinzufügt, in denen eine Grenze reißt: die mittlere und die
-längste über 20 Zukünfte. So viel müsste ein
-flexibler Netzanschluss begrenzen, bevor eine Anfrage abgelehnt wird (§ 17 Abs. 2 S. 2 und Abs. 2b EnWG in der
-Fassung von BT-Drs. 21/9679, in Kraft ab 1. Januar 2027). Reißt die Straße in diesem Jahr schon ohne die
-Anfrage, sagt die Antwort, in wie vielen Zukünften. Anfragen ändern das Urteil der Straße nicht und werden
-nicht mit `like` übernommen.
+Höchstens acht Anfragen. Jede wird allein beantwortet, in ihrem Jahr, an den ersten 500 Zukünften. Sie **passt**,
+wenn die Straße mit ihr in höchstens so vielen davon eine Grenze reißt, wie `accept` zulässt. Wo die Straße schon
+ohne sie zu oft reißt, passt keine Last; eine Solaranlage passt, wenn sie keine Grenze weiter reißen lässt, und wird
+so nicht für die niedrige Spannung eines Winterabends abgelehnt. Eine [beschlossene](#the-decision) Maßnahme, die
+dann in Betrieb ist, zählt mit.
+
+Passt sie nicht, nennt die Antwort
+
+- das Meiste, was passt, in Schritten von 0,5 kW,
+- die Maßnahmen der Studie, mit denen sie passt, ab welchem Jahr und was sie kosten,
+- wie viele Stunden der sechs betrachteten Tage sie bei voller Leistung hinzufügt, in denen eine Grenze reißt, in
+  der mittleren und in der schlimmsten von 20 Zukünften. So viel würde ein flexibler Netzanschluss begrenzen, den ein
+  Netzbetreiber vor einer Ablehnung anbieten muss (§ 17 Abs. 2 S. 2 und Abs. 2b EnWG, BGBl. 2026 I Nr. 425, ab
+  1. Januar 2027).
+
+Lass `kw` weg, um zu fragen, wie viel passt. Anfragen ändern das Urteil der Straße nicht und werden nicht mit `like`
+übernommen. [Wie sie beurteilt werden](@/docs/model.de.md#a-connection-request)
 
 ### Die Entscheidung {#the-decision}
 

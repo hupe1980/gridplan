@@ -3,6 +3,7 @@ title = "Get started"
 description = "Install gridplan, answer an invented street with the demonstration, and change a growth figure. It takes a few minutes."
 weight = 1
 [extra]
+search = "Install gridplan and answer a first street"
 group = "Use"
 +++
 
@@ -28,6 +29,7 @@ also on [GitHub](https://github.com/hupe1980/gridplan/releases).
 ```console
 $ gridplan demo
 Holds until 2030.
+In 2035 a limit breaks in 3 of 10 futures, in 2045 in 9 of 10 futures.
 In 2035 a limit breaks in 151 of 500 futures; 10 % are accepted.
 First: too low voltage at node 124, on a cold day around 18:20, in 145 futures.
 …

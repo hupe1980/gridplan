@@ -23,6 +23,7 @@ import {
   Tag,
   Title,
 } from "./parts";
+import { Requests } from "./Requests";
 import { useRead } from "./read";
 import { StudyForm } from "./StudyForm";
 import { useStudy } from "./study";
@@ -35,7 +36,6 @@ import {
   named,
   number,
   type Outcome,
-  offered,
   percent,
   type Street,
   streetAnswer,
@@ -98,7 +98,12 @@ export function Head({ street: data, file, error }: { street: Street; file: stri
   const [title, because] = outcome
     ? streetAnswer(outcome)
     : data.problems.length
-      ? ["Diese Studie hat keine Antwort.", "Sieh nach, was an ihr oder am Netz nicht stimmt."]
+      ? [
+          "Diese Studie hat keine Antwort.",
+          data.problems.every(({ message }) => /\.json: nicht gefunden$/i.test(message.de))
+            ? "Es liegt an der Netzdatei, nicht an den Annahmen: Leg das Netz unter dem Namen, den die Studie nennt, in den Ordner."
+            : "Sieh nach, was an ihr oder am Netz nicht stimmt.",
+        ]
       : ["Wird zum ersten Mal gerechnet …", ""];
   return (
     <Section aria-labelledby={id}>
@@ -123,6 +128,7 @@ export function Head({ street: data, file, error }: { street: Street; file: stri
       </nav>
       <Title id={id}>{title}</Title>
       {because && <Lead>{because}</Lead>}
+      {outcome?.lasting && <Sub className="mt-3">{outcome.lasting.said.de}</Sub>}
       {error && (
         <Note tone="critical">
           {`${error} Was hier steht, ist der Stand von vorhin; die Seite fragt von selbst wieder.`}
@@ -153,7 +159,6 @@ export function Studied({ street, kept, saved }: { street: Street; kept: string;
       {street.outcome && (
         <>
           <Fixes outcome={street.outcome} take={street.read_only ? undefined : setFix} />
-          <Offers outcome={street.outcome} />
           <Decision
             street={street}
             outcome={street.outcome}
@@ -166,6 +171,8 @@ export function Studied({ street, kept, saved }: { street: Street; kept: string;
               )
             }
           />
+          <Requests street={street} outcome={street.outcome} editing={editing} />
+          <Hints of={street.outcome.hints} />
         </>
       )}
       <StudyForm street={street} editing={editing} />
@@ -173,32 +180,31 @@ export function Studied({ street, kept, saved }: { street: Street; kept: string;
   );
 }
 
-/** What the street answers to each connection request: it fits, or the most that does. */
-function Offers({ outcome }: { outcome: Outcome }) {
-  const offers = outcome.offers ?? [];
-  if (!offers.length) return null;
+/** What to look at in the grid before trusting the answer. */
+export function Hints({ of: hints }: { of: Outcome["hints"] }) {
+  if (!hints.length) return null;
   return (
-    <Section id="requests" aria-labelledby="requests-title">
-      <Heading id="requests-title">Anschlussanfragen</Heading>
-      <Sub>
-        Jede Anfrage allein, an der Straße, wie sie ist, in ihrem Jahr, auf denselben Zukünften wie ohne sie.
-        Sie passt, wenn sie in keiner Zukunft eine Grenze reißen lässt, die diese ohne sie hält. Eine Last
-        zieht ihre volle Leistung zu jeder Zeit, eine Solaranlage speist am klaren Tag ein.
-      </Sub>
-      <ul className="grid gap-3">
-        {offers.map((offer) => {
-          const { asked, said, notes } = offered(offer, outcome.names?.[offer.request.node]);
-          return (
-            <li key={offer.request.name}>
-              <b>{offer.request.name}</b>: {asked} <Tag tone={offer.fits ? "done" : "critical"}>{said}</Tag>
-              {notes && <Small>{notes}</Small>}
-            </li>
-          );
-        })}
+    <Section aria-labelledby="hints-title">
+      <Heading id="hints-title">Was fällt am Netz auf?</Heading>
+      <Sub>Das kann stimmen. Sieh nach, bevor du dich auf die Antwort verlässt.</Sub>
+      <ul className="grid max-w-[46rem] list-disc gap-1.5 pl-5">
+        {hints.map(({ text, elements }) => (
+          <li key={text.de}>
+            {text.de}
+            {elements.length > 0 && (
+              <Small>
+                {`Nummern: ${elements.slice(0, SOME).join(", ")}${elements.length > SOME ? ` und ${number(elements.length - SOME)} weitere` : ""}`}
+              </Small>
+            )}
+          </li>
+        ))}
       </ul>
     </Section>
   );
 }
+
+/** Most elements a hint names. */
+const SOME = 10;
 
 type Neighbour = NonNullable<Street["after"]>;
 

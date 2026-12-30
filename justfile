@@ -24,6 +24,7 @@ test:
 lint:
     cargo fmt --all -- --check
     cargo clippy --workspace --locked --all-targets -- -D warnings
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 
 fmt:
     cargo fmt --all
@@ -41,7 +42,7 @@ reports:
 
 # The module in the repository judges as the program does.
 parity: reports
-    node tools/gridplan-wasm/parity.mjs crates/gridplan/report/gridplan.wasm web/report/reports web/report/reports/outcome.json
+    node tools/gridplan-wasm/parity.mjs crates/gridplan/report/gridplan.wasm web/report/reports web/report/reports/outcome.json web/report/reports/asked.json
 
 # The report in a browser: offline, accessible, the same numbers.
 report-test: reports

@@ -31,6 +31,7 @@ $ brew install hupe1980/tap/gridplan    # macOS on Apple silicon, Linux
 $ cargo install gridplan --locked       # anywhere with Rust 1.88 or later
 $ gridplan demo
 Holds until 2030.
+In 2035 a limit breaks in 3 of 10 futures, in 2045 in 9 of 10 futures.
 In 2035 a limit breaks in 151 of 500 futures; 10 % are accepted.
 First: too low voltage at node 124, on a cold day around 18:20, in 145 futures.
 …
@@ -57,30 +58,16 @@ The [documentation](https://hupe1980.github.io/gridplan/) ([auf Deutsch](https:/
 
 ## Status
 
-**Experimental.** It answers, and every number can be repeated with the command that made it, but nobody has
-yet decided a street with it. [How it was checked](site/content/docs/checks.md) lists what is shown and what not.
+**Experimental.** Every number can be repeated with the command that made it, but no answer has been compared with
+the measured voltage of a real street, and nobody has yet decided a street with it.
 
 - It plans only: it switches nothing and monitors nothing.
-- Household, heat pump and charging peaks were compared with measurements and a published study. No answer has
-  been compared with the measured voltage of a real street.
-- A limit breaks if one 10-minute moment breaks it: the voltage band, or the loading the study allows, 100 % of
-  the rating unless stated. How long it stays broken, and whether EN 50160's weekly test
-  still holds, is calculated at every step for 20 of the futures that break; the answer says how sure 20 can be.
-- Grids are read three-wire unless the study states how homes are earthed. Then the street is built four-wire
-  (TN-C-S): voltages are judged against a neutral that rises under one-phase loads, and the answer says how far
-  it rises. The earthing resistance is yours to state; no answer has been compared with a measured neutral.
-- Solar systems feed in all they make unless the study caps new ones, such as by § 9 EEG 2027's cap for rooftop systems
-  (for as many years as the study states: below 20 kW it ends with the smart meter's control test),
-  and draw no reactive power unless the study states Q(U) or cos φ(P) of VDE-AR-N 4105:2026 for new ones.
-  The 3 % peak shaving of § 11(2) EnWG is not modelled.
-- Turning house connections onto other phases is judged as if the operator knew every home's devices: an upper
-  bound for a one-time turn. Phases switched while running are not modelled.
-- A connection request is answered on the street as it is in its year, against the same futures without it: a
-  load draws its full power at every step, so a controlled one fits more than the answer says.
-- Each street is judged alone. Medium voltage enters as the voltage you state for cold days and the clear day,
-  or else as the grid file's source voltage at every moment, which the answer names.
-- Elements are named as the export names them (pandapower, SimBench), so a finding can be found again in a GIS.
-- A report contains the grid and those names, unless it is written with `--result-only`.
+- It covers low voltage and judges each street alone. Medium voltage is an input.
+- Household, heat pump and charging peaks agree with measurements and a published study within 20 %.
+- A report contains the grid, unless it is written with `--result-only`.
+
+[What it assumes](site/content/docs/model.md#what-it-assumes) and [what was checked and what
+not](site/content/docs/checks.md) are listed in full.
 
 ## In this repository
 

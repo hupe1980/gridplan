@@ -25,7 +25,8 @@ import {
   Tag,
   type Tone,
 } from "./parts";
-import { Fixes, Head } from "./StreetPage";
+import { Requests } from "./Requests";
+import { Fixes, Head, Hints } from "./StreetPage";
 import { StudyForm } from "./StudyForm";
 import { useStudy } from "./study";
 import { named, type Street } from "./words";
@@ -65,6 +66,11 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
       <div className="grid gap-6 md:grid-cols-2">{children}</div>
     </section>
   );
+}
+
+function Asked({ street }: { street: Street }) {
+  const editing = useStudy(street, nothing);
+  return street.outcome && <Requests street={street} outcome={street.outcome} editing={editing} />;
 }
 
 /** A street with its decision, as on its page; the gallery's own clicks open and close the form. */
@@ -287,6 +293,12 @@ export function Gallery() {
           </Example>
           <Example name="Beschluss im Formular" wide>
             <Decided street={STREET} open="Kabel und Trafo" quiet />
+          </Example>
+          <Example name="Anschlussanfragen" wide>
+            <Asked street={STREET} />
+          </Example>
+          <Example name="Auffällig im Netz">
+            <Hints of={OUTCOME.hints} />
           </Example>
           <Example name="Annahmen der Straße" wide>
             <Studied street={STREET} />

@@ -175,13 +175,17 @@ pub(crate) fn have(connections: &[Connection], device: Device) -> u32 {
     connections.iter().map(|c| c.known[device as usize] + roofed(c)).sum()
 }
 
-pub(crate) fn large_loads(model: &Model, connections: &[Connection], study: &Study) -> Vec<Id> {
-    let total = |load: &Load| match &load.p {
+/// The power of a load on all phases, in W.
+pub(crate) fn total_w(load: &Load) -> f64 {
+    match &load.p {
         PowerSpec::Total(p) => *p,
         PowerSpec::PerPhase(each) => each.iter().sum(),
-    };
+    }
+}
+
+pub(crate) fn large_loads(model: &Model, connections: &[Connection], study: &Study) -> Vec<Id> {
     let homes = model.loads.iter().filter(|l| connections.iter().any(|c| c.load == l.id));
-    let mut loads: Vec<(f64, Id)> = homes.map(|l| (total(l), l.id)).filter(|(p, _)| *p > 0.0).collect();
+    let mut loads: Vec<(f64, Id)> = homes.map(|l| (total_w(l), l.id)).filter(|(p, _)| *p > 0.0).collect();
     loads.sort_by(|a, b| a.0.total_cmp(&b.0));
     let Some((median, _)) = loads.get(loads.len() / 2).copied() else { return Vec::new() };
     let said = |id: &Id| study.homes.count.contains_key(&id.to_string());

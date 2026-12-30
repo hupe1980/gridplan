@@ -12,7 +12,7 @@ answer = "Because a planner decides when to build. Devices arrive over time, so 
 
 [[extra.faq]]
 ask = "How is this different from a worst-case calculation or a simultaneity factor?"
-answer = "A worst case assumes that everything runs at once, at the worst place and on the worst phase, and builds too much. gridplan draws which home gets which device, on which phase and when it runs, and calculates the grid for each draw. The result is a count: in how many possible futures a limit breaks. In other words, a probabilistic (Monte Carlo) hosting capacity analysis with three-phase, unbalanced power flows."
+answer = "A worst case assumes that everything runs at once, at the worst place and on the worst phase, and builds too much. gridplan draws which home gets which device, on which phase and when it runs, and calculates the grid for each draw. The result is a count: in how many possible futures a limit breaks. This is a probabilistic (Monte Carlo) hosting capacity analysis."
 
 [[extra.faq]]
 ask = "Which grid data does it need?"
@@ -32,11 +32,11 @@ answer = "You can compare it as a fix. gridplan then holds chargers and heat pum
 
 [[extra.faq]]
 ask = "Can it plan all streets of a grid operator?"
-answer = "Yes, a folder at a time. You state the assumptions once and every street follows them. gridplan area says which street breaks first, how many hold in each year, and what has to be built by when: transformers, metres of cable and euros. A hundred streets with two fixes each take about four minutes on 14 cores, so ten thousand take about seven hours, once. After that only the streets whose grid or calculation changed are calculated again."
+answer = "Yes, a folder at a time. You state the assumptions once and every street follows them. gridplan area says which street breaks first, how many hold in each year, and what has to be built by when: transformers, metres of cable and euros. A hundred streets take a little over a minute on 14 cores, and after that only changed streets are calculated again."
 
 [[extra.faq]]
 ask = "Can it answer a connection request?"
-answer = "Yes: a load or solar system of some kW at a node from a year. It fits if it breaks no limit that would hold without it; otherwise the answer gives the most that fits and how long a flexible connection under § 17 (2b) EnWG would limit it."
+answer = "Yes: a load or solar system of some kW at a node from a year. It fits if the street still holds by the risk you accept. Otherwise you get the most that fits, the fix that makes all of it fit, and how long a flexible connection under § 17 (2b) EnWG would limit it."
 
 [[extra.faq]]
 ask = "What does it cost?"

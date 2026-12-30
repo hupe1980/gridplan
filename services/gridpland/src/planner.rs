@@ -9,6 +9,7 @@ use gridplan_events::{EventType, STREET_ANSWERED, STREET_WITHDRAWN, envelope};
 use gridplan_service::{Journal, ops::Health};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -50,8 +51,13 @@ pub(crate) struct State {
     area: Option<Arc<Area>>,
     /// The answers that stand according to the events, by study.
     told: BTreeMap<String, Value>,
-    /// Studies that were gone at the look before. An editor may take a file away for a moment.
+    /// Studies that were gone at the look before. An editor may take a file away for a moment, so a
+    /// study leaves only at the second one.
     gone: BTreeSet<String>,
+    /// Studies whose news could not be written, to be told at the next look.
+    untold: BTreeSet<String>,
+    /// How often a study was saved here. A look that began before does not know the new file.
+    saved: u64,
     /// When the page and the table were written, if they are behind.
     behind: Option<Instant>,
 }
@@ -99,14 +105,15 @@ impl Planner {
     ) -> Result<Planner, String> {
         let journal = Journal::open(&folder.join(JOURNAL)).map_err(|e| format!("{JOURNAL}: {e}"))?;
         let mut state = State::default();
-        for mut event in journal.all().map_err(|e| format!("{JOURNAL}: {e:?}"))? {
-            let Some(study) = event["subject"].as_str().map(str::to_owned) else { continue };
+        let tell = |mut event: Value| {
+            let Some(study) = event["subject"].as_str().map(str::to_owned) else { return };
             if event["type"] == STREET_ANSWERED.name {
                 state.told.insert(study, event["data"].take());
             } else if event["type"] == STREET_WITHDRAWN.name {
                 state.told.remove(&study);
             }
-        }
+        };
+        journal.each(tell).map_err(|e| format!("{JOURNAL}: {e}"))?;
         let (state, saving) = (Mutex::new(state), Mutex::default());
         let planner = Planner { folder, source: source.into(), journal, read_only, options, state, saving };
         // Whoever asks first is not told that the folder is empty.
@@ -119,10 +126,12 @@ impl Planner {
         loop {
             let looked = Instant::now();
             self.look();
-            while looked.elapsed() < PAUSE && self.answer_one() {
+            // Looking takes a tenth of the time at most, however many files there are.
+            let pause = PAUSE.max(looked.elapsed() * 10);
+            while looked.elapsed() < pause && self.answer_one() {
                 self.write_area(WRITING);
             }
-            let rest = PAUSE.saturating_sub(looked.elapsed());
+            let rest = pause.saturating_sub(looked.elapsed());
             if !rest.is_zero() {
                 self.write_area(Duration::ZERO);
                 std::thread::sleep(rest);
@@ -154,7 +163,11 @@ impl Planner {
         let path = self.folder.join(&file);
         let answer = plain(&path)
             .map_err(|failure| Refused { file: file.clone(), problems: failure.into_problems() })
-            .and_then(|()| files::answer(&path, true, &self.options));
+            .and_then(|()| {
+                // A calculation that ends in a panic refuses its street and stops no other.
+                let answer = || files::answer(&path, true, &self.options);
+                catch_unwind(AssertUnwindSafe(answer)).unwrap_or_else(|_| Err(broken(&file)))
+            });
         let mut state = self.state();
         state.now = None;
         state.calculated += u64::from(answer.as_ref().is_ok_and(|a| a.new));
@@ -173,51 +186,65 @@ impl Planner {
         true
     }
 
-    /// Notes which files are there and whether they changed.
+    /// Notes which files are there and whether they changed. The files are looked at before the
+    /// state is held, so that a slow folder keeps nobody waiting.
     fn look(&self) {
-        let studies = files::studies(&self.folder);
-        let grids = files::grids(&self.folder).unwrap_or_default();
-        let grids: Vec<String> = grids.iter().map(|path| files::name(path)).collect();
-        let mut state = self.state();
-        let studies = match studies {
+        let studies = match files::studies(&self.folder) {
             Ok(studies) => studies,
             Err(failure) => {
-                state.trouble = failure.into_problems().into_iter().next().map(|problem| problem.message);
+                let why = self.here(failure).into_iter().next().map(|problem| problem.message);
+                self.state().trouble = why;
                 return;
             }
         };
-        state.trouble = None;
+        let grids = files::grids(&self.folder).unwrap_or_default();
+        let grids: Vec<String> = grids.iter().map(|path| files::name(path)).collect();
+        let (saved, known) = {
+            let state = self.state();
+            let needs = state.streets.iter().map(|(file, entry)| (file.clone(), entry.needs.clone()));
+            (state.saved, needs.collect::<BTreeMap<_, _>>())
+        };
         let mut stamps = BTreeMap::new();
         let mut stamp = |file: &str| -> String {
             let new = || stamp_of(&self.folder.join(file));
             stamps.entry(file.to_owned()).or_insert_with(new).clone()
         };
-        let before = state.streets.len();
-        let there: BTreeSet<String> = studies.iter().map(|path| files::name(path)).collect();
-        state.streets.retain(|file, _| there.contains(file));
-        let gone = before != state.streets.len();
-        for file in there {
+        let mut there = BTreeMap::new();
+        for file in studies.iter().map(|path| files::name(path)) {
             let own = stamp(&file);
-            let entry = state.streets.entry(file.clone()).or_default();
-            if entry.needs.0 != own {
-                entry.needs = (own.clone(), needs(&self.folder.join(&file)));
-            }
-            let seen = entry.needs.1.iter().fold(own, |all, other| format!("{all} {}", stamp(other)));
-            entry.still = entry.seen == seen;
-            entry.seen = seen;
+            let needs = match known.get(&file) {
+                Some(known) if known.0 == own => known.clone(),
+                _ => (own.clone(), needs(&self.folder.join(&file))),
+            };
+            let seen = needs.1.iter().fold(own, |all, other| format!("{all} {}", stamp(other)));
+            there.insert(file, (needs, seen));
         }
-        if gone {
+        let mut state = self.state();
+        state.trouble = None;
+        if state.saved != saved {
+            return;
+        }
+        let (before, gone) = (state.streets.len(), std::mem::take(&mut state.gone));
+        state.streets.retain(|file, _| there.contains_key(file) || !gone.contains(file));
+        if before != state.streets.len() {
             state.changed();
+        }
+        let absent = state.streets.keys().chain(state.told.keys()).filter(|file| !there.contains_key(*file));
+        state.gone = absent.cloned().collect();
+        for (file, (needs, seen)) in there {
+            let entry = state.streets.entry(file).or_default();
+            entry.still = entry.seen == seen;
+            (entry.needs, entry.seen) = (needs, seen);
         }
         let named: BTreeSet<&String> = state.streets.values().flat_map(|entry| &entry.needs.1).collect();
         let grids = grids.into_iter().filter(|grid| !named.contains(grid)).collect();
         state.grids = grids;
-        let missing: Vec<String> =
-            state.told.keys().filter(|file| !state.streets.contains_key(*file)).cloned().collect();
-        for file in missing.iter().filter(|file| state.gone.contains(*file)).cloned().collect::<Vec<_>>() {
+        // Gone at two looks, or not written when it was new.
+        let mut late = std::mem::take(&mut state.untold);
+        late.extend(gone.into_iter().filter(|file| !state.streets.contains_key(file)));
+        for file in late {
             self.tell(&mut state, &file);
         }
-        state.gone = missing.into_iter().collect();
     }
 
     /// Records an event if the answer of this study is another than the last one told.
@@ -233,7 +260,10 @@ impl Planner {
             _ => return,
         };
         if let Err(why) = self.record(kind, file, &data) {
-            eprintln!("{JOURNAL}: {file:?}: {why}");
+            // The next look tries again, and says so no second time.
+            if state.untold.insert(file.into()) {
+                eprintln!("{JOURNAL}: {file:?}: {why}");
+            }
         } else if *kind == STREET_ANSWERED {
             state.told.insert(file.into(), data);
         } else {
@@ -326,7 +356,7 @@ impl Planner {
             return Err(Unsaved::ReadOnly);
         }
         let path = self.path(file).ok_or(Unsaved::Unknown)?;
-        let refused = |failure: Failure| Unsaved::Refused(failure.into_problems());
+        let refused = |failure: Failure| Unsaved::Refused(self.here(failure));
         let (study, _) = files::study(&self.folder, text).map_err(refused)?;
         plain_grid(&study).map_err(refused)?;
         let at = self.folder.join(&study.grid);
@@ -347,11 +377,14 @@ impl Planner {
         if fingerprint(&[old.as_bytes()]) != etag {
             return Err(Unsaved::Changed);
         }
-        files::write(&path, text).map_err(|e| refused(Failure::at(Path::new(file), &e)))?;
+        files::save(&path, text).map_err(|e| refused(Failure::at(Path::new(file), &e)))?;
         // From now on the answer is for an older file; the next look notes the new one.
-        if let Some(entry) = self.state().streets.get_mut(file) {
+        let mut state = self.state();
+        state.saved += 1;
+        if let Some(entry) = state.streets.get_mut(file) {
             entry.seen.clear();
         }
+        drop(state);
         eprintln!("saved {file:?}");
         Ok(fingerprint(&[text.as_bytes()]))
     }
@@ -376,10 +409,17 @@ impl Planner {
         Ok((grids.len() - refused.len(), refused))
     }
 
-    /// Problems without the path of the folder.
+    /// Problems without the path of the folder, which is the server's own business.
     fn here(&self, failure: Failure) -> Vec<Problem> {
-        let folder = format!("{}{}", self.folder.display(), std::path::MAIN_SEPARATOR);
-        let bare = |p: &Problem| Problem::new(p.place.without(&folder), p.message.without(&folder));
+        let above = |path: &Path| format!("{}{}", path.display(), std::path::MAIN_SEPARATOR);
+        let folder = above(&self.folder);
+        let parent = self.folder.parent().filter(|p| !p.as_os_str().is_empty()).map(above);
+        let bare = |text: &Text| {
+            let text = text.without(&folder);
+            // At the root there is nothing to hide.
+            parent.as_ref().filter(|p| p.len() > 1).map_or(text.clone(), |parent| text.without(parent))
+        };
+        let bare = |p: &Problem| Problem::new(bare(&p.place), bare(&p.message));
         failure.into_problems().iter().map(bare).collect()
     }
 
@@ -427,6 +467,15 @@ impl State {
         self.area = None;
         self.behind = self.behind.or_else(|| Some(Instant::now()));
     }
+}
+
+/// The refusal of a study whose calculation came to no end.
+fn broken(file: &str) -> Refused {
+    let message = Text::new(
+        "the calculation broke off, an error in gridplan; the log of the service says where",
+        "Die Rechnung brach ab, ein Fehler in gridplan. Das Protokoll des Dienstes sagt, wo.",
+    );
+    Refused { file: file.into(), problems: vec![Problem::new(Text::new("study", "Studie"), message)] }
 }
 
 /// What changes when a file does.

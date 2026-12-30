@@ -3,6 +3,7 @@ title = "Viele Straßen"
 description = "Eine Studie für jedes Netz im Ordner: welche Straße zuerst reißt und was bis wann gebaut werden muss, mit Trafos, Kabelmetern und Kosten."
 weight = 4
 [extra]
+search = "Netzausbauplanung für viele Straßen"
 group = "Use"
 +++
 
@@ -56,7 +57,7 @@ $ gridplan area grids --reports
 ```
 
 Das schreibt `area.html`, `area.csv` und mit `--reports` den Bericht jeder Straße. Hundert Straßen mit je zwei
-Maßnahmen brauchen auf 14 Kernen etwa vier Minuten.
+Maßnahmen brauchen auf 14 Kernen gut eine Minute.
 
 Antworten werden im Ordner `.gridplan` aufbewahrt. Eine Straße wird nur neu gerechnet, wenn sich ihr Netz, die
 Rechnung oder eine Zahl geändert hat, von der die Rechnung abhängt. Ein anderer Name, eine andere Quelle, ein
@@ -95,7 +96,8 @@ unbekannter Länge, Maßnahmen ohne bekannte Kosten und Straßen, in denen keine
 als die Straße selbst.
 
 `area.csv` hat eine Zeile je Straße und eine je abgelehnter Studie, mit Semikolons zwischen den Spalten, wie es
-eine deutsche Tabellenkalkulation erwartet.
+eine deutsche Tabellenkalkulation erwartet. Die letzten Spalten, `broken % 2030` und so weiter, nennen den Anteil
+gerissener Zukünfte in jedem Jahr: Vergleich zwei Tabellen, um zu sehen, was eine andere Annahme ändert.
 
 Die Übersicht enthält kein Netz, nur Antworten. Die Berichte, auf die sie verweist, enthalten ihres, außer sie
 wurden mit `gridplan report --result-only` geschrieben.

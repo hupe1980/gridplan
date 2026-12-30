@@ -84,6 +84,12 @@ export function AreaPage({ view: first }: { view: View }) {
     setChoice(next);
   };
   const choose = (next: Choice) => move(view, next);
+  // The last page went away, such as by deciding all its streets: the one before it is the last now.
+  const lost = data !== undefined && data.found > 0 && choice.from >= data.found;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: moves once when a page is lost
+  useEffect(() => {
+    if (lost && data) move(view, { ...choice, from: Math.floor((data.found - 1) / PAGE) * PAGE }, true);
+  }, [lost]);
   // A year or a period chosen in the overview opens its streets.
   const lead = (next: Choice) => move("streets", next);
   // Letters typed are one step, not one each; a search finds streets.
@@ -164,7 +170,8 @@ export function Answer({
   error?: string;
   go: (view: View) => void;
 }) {
-  const { total, all, refused_total, unanswered, waiting, answering, seconds_left, trouble, first } = now;
+  const { total, all, refused_total, unanswered, waiting, answering, seconds_left, trouble, first, next } =
+    now;
   const known = all + refused_total;
   const empty = !known && !waiting;
   // Streets that were never answered would make a sentence about all of them wrong.
@@ -189,6 +196,12 @@ export function Answer({
           {first && now.years.some((year) => year.first > 0) && (
             <>
               Zuerst: <a href={`/street/${encodeURIComponent(first.file)}`}>{first.name}</a>.{" "}
+            </>
+          )}
+          {next && next.file !== first?.file && (
+            <>
+              Als Nächstes zu entscheiden:{" "}
+              <a href={`/street/${encodeURIComponent(next.file)}`}>{next.name}</a>.{" "}
             </>
           )}
           {because}
@@ -271,6 +284,7 @@ export function Years({ now: { total, years }, choice, choose }: Part) {
 const STATES: [State, (last?: number) => string][] = [
   ["undecided", () => "Noch zu entscheiden"],
   ["decided", () => "Beschlossen"],
+  ["short", () => "Beschluss reicht nicht"],
   ["unsolved", () => "Ohne bekannte Lösung"],
   ["holding", (last) => `Halten bis ${last}`],
 ];
@@ -482,7 +496,11 @@ export function Open({ now, again }: { now: Now; again: () => void }) {
               </li>
             ))}
           </ul>
-          {refused_total > refused.length && <p className="mt-2">{more(refused_total, refused)}</p>}
+          {refused_total > refused.length && (
+            <p className="mt-2">
+              {more(refused_total, refused)}, alle in der <a href="/api/v1/area.csv">Tabelle (CSV)</a>
+            </p>
+          )}
         </Section>
       )}
     </>

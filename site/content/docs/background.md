@@ -3,6 +3,7 @@ title = "Background"
 description = "Why a street breaks: voltage, loading, phases and the neutral, simultaneity, § 14a EnWG, § 9 EEG and VDE-AR-N 4105. With an English–German glossary."
 weight = 8
 [extra]
+search = "Why low-voltage grids break: voltage, load, § 14a"
 group = "Understand"
 +++
 
@@ -59,14 +60,21 @@ shows how many years it buys.
 
 ## § 9 EEG
 
-§ 9 EEG 2027, passed by the Bundestag on 10 December 2026, caps what a new rooftop solar system sends into the
-grid at 50 % of its rated power: below 20 kW only until its smart meter is installed and the operator's control
-test has passed, from 20 to under 100 kW for good. Above 7 kW a smart meter is mandatory (§ 29 MsbG). A cap
+§ 9 EEG 2027 (BGBl. 2026 I Nr. 426) caps what a new rooftop solar system sends into the grid at 50 % of its rated
+power: below 20 kW only without direct marketing, and until its smart meter is installed and the operator's control
+test has passed; from 20 to under 100 kW for good. Above 7 kW a smart meter is mandatory (§ 29 MsbG). A cap
 lowers the voltage rise at noon; it does nothing for the cold evening.
 
 gridplan caps only what a study states under `[feed_in]`: `solar` is the share of the rated power, and the
 optional `years` how long a new system stays capped after it arrives. Systems there today are not capped.
 [Feed-in](@/docs/study.md#feed-in)
+
+## § 11 (2) EnWG
+
+From 1 January 2027 every operator has to plan with peak shaving: it leaves out up to 3 % of a year's energy of each
+onshore wind and solar plant, so that no grid is built for the few hours at the very top (BGBl. 2026 I Nr. 425).
+For solar, VDE FNN gives 70 % of the module power as the figure to plan with. gridplan uses
+it if a study states it. [Peak shaving](@/docs/study.md#peak-shaving)
 
 ## VDE-AR-N 4105
 
@@ -82,8 +90,7 @@ voltage is already high; cos φ(P) at every sunny hour, which costs losses but l
 Every charger is reported to the operator before it runs; above 12 kVA per installation it needs the operator's
 consent, and the operator answers within two months of the report, giving reasons for a refusal
 ([§ 19 NAV](https://www.gesetze-im-internet.de/nav/__19.html)). Whether the street holds with it is the question
-gridplan answers in part: list the home's car under `[homes.known]` as one that is already there, and the answer
-says what it changes. It charges with the power the study gives cars, not with the charger's rating.
+gridplan answers: state it as a [connection request](@/docs/study.md#connection-requests).
 
 ## § 14d EnWG
 

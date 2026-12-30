@@ -74,9 +74,10 @@ const euro = (amount) => (amount >= 1e6 ? `${tenths(amount / 1e6)}\u00a0Mio.\u00
 const metres = (value) => (value >= 1e4 ? `${tenths(value / 1e3)}\u00a0km` : `${number(value)}\u00a0m`);
 
 /** What a measure does not achieve, from a plan or the same figures. */
-const lacks = ({ left_out, until, ends, late, bridge }) => [
+const lacks = ({ left_out, until, ends, idle, late, bridge }) => [
   left_out && `Sie bewirkt hier nichts. ${left_out.de}`,
   ends && (until === null ? "Auch damit hält die Straße nicht." : `Damit hält die Straße nur bis ${until}.`),
+  idle && !left_out && "Ohne sie hielte die Straße genauso lange.",
   late !== null && `Schon ${late} reißt eine Grenze, vor der Inbetriebnahme.`,
   bridge && "Das ist nur eine Brücke: Die Ausbaupflicht bleibt.",
 ].filter(Boolean);
@@ -92,6 +93,7 @@ const growthOf = ({ growth }) => DEVICES.map(([key, name]) => {
 
 const mediumOf = ({ medium_voltage: mv }) => (mv ? [[`Mittelspannung: ${short(mv.winter)} an den kalten Tagen, ${short(mv.summer)} am klaren Tag.`, `${mv.source}, Stand ${month(mv.date)}`]] : []);
 const feedOf = ({ feed_in: cap }) => (cap ? [[`Neue Solaranlagen speisen höchstens ${short(cap.solar)} ihrer Nennleistung in die Straße${cap.years ? `, ${cap.years === 1 ? "ein Jahr" : `${cap.years} Jahre`} lang ab ihrem Bau` : ""}.`, `${cap.source}, Stand ${month(cap.date)}`]] : []);
+const shavingOf = ({ peak_shaving: p }) => (p ? [[`Spitzenkappung: Jede Solaranlage zählt mit höchstens ${short(p.solar)} ihrer Modulleistung.`, `${p.source}, Stand ${month(p.date)}`]] : []);
 /** The characteristic of reactive power, as VDE-AR-N 4105 names it. */
 const CURVES = { q_u: "Q(U)", cos_phi_p: "cos φ(P)" };
 const reactiveOf = ({ reactive: r }) => (r ? [[`Neue Solaranlagen beziehen Blindleistung nach ${CURVES[r.curve]}${r.curve === "q_u" ? " ab 1,03 der Nennspannung" : ""}, bis cos φ ${number(r.solar, 2)} bei Nennleistung.`, `${r.source}, Stand ${month(r.date)}`]] : []);

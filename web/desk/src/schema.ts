@@ -176,6 +176,10 @@ export interface components {
             grids: string[];
             /** @description Studies a new one can follow, those most streets follow first. */
             leaders: components["schemas"]["Neighbour"][];
+            /** @description The first street that breaks and has no decision, among those the search finds. */
+            next: components["schemas"]["Neighbour"] | null;
+            /** @description How many streets follow another study. */
+            followers: number;
         };
         /** @description A fix and its cost. */
         Priced: {
@@ -254,6 +258,12 @@ export interface components {
             growth: {
                 [key: string]: components["schemas"]["Growth"];
             };
+            /** @description Peak shaving in planning: every solar system counts with at most this share of its module power, above 0 and up to 1, with source and date (VDE FNN note of February 2017: 0.7). Without it, all it makes. */
+            peak_shaving?: {
+                solar: number;
+                source: string;
+                date: string;
+            };
         };
         /** @description Relative to the rated voltage. */
         Voltage: {
@@ -277,13 +287,15 @@ export interface components {
             settled: boolean;
             years: components["schemas"]["YearCount"][];
             first_break: components["schemas"]["FirstBreak"] | null;
+            /** @description In which share of the futures a limit breaks, in one sentence, in English and German. */
+            said: components["schemas"]["Text"];
         };
         /** @description Futures that break a limit in a year. */
         YearCount: {
             year: number;
             broken: number;
             futures: number;
-            /** @description The share that fits these counts, at 95 %. */
+            /** @description The share that fits these counts, at 95 % over all looks at the futures; it leaves out the accepted share exactly where the year is settled. */
             range: number[];
             /** @enum {string} */
             state: "holds" | "breaks" | "open";
@@ -400,9 +412,18 @@ export interface components {
                     source: string;
                     date: string;
                 };
+                /** @description Peak shaving in planning: every solar system counts with at most this share of its module power, above 0 and up to 1, with source and date (VDE FNN note of February 2017: 0.7). Without it, all it makes. */
+                peak_shaving?: {
+                    solar: number;
+                    source: string;
+                    date: string;
+                };
             };
+            /** @description What looks odd in the grid. */
             hints: {
-                [key: string]: unknown;
+                text: components["schemas"]["Text"];
+                /** @description The numbers of the elements it is about. */
+                elements: number[];
             }[];
             assumptions: {
                 [key: string]: unknown;
@@ -427,6 +448,23 @@ export interface components {
             lasting: components["schemas"]["Lasting"] | null;
             /** @description Answers to the study's connection requests; absent if there are none. */
             offers?: components["schemas"]["Offer"][];
+            /** @description Loads and generators that keep their power at all times. */
+            fixed: {
+                id: number;
+                /** @description Negative for a generator. */
+                kw: number;
+            }[];
+            /** @description The highest ten minutes of the cold days for each group of loads and year, the middle one of 100 futures. */
+            peaks: {
+                year: number;
+                /** @enum {string} */
+                group: "household" | "heat_pump" | "car" | "all";
+                /** @description Homes or devices. */
+                count: number;
+                kw: number;
+                /** @description kw over the sum of the rated powers; households have none. */
+                simultaneity?: number;
+            }[];
         };
         /** @description The street with a fix. */
         Fixed: {
@@ -439,6 +477,13 @@ export interface components {
             price: components["schemas"]["Price"] | null;
             /** @description The figure missing for a cost although rates are stated. */
             missing: components["schemas"]["Text"] | null;
+            /** @description What the fix's rules came to in this street. */
+            rules: {
+                /** @description The nodes to which second cables lead. */
+                cables: number[];
+                /** @description The year in which house connections are turned onto other phases, once. */
+                turn: number | null;
+            };
         };
         /** @description What can be done. */
         Fix: {
@@ -452,7 +497,7 @@ export interface components {
             transformer_steps?: number;
             regulated_voltage?: number;
             limit_14a?: boolean;
-            /** @description House connections are turned onto other phases, feeder by feeder, so that the phases carry about the same. */
+            /** @description House connections are turned onto other phases once, in the first year that breaks, as few as take away most of the unevenness. */
             balance_phases?: boolean;
             cost?: {
                 eur: number;
@@ -550,6 +595,8 @@ export interface components {
             bridge: boolean;
             /** @description The first year that breaks, if the fix comes later than that. */
             late: number | null;
+            /** @description Whether the street breaks and holds no longer with it than without. */
+            idle: boolean;
         };
         /** @description What has to be built in a period. What is missing from the sums is counted. */
         Period: {
@@ -585,6 +632,10 @@ export interface components {
             open: number;
             /** @description Measures that do not hold to the last year examined, are a bridge only or do nothing in their street: those streets need more. */
             short: number;
+            /** @description Transformers counted here whose cost is unknown. */
+            unpriced_transformers: number;
+            /** @description Metres of cable counted here whose cost is unknown. */
+            unpriced_cable_m: number;
         };
         /** @description What was decided for the street. */
         Decision: {
@@ -623,6 +674,8 @@ export interface components {
             unsolved: number;
             /** @description Those that hold to the end, whatever year or period is chosen. */
             holding: number;
+            /** @description Those whose decision is not enough. */
+            short: number;
         };
         /** @description How long a limit stays broken in the first year that does not hold, from up to 20 broken futures with the lowest numbers, each calculated at every 10-minute step with the full power flow. */
         Lasting: {
@@ -635,29 +688,49 @@ export interface components {
             en50160: number;
             /** @description The share of all broken futures that would pass the weekly test, as en50160 of futures fits it at 95 % (Clopper & Pearson). */
             passing: number[];
+            said: components["schemas"]["Text"];
         };
         /** @description The answer to a connection request (§ 17 (2) S. 2 EnWG). */
         Offer: {
             request: {
                 name: string;
                 node: number;
-                kw: number;
+                /** @description Its power; without it the question is how much fits. */
+                kw?: number;
                 /** @enum {string} */
                 kind: "load" | "solar";
                 year: number;
             };
-            /** @description Whether, at full power, it breaks a limit in none of the futures examined that the future does not break without it. */
+            /** @description Whether the street with it breaks a limit in no more futures than the study accepts, or, where it breaks too often without it already, breaks no limit further. For a request without a power, whether anything fits. */
             fits: boolean;
-            /** @description Futures that break a limit in that year without it already; such a limit is not blamed on it. */
-            already: number;
+            /** @description The most that fits, in steps of 0.5 kW; null if all of it fits. */
+            most_kw: number | null;
+            /** @description Futures that break a limit in its year, without it and with it. */
+            broken: number[];
             /** @description Futures it is judged on. */
             examined: number;
-            /** @description The most that fits, rounded down to 0.5 kW; null if all of it fits. */
-            most_kw: number | null;
-            /** @description Minutes of the six days examined that it adds in which a limit breaks, at full power: middle and longest. */
+            /** @description False if other draws could say otherwise. */
+            settled: boolean;
+            /** @description Until when the street holds with it; null if it does not fit. */
+            until: number | null;
+            /** @description Minutes of the six days examined that it adds in which a limit breaks, at full power: middle and longest. Null if it fits. */
             minutes: number[] | null;
             /** @description Futures the minutes come from. */
             futures: number;
+            /** @description The decided fix it is judged with, in service by its year. */
+            counted: string | null;
+            /** @description The fixes with which all of it fits, the decided one first, then by cost. Null if it needs none. */
+            ways: {
+                fix: string;
+                /** @description The first examined year in which it fits. */
+                from: number;
+                eur: number | null;
+                decided: boolean;
+                /** @description Limits under § 14a EnWG do not end the duty to reinforce. */
+                bridge: boolean;
+            }[] | null;
+            /** @description The answer in words. */
+            said: components["schemas"]["Text"];
         };
     };
     responses: never;
@@ -677,6 +750,8 @@ export interface operations {
                 year?: number;
                 /** @description Only streets that break, without a decision and without a known fix. */
                 unsolved?: boolean;
+                /** @description Only streets whose decision is not enough: it ends before the last year, comes too late, is a bridge or does nothing. */
+                short?: boolean;
                 /** @description true: streets with a decision; false: streets that break and have none. */
                 decided?: boolean;
                 /** @description Streets with something to build in the period that ends with this year; 0 for the one after the last examined year. */
@@ -701,6 +776,15 @@ export interface operations {
                     "application/json": components["schemas"]["Now"];
                 };
             };
+            /** @description A query value that is none. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Refusal"];
+                };
+            };
         };
     };
     street: {
@@ -712,6 +796,8 @@ export interface operations {
                 year?: number;
                 /** @description Only streets that break, without a decision and without a known fix. */
                 unsolved?: boolean;
+                /** @description Only streets whose decision is not enough: it ends before the last year, comes too late, is a bridge or does nothing. */
+                short?: boolean;
                 /** @description true: streets with a decision; false: streets that break and have none. */
                 decided?: boolean;
                 /** @description Streets with something to build in the period that ends with this year; 0 for the one after the last examined year. */
@@ -733,6 +819,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Street"];
+                };
+            };
+            /** @description A query value that is none. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Refusal"];
                 };
             };
             /** @description Unknown */
@@ -835,6 +930,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description A study larger than 1 MiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description The study is refused */
             422: {
                 headers: {
@@ -898,6 +1002,8 @@ export interface operations {
                 year?: number;
                 /** @description Only streets that break, without a decision and without a known fix. */
                 unsolved?: boolean;
+                /** @description Only streets whose decision is not enough: it ends before the last year, comes too late, is a bridge or does nothing. */
+                short?: boolean;
                 /** @description true: streets with a decision; false: streets that break and have none. */
                 decided?: boolean;
                 /** @description Streets with something to build in the period that ends with this year; 0 for the one after the last examined year. */
@@ -916,6 +1022,15 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+            /** @description A query value that is none. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Refusal"];
                 };
             };
         };

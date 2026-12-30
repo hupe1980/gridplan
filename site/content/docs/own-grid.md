@@ -3,6 +3,7 @@ title = "Your own grid"
 description = "Export a grid from pandapower or SimBench, let gridplan write its study, and check that it was read as you meant it."
 weight = 2
 [extra]
+search = "Read a pandapower or SimBench low-voltage grid"
 group = "Use"
 +++
 

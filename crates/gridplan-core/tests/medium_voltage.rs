@@ -81,7 +81,10 @@ fn the_answer_names_it_and_without_it_the_assumption_says_it_stays() {
 fn a_regulated_transformer_under_seasonal_medium_voltage_is_screened_as_it_is_judged() {
     let study = Study { fix: Study::from_toml(demo::STUDY).unwrap().fix, ..with(MV).unwrap() };
     let regulated = study.fix.iter().position(|f| f.regulated_voltage.is_some()).unwrap();
-    let street = Street::new(demo::STREET, &study).unwrap().with_cables(&study, regulated, &[]).unwrap();
+    let street = Street::new(demo::STREET, &study)
+        .unwrap()
+        .with_fix(&study, regulated, &gridplan_core::Rules::default())
+        .unwrap();
     let of = |every_step| {
         let found = futures(&street, &study, 1..=40, &RunOptions { threads: None, every_step }).unwrap();
         found.into_iter().map(|f| (f.future, f.year, f.broken)).collect::<Vec<_>>()

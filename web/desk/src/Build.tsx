@@ -18,7 +18,8 @@ export function Build({ periods, choice, choose }: Part) {
       <Heading id="build-title">Was muss gebaut werden?</Heading>
       <Sub>
         Je Straße die beschlossene Maßnahme, sonst die günstigste, die hält. Ein Zeitraum öffnet seine
-        Straßen. Mittelspannung, Hausanschlüsse und der Ersatz alter Anlagen fehlen.
+        Straßen. Kosten stehen hier im Jahr der Inbetriebnahme, oben im Jahr, in dem die Straße reißt.
+        Mittelspannung, Hausanschlüsse und der Ersatz alter Anlagen fehlen.
       </Sub>
       <Frame>
         <table id="build" aria-labelledby="build-title" className={`${TABLE} tabular-nums`}>
@@ -61,10 +62,16 @@ export function Build({ periods, choice, choose }: Part) {
                       .join(", ") || "–"}
                     {period.regulated > 0 && <Small>{number(period.regulated)} regelbar</Small>}
                     {period.transformer_eur > 0 && <Small>{euro(period.transformer_eur)}</Small>}
+                    {period.unpriced_transformers > 0 && (
+                      <Small>{number(period.unpriced_transformers)} davon ohne bekannte Kosten</Small>
+                    )}
                   </td>
                   <td data-what="Kabel">
                     {period.cable_m ? length(period.cable_m) : "–"}
                     {period.cable_eur > 0 && <Small>{euro(period.cable_eur)}</Small>}
+                    {period.unpriced_cable_m > 0 && (
+                      <Small>{length(period.unpriced_cable_m)} davon ohne bekannte Kosten</Small>
+                    )}
                   </td>
                   <td data-what="Zusammen">
                     <span className="font-semibold">{eur ? euro(eur) : "–"}</span>

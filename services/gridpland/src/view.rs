@@ -27,6 +27,10 @@ pub(crate) struct Choice {
     pub unsolved: bool,
     /// Whether something was decided: those with a decision, or those that break without one.
     pub decided: Option<bool>,
+    /// Only those whose decision is not enough: it ends before the last year, comes too late, is a
+    /// bridge or does nothing.
+    #[serde(default)]
+    pub short: bool,
     /// The last year of the period in which something has to be built; `0` for the one after the
     /// last examined year. Streets that break in it without a known fix are in it too.
     pub build: Option<u16>,
@@ -56,10 +60,15 @@ impl Choice {
         Cow::Owned(Area::new(&area.name, streets, Vec::new()))
     }
 
-    /// The chosen streets as a table.
+    /// The chosen streets as a table. A refused study has no year, no fix and no decision, so only a
+    /// search chooses among those.
     pub fn table(&self, area: &Area) -> String {
         let streets = self.streets(area, &self.within(area)).map(|(_, street)| street.clone()).collect();
-        area::table(&Area::new(&area.name, streets, area.refused.clone()))
+        let Choice { year, unsolved, decided, build, .. } = *self;
+        let any = year.is_none() && !unsolved && !self.short && decided.is_none() && build.is_none();
+        let find = self.find.as_deref().unwrap_or_default().trim().to_lowercase();
+        let refused = area.refused.iter().filter(|one| any && one.file.to_lowercase().contains(&find));
+        area::table(&Area::new(&area.name, streets, refused.cloned().collect()))
     }
 
     /// The chosen streets with their place. `scope` is the area of those the search finds; its
@@ -71,6 +80,7 @@ impl Choice {
             let breaks = street.breaks_in();
             year.is_none_or(|year| breaks.unwrap_or(0) == year)
                 && (!unsolved || breaks.is_some() && street.plan.is_none())
+                && (!self.short || street.plan.as_ref().is_some_and(not_enough))
                 && decided.is_none_or(|wanted| {
                     let is = street.plan.as_ref().is_some_and(|plan| plan.decided);
                     is == wanted && (is || breaks.is_some())
@@ -100,6 +110,8 @@ pub(crate) struct Now {
     pub build: Vec<Period>,
     /// The first of these streets.
     pub first: Option<Neighbour>,
+    /// The first of them that breaks and has no decision.
+    pub next: Option<Neighbour>,
     /// Streets in the choice, and those on this page.
     pub found: usize,
     pub from: usize,
@@ -125,6 +137,8 @@ pub(crate) struct Now {
     pub grids: Vec<String>,
     /// Studies a new one can follow, those most streets follow first.
     pub leaders: Vec<Neighbour>,
+    /// How many streets follow another study.
+    pub followers: usize,
     /// Why the folder cannot be read.
     pub trouble: Option<Text>,
 }
@@ -139,6 +153,8 @@ pub(crate) struct Counts {
     pub decided: usize,
     /// Those that break, without a decision and without a known fix.
     pub unsolved: usize,
+    /// Those whose decision is not enough.
+    pub short: usize,
     /// Those that hold to the end, whatever year or period is chosen.
     pub holding: usize,
 }
@@ -153,9 +169,15 @@ impl Counts {
             undecided: count(Choice { decided: Some(false), ..with() }),
             decided: count(Choice { decided: Some(true), ..with() }),
             unsolved: count(Choice { unsolved: true, ..with() }),
+            short: count(Choice { short: true, ..with() }),
             holding: count(Choice { year: Some(0), ..choice.scope() }),
         }
     }
+}
+
+/// Whether a decided plan leaves something to do.
+fn not_enough(plan: &Plan) -> bool {
+    plan.decided && (plan.ends || plan.bridge || plan.late.is_some() || plan.left_out.is_some())
 }
 
 /// A street on a page.
@@ -179,6 +201,7 @@ impl Now {
             street: street.clone(),
         };
         let scope = choice.within(area);
+        let undecided = Choice { decided: Some(false), ..choice.scope() };
         let waiting = state.streets.values().filter(|e| !e.is_current()).count();
         Now {
             name: area.name.clone(),
@@ -188,6 +211,7 @@ impl Now {
             years: scope.years.clone(),
             build: scope.build.clone(),
             first: scope.streets.first().map(Neighbour::of),
+            next: undecided.streets(area, &scope).next().map(|(_, street)| Neighbour::of(street)),
             found: choice.streets(area, &scope).count(),
             from: choice.from,
             streets: choice.streets(area, &scope).skip(choice.from).take(limit).map(row).collect(),
@@ -204,6 +228,7 @@ impl Now {
             grids_total: state.grids.len(),
             grids: state.grids.iter().take(SOME).cloned().collect(),
             leaders: leaders(area),
+            followers: area.streets.iter().filter(|street| street.like.is_some()).count(),
             trouble: state.trouble.clone(),
         }
     }

@@ -3,6 +3,7 @@ title = "Many streets"
 description = "Apply one set of assumptions to every grid in a folder, and see which street breaks first and what has to be built by when."
 weight = 4
 [extra]
+search = "Grid expansion planning for many streets"
 group = "Use"
 +++
 
@@ -56,7 +57,7 @@ $ gridplan area grids --reports
 ```
 
 This writes `area.html`, `area.csv` and, with `--reports`, the report of every street. A hundred streets with
-two fixes each take about four minutes on 14 cores.
+two fixes each take a little over a minute on 14 cores.
 
 Answers are kept in the folder `.gridplan`. A street is calculated again only if its grid, the calculation or a
 figure the calculation depends on has changed. Another name, source, price or decision goes into the answers and
@@ -91,7 +92,8 @@ low-voltage quantities can go into one. What is missing from the sums stands bes
 length, measures of unknown cost, and streets where no fix with a cost holds longer than the street.
 
 `area.csv` has a row per street and one per refused study, with semicolons between the columns, as a German
-spreadsheet expects.
+spreadsheet expects. Its last columns, `broken % 2030` and so on, give the share of broken futures in every year: compare
+two tables to see what another assumption changes.
 
 The page contains no grid, only answers. The reports it links to do contain theirs, unless written with
 `gridplan report --result-only`.

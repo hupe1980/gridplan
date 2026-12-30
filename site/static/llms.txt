@@ -2,42 +2,40 @@
 
 > gridplan is an open-source planning tool for low-voltage distribution grids. For one street it
 > answers until which year the grid holds as heat pumps, electric cars and solar arrive, what breaks
-> first, and which fix is the cheapest that lasts. It draws hundreds of possible futures, judges each
-> with three-phase unbalanced power flows, and writes one HTML report that works offline.
+> first, and which fix is the cheapest that lasts. It is a probabilistic (Monte Carlo) hosting capacity
+> analysis with three-phase, unbalanced power flows.
 
-- Install: `brew install hupe1980/tap/gridplan`, or `cargo install gridplan --locked` (Rust 1.88 or later); the libraries `gridplan-core`, `gridplan-events` and `gridplan-service` are on crates.io, their API on docs.rs.
 - Audience: planners at distribution system operators, municipal utilities and engineering consultancies.
-- Languages: the documentation is in English and German (https://hupe1980.github.io/gridplan/de/docs/, the same pages under /de/); the report and the desk are in German, the command line in English.
-- Method: a probabilistic (Monte Carlo) hosting capacity analysis; every drawn future is judged with three-phase, unbalanced power flows.
-- Form: a command line program, a Rust library (`gridplan-core`) and a service with a web page, REST and MCP (`gridpland`). Licence: MIT or Apache-2.0.
-- Input: a grid as pandapower's JSON, a folder of SimBench's CSV tables, or gridflow's JSON, and a study in TOML. Elements keep the names the export gives them.
-- Output: text, JSON, or an HTML report in German that calculates again in the browser. For a folder of streets: which breaks first, and what has to be built by period (transformers, metres of cable, costs), as HTML and CSV.
-- Reproducible: the same grid, study and seed give the same result to the last bit on every platform and in the browser.
-- It plans only: it controls no device and monitors no grid. Low voltage; each street is judged alone.
-- Status: experimental. It has not been compared with the measured voltage of a real street, and a rising neutral is seen only where a study states the earthing at a home (`[earthing]`, four-wire).
-- How long: for the first year that breaks, 20 broken futures are calculated at every 10-minute step: how long a limit stays broken, and EN 50160's weekly test.
-- Scenarios: a share of cars that waits for a cheap tariff window and starts together, beside charging on arrival.
-- Rules a study can state: a feed-in cap for new solar (§ 9 EEG 2027, for some years or for good), their reactive power by Q(U) or cos φ(P) (VDE-AR-N 4105:2026-03), § 14a EnWG control as a fix.
+- Install: `brew install hupe1980/tap/gridplan`, or `cargo install gridplan --locked` (Rust 1.88 or later). Licence: MIT or Apache-2.0.
+- Forms: a command line program, a Rust library (`gridplan-core`), and a service with a web page, REST and MCP (`gridpland`).
+- Input: a grid as pandapower's JSON, SimBench's CSV tables or gridflow's JSON, and a study in TOML.
+- Output: text, JSON, and an offline HTML report that calculates again in the browser. For a folder of streets: which breaks first, and what has to be built by period, as HTML and CSV.
+- Fixes compared with costs: second cable, larger or regulated transformer, turned phases, control under § 14a EnWG.
+- Connection requests: whether a load or solar system fits, how much does, with which fix, and how long a flexible connection (§ 17 (2b) EnWG) would limit it.
+- Rules a study can state: feed-in cap (§ 9 EEG), peak shaving (§ 11 (2) EnWG), Q(U) or cos φ(P) (VDE-AR-N 4105:2026-03), loading limits, a tariff window for cars, four-wire earthing.
+- Reproducible: the same grid, study and seed give the same result to the last bit on every platform.
+- Limits: planning only, it controls and monitors nothing. Each street is judged alone; medium voltage is an input.
+- Status: experimental. No answer has been compared with the measured voltage of a real street.
+- Languages: documentation in English and German (the same pages under /de/), report and desk in German, command line in English.
 
 ## Documentation
 
 - [Get started](https://hupe1980.github.io/gridplan/docs/start/): install, run the demonstration
-- [Your own grid](https://hupe1980.github.io/gridplan/docs/own-grid/): read pandapower's or SimBench's export, write its study, check it
-- [The study file](https://hupe1980.github.io/gridplan/docs/study/): every field and its limits, prices, the decision
-- [Many streets](https://hupe1980.github.io/gridplan/docs/area/): one set of assumptions, prices and fixes for a folder of grids, the order, and what has to be built by when
+- [Your own grid](https://hupe1980.github.io/gridplan/docs/own-grid/): read an export, write its study, check it
+- [The study file](https://hupe1980.github.io/gridplan/docs/study/): every field with its range and default
+- [Many streets](https://hupe1980.github.io/gridplan/docs/area/): one set of assumptions for a folder of grids, and what to build by when
 - [The report](https://hupe1980.github.io/gridplan/docs/report/): how to read it and send it on
-- [gridpland](https://hupe1980.github.io/gridplan/docs/service/): the service for a team, its REST and MCP interface, access
-- [Command line](https://hupe1980.github.io/gridplan/docs/cli/): commands, exit codes, use from Rust
-- [Background](https://hupe1980.github.io/gridplan/docs/background/): voltage, loading, phases, § 14a and § 14d EnWG, § 9 EEG, VDE-AR-N 4105, § 19 NAV, glossary
-- [How it calculates](https://hupe1980.github.io/gridplan/docs/model/): futures, days, verdict, how long it lasts, tariffs, assumptions
-- [How it was checked](https://hupe1980.github.io/gridplan/docs/checks/): status, measured homes, SimBench, hand calculation, what is not checked
+- [gridpland](https://hupe1980.github.io/gridplan/docs/service/): the service for a team, REST, events, MCP, access
+- [Command line](https://hupe1980.github.io/gridplan/docs/cli/): commands, JSON outcome, exit codes, use from Rust
+- [Background](https://hupe1980.github.io/gridplan/docs/background/): voltage, loading, phases, the German rules, glossary
+- [How it calculates](https://hupe1980.github.io/gridplan/docs/model/): futures, verdict, peaks and simultaneity, assumptions
+- [How it was checked](https://hupe1980.github.io/gridplan/docs/checks/): what was compared with what, and what was not
 
-## Machine-readable
+## Examples
+
+- [Live report](https://hupe1980.github.io/gridplan/demo.html): an invented street, in German
+- [Live area](https://hupe1980.github.io/gridplan/area/area.html): twelve invented streets, in German
+
+## Optional
 
 - [Event schemas](https://hupe1980.github.io/gridplan/schemas/events/v1/de.gridplan.street.answered.json): what the service says when an answer changes
-- The service describes its REST interface at `/openapi.json`
-
-## Try it
-
-- [Live report](https://hupe1980.github.io/gridplan/demo.html): the report of an invented street, in German
-- [Live area](https://hupe1980.github.io/gridplan/area/area.html): twelve invented streets, in German

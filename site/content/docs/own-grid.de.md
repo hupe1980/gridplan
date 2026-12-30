@@ -3,6 +3,7 @@ title = "Dein eigenes Netz"
 description = "Ein Netz aus pandapower oder SimBench exportieren, gridplan die Studie schreiben lassen und prüfen, ob es so gelesen wurde, wie du es meinst."
 weight = 2
 [extra]
+search = "Netz aus pandapower oder SimBench einlesen"
 group = "Use"
 +++
 

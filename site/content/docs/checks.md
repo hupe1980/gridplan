@@ -3,6 +3,7 @@ title = "How it was checked"
 description = "What gridplan has been compared with: measured homes, a charging study, SimBench grids, hand calculations, repeated seeds; and what not yet."
 weight = 10
 [extra]
+search = "Validation against measured homes and SimBench"
 group = "Understand"
 +++
 

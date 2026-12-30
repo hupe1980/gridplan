@@ -33,7 +33,7 @@ test("the stored answer stands at once, without a network", async ({ page }) => 
   const { futures, longest: [middle, most] } = outcome.lasting;
   await expect(page.locator("#lasting")).toContainText(`Am Stück reißt eine Grenze typisch ${middle} Minuten, höchstens ${most} Minuten: ${futures} gerissene Zukünfte`);
   await expect(page.locator("#lasting")).toContainText("Wochenprüfung der EN 50160");
-  await expect(page.locator("#lasting")).toContainText(/Unter allen gerissenen Zukünften wären es \d+ % bis \d+ %\./);
+  await expect(page.locator("#lasting")).toContainText(/Unter allen gerissenen Zukünften wären es \d+ bis \d+ %\./);
   await expect(page.locator("#rests")).toContainText("ein lineares Modell");
   await expect(page.locator("#decided")).toBeHidden();
   await expect(page.locator("#holds-grid")).toContainText("enthält das Netz");
@@ -55,7 +55,7 @@ test("a changed assumption is calculated here, and the same study gives the same
   await expect(page.locator("#top")).toHaveAttribute("aria-busy", "false");
   await expect(page.locator("#answer")).toHaveText(/^Die Straße hält bis /);
   // Beside it, the count against the file's.
-  await expect(page.locator("#was")).toHaveText(/^2035 reißen \d+ statt \d+ von 500 Zukünften\.$/);
+  await expect(page.locator("#was")).toHaveText(/^2035 reißen \d+ % der Zukünfte statt \d+ %\.$/);
   console.log(`recalculated in ${((Date.now() - began) / 1000).toFixed(1)} s`);
   await expect(page.locator("#changes")).toContainText("E-Autos 2045 22 % statt 90 %");
   await expect(page.locator("#toml")).toContainText("[growth.car]\nshare = { 2026 = 0.1");
@@ -127,6 +127,42 @@ test("only the accepted share changes: the drawn futures are kept", async ({ pag
   await page.locator("#accept").fill("40");
   await expect(page.locator("#answer")).toHaveText(/^Die Straße hält bis 2035/);
   await expect(page.locator("#changes")).toContainText("40 % statt 10 %");
+});
+
+test("answers that rest on different numbers of futures are compared by their share", async ({ page }) => {
+  await open(page, "study.html");
+  await page.getByLabel("Zukünfte, die reißen dürfen").fill("20");
+  await expect(page.locator("#status")).toHaveText("", { timeout: 60_000 });
+  // The counts stay what they were, of fewer futures: 151 of 500 and 32 of 100 are no change of 119.
+  const [was, now] = ((await page.locator("#was").textContent()) ?? "").match(/\d+ %/g)?.map(Number.parseFloat) ?? [0, 0];
+  expect(Math.abs((was ?? 0) - (now ?? 0))).toBeLessThan(8);
+});
+
+test("connection requests are answered in words, with the fix that makes them fit", async ({ page }) => {
+  await open(page, "asked.html");
+  const offers = page.locator("#offers li");
+  await expect(offers).toHaveCount(2);
+  await expect(offers.nth(0)).toContainText(/Ladepunkt: 40,0 kW Last an Knoten 124 ab 2035.*Sie passt nicht/);
+  await expect(offers.nth(0)).toContainText("mit „Kabel und Trafo“");
+  await expect(offers.nth(1)).toContainText(/Reserve: wie viel Last an Knoten 124 ab 2026.*Bis zu [\d,]+ kW passen/);
+  await expect(page.locator("#rests")).toContainText("Spitzenkappung: Jede Solaranlage zählt mit höchstens 70 % ihrer Modulleistung.");
+  await expect(page.locator("#compare")).toContainText(/\d+ Hausanschlüsse? auf andere Phasen gedreht/);
+});
+
+test("the worst future is one of those the answer speaks of", async ({ page }) => {
+  // This street breaks by overload first, and by voltage in some of the same futures.
+  await open(page, "Musterstadt/Hauptstraße.html");
+  await expect(page.locator("#because")).toContainText("Zuerst: Überlast");
+  await page.locator("#worst").click();
+  await expect(page.locator("#story")).toContainText(/Das hält nicht:.*Überlast/);
+});
+
+test("the peaks behind an answer can be checked", async ({ page }) => {
+  await open(page, "study.html");
+  const row = page.locator("#peaks tbody tr", { hasText: "2045" });
+  await expect(row).toContainText(/\d+: \d+ kW, g = 0,\d+/);
+  const peak = (group) => outcome.peaks.find((one) => one.year === 2045 && one.group === group);
+  expect(peak("all").kw).toBeLessThanOrEqual(peak("household").kw + peak("heat_pump").kw + peak("car").kw);
 });
 
 test("a future keeps its number in every cell and shows the street", async ({ page }) => {

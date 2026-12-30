@@ -3,6 +3,7 @@ title = "Wie es rechnet"
 description = "Wie gridplan Zukünfte zieht, die Momente zum Rechnen wählt, ein Jahr bewertet, das Urteil fällt und eine Maßnahme wählt, und was es annimmt."
 weight = 9
 [extra]
+search = "Aufnahmefähigkeit nach Monte Carlo: So rechnet es"
 group = "Understand"
 +++
 
@@ -37,24 +38,44 @@ Eine Zukunft reißt in einem Jahr, wenn in einem einzigen Moment
 - die Lastflussrechnung keine Lösung hat.
 
 Ein einziger Moment ist eine strenge Prüfung: Betriebsmittel halten kurze Überlast aus, und die EN 50160 lässt
-Ausnahmen zu. Erlaubst du dem Trafo der Vorführung 120 %, bleibt 2035 bei 146 statt 151 gerissenen Zukünften
-von 500, denn dort reißt zuerst die Spannung; „Zweites Kabel“ hält dann aber bis 2040 statt 2035. Die Momente
-werden nach der Auslastung im Verhältnis zur jeweiligen Grenze gewählt; eine angegebene Grenze wird also so
-vorausgewählt, wie sie bewertet wird.
+Ausnahmen zu. Die Momente werden nach der Auslastung im Verhältnis zur jeweiligen Grenze gewählt; eine angegebene
+Grenze wird also so vorausgewählt, wie sie bewertet wird.
 
-Die Mittelspannung verschiebt das Spannungsband mehr als alles andere. Die Netzdatei der Vorführung speist mit
-1,01 ein. Mit [`[medium_voltage]`](@/docs/study.de.md#medium-voltage) bei 0,99 an den kalten Tagen und 1,03 am
-klaren Tag hält sie nur bis 2026 statt 2030; bei 1,03 an jedem Tag bis 2035, aber knapp.
+Was andere Annahmen in der Vorführung bewirken:
 
-In der Vorführung entscheidet der kalte Abend; eine Grenze für die Einspeisung aus Solaranlagen ändert dort
-nichts. Wo der klare Tag entscheidet, schon. Endet das Spannungsband bei 104 % statt 110 %, reißt die
-Vorführung 2030 durch Solaranlagen am Mittag. [`[feed_in]`](@/docs/study.de.md#feed-in) bei 50 % der
-Nennleistung senkt 2035 von 68 % auf 46 % der Zukünfte und die längste Zeit über dem Band von 7 h 10 min auf
-50 min. [`[reactive]`](@/docs/study.de.md#reactive-power) mit cos φ(P) bei cos φ 0,9 bewirkt mehr: Die Straße hält dann
-bis 2030, aber knapp; 2035 reißen 385 von 1.000 Zukünften, und wieder entscheidet der kalte Abend. Q(U), die
-Werkseinstellung, mit demselben cos φ am Ende, ändert in keinem Jahr die Zahl: Es beginnt bei 1,03 der
-Nennspannung und bezieht bei 1,04 ein Viertel dessen, was es kann; es kürzt nur die längste Zeit über dem Band,
-auf 6 h 30 min.
+| Angegeben | Wirkung |
+|---|---|
+| `[loading]`: Trafo 120 % | 2035 reißen 146 statt 151 von 500 Zukünften, denn dort reißt zuerst die Spannung; „Zweites Kabel“ hält bis 2040 statt 2035 |
+| [`[medium_voltage]`](@/docs/study.de.md#medium-voltage): 0,99 an kalten Tagen, 1,03 am klaren Tag | Hält bis 2026 statt 2030 |
+| Dasselbe: 1,03 an jedem Tag | Hält bis 2035, aber knapp |
+
+Dort entscheidet der kalte Abend, also ändern Regeln für Solaranlagen nichts. Endet das Spannungsband bei 104 % statt
+110 %, entscheiden Solaranlagen am Mittag:
+
+| Angegeben | 2035 reißen | Längste Zeit über dem Band |
+|---|---|---|
+| Nichts | 68 % | 7 h 10 min |
+| [`[feed_in]`](@/docs/study.de.md#feed-in): 50 % der Nennleistung | 46 % | 50 min |
+| [`[peak_shaving]`](@/docs/study.de.md#peak-shaving): 70 % der Modulleistung | 57 % | 2 h 20 min |
+| [`[reactive]`](@/docs/study.de.md#reactive-power): Q(U), cos φ 0,9 | 68 % | 6 h 30 min |
+| Dasselbe: cos φ(P), cos φ 0,9 | 39 % | wieder entscheidet der kalte Abend |
+
+Q(U) bewirkt hier wenig: Es beginnt bei 1,03 der Nennspannung und bezieht bei 1,04 ein Viertel dessen, was es kann.
+
+## Spitzen und Gleichzeitigkeit {#peaks-and-simultaneity}
+
+Zum Vergleich mit deinen eigenen Planungswerten nennt die Antwort die höchsten zehn Minuten der kalten Tage für jede
+Gruppe: Haushalte ohne Geräte, Wärmepumpen mit Heizstab, E-Autos und alle zusammen. Es ist die mittlere der ersten 100
+Zukünfte, an der Straße, wie sie ist, und ohne Steuerung nach § 14a. Die Gleichzeitigkeit ist diese Spitze durch die
+Summe der Nennleistungen.
+
+```console
+Highest ten minutes of the cold days in 2035, middle of 100 futures:
+    55 homes without devices      50 kW
+    25 heat pumps                 90 kW, simultaneity 0.47
+    30 cars                       59 kW, simultaneity 0.23
+    55 homes with all devices    166 kW
+```
 
 ## Wie lange es dauert {#how-long-it-lasts}
 
@@ -74,11 +95,9 @@ $ gridplan demo
 How long: 10 min at a time in the middle of 20 broken futures, 30 min at most, at every step; all 20 pass EN 50160's weekly test, so 83 to 100 % of all broken futures would.
 ```
 
-Die Straße der Vorführung reißt die strenge Prüfung 2035, aber kurz, und ihre Spannung bleibt in dem, was die
-Norm zulässt. Das ist ein Grund zu fragen, ob Steuerung nach § 14a EnWG die Jahre bis zum Bau überbrückt, kein
-Grund, mit dem Planen aufzuhören. `gridplan future STUDY N` sagt dasselbe für eine Zukunft, Jahr für Jahr. Die
-Dauer neben der Wahrscheinlichkeit zu nennen, folgt neuerer Arbeit zu Operating Envelopes (Quessongo et al.,
-arXiv 2610.42014, 2026).
+Die Straße der Vorführung reißt die strenge Prüfung 2035, aber kurz und in dem, was die Norm zulässt. Das ist ein Grund
+zu fragen, ob Steuerung nach § 14a EnWG die Jahre bis zum Bau überbrückt, kein Grund, mit dem Planen aufzuhören.
+`gridplan future STUDY N` sagt dasselbe für eine Zukunft, Jahr für Jahr.
 
 ## E-Autos, die dem Preis folgen {#cars-that-follow-the-price}
 
@@ -125,7 +144,8 @@ Nach 100, 200, 500 und 1.000 Zukünften prüft gridplan, ob der Anteil der geris
 liegt, was du zulässt, und hört auf, sobald das der Fall ist. Jede Prüfung darf sich in jede Richtung in
 höchstens 5 % ÷ 8 der Fälle irren (Bonferroni über vier Prüfungen und zwei Richtungen); früh zu prüfen schwächt
 die Aussage also nicht. Können 1.000 Zukünfte es nicht entscheiden, sagt die Antwort „knapp“. Der Bereich neben
-einer Anzahl ist das exakte 95-%-Intervall nach Clopper und Pearson (1934).
+einer Anzahl ist ein Intervall nach Clopper und Pearson (1934) mit demselben Fehler: Es gilt zu 95 %, wann immer
+gridplan aufhört, und enthält den zugelassenen Anteil genau dort, wo die Antwort knapp ist.
 
 ## Zweite Kabel nach Regel {#second-cables-by-a-rule}
 
@@ -148,29 +168,28 @@ Hausanschluss am Hausanschlusskasten um eine oder zwei Stellen der Phasenfolge d
 L1 speiste, L2 speist; die Drehrichtung bleibt, Drehstrommotoren laufen weiter richtig herum. Das kostet einen
 Einsatz, keinen Graben.
 
-Mit `balance_phases = true` nimmt gridplan in jedem betrachteten Jahr und jeder Zukunft die dreiphasigen
-Anschlüsse jedes Abgangs, die größte Schieflast zuerst, und gibt jedem die Drehung, die die Phasen des Abgangs bis
-dahin am gleichmäßigsten lässt, gemessen am mittleren Bedarf der kalten Tage und an der mittleren Einspeisung des
-klaren Tages. Einphasige Anschlüsse behalten die Phase der Netzdatei und zählen in der Bilanz mit. Dann wird
-gerechnet wie bei jeder Maßnahme, an denselben Zukünften. Die Arbeit nennt die gedrehten Anschlüsse: den
-Mittelwert über die ersten 100 Zukünfte des letzten Jahres, aufgerundet, bewertet mit `phase_turn`.
+Mit `balance_phases = true` dreht gridplan einmal: im ersten Jahr, in dem die Straße mit dem Rest der Maßnahme zu oft
+eine Grenze reißt. In jeder Zukunft nimmt es die Drehung, die die Phasen eines Abgangs am meisten ausgleicht, dann
+die nächste, gemessen am mittleren Bedarf der kalten Tage und an der mittleren Einspeisung des klaren Tages, bis
+keine mehr 5 % der Schieflast des Abgangs nimmt. Die Jahre davor bleiben, wie sie sind, und was später kommt, findet
+die Phasen so vor. Einphasige Anschlüsse behalten die Phase der Netzdatei und zählen in der Bilanz mit. Dann wird
+gerechnet wie bei jeder Maßnahme, an denselben Zukünften. Die Arbeit nennt die gedrehten Anschlüsse: den Mittelwert
+über die ersten 100 Zukünfte, aufgerundet, bewertet mit `phase_turn`.
 
-Angenommen ist, dass der Netzbetreiber beim Drehen die Geräte jedes Hauses kennt, wie Smart Meter es ihm sagen
-werden; in Wirklichkeit wird ein Anschluss einmal gedreht, mit weniger Wissen, also ist das das Meiste, was ein
-einmaliges Drehen leisten kann. Geräte, die die Phase eines Hauses von Moment zu Moment wechseln, erreichen mehr:
-In einer Dissertation an einem Abgang mit 91 Wohnungen hoben fünf davon die mittlere Aufnahmefähigkeit für
-Solaranlagen von 61 % auf 83 % des Vollausbaus (Cleenwerck, arXiv 2612.05641, 2026). Sie sind nicht abgebildet.
+Angenommen ist, dass der Netzbetreiber die Geräte kennt, die jedes Haus dann hat, wie Smart Meter es ihm sagen
+werden. Mit weniger Wissen leistet das Drehen weniger. Geräte, die die Phase eines Hauses von Moment zu Moment
+wechseln, erreichen mehr (Cleenwerck, arXiv 2612.05641, 2026); sie sind nicht abgebildet.
 
-| Die Vorführung | Wie sie ist | Phasen getauscht |
-|---|---|---|
-| Zukünfte, die 2030 reißen | 31 von 500 | 10 von 1.000 |
-| Zukünfte, die 2035 reißen | 151 von 500 | 129 von 1.000 |
-| Zukünfte, die 2040 reißen | 410 von 500 | 608 von 1.000 |
-| Gedrehte Hausanschlüsse | – | 32 |
+| Die Vorführung, von denselben 500 Zukünften | Wie sie ist | Phasen 2035 getauscht | Steuerung nach § 14a |
+|---|---|---|---|
+| Reißen 2030 | 31 | 31 | 23 |
+| Reißen 2035 | 151 | 79 | 122 |
+| Reißen 2040 | 410 | 351 | 336 |
+| Gedrehte Hausanschlüsse | – | 5 | – |
 
-Drehen allein verschiebt das Jahr nicht: 2035 reißen noch 13 % der Zukünfte, die Vorführung lässt 10 % zu. Es
-leistet mehr als die Steuerung nach § 14a (122 von 500 im Jahr 2035) und baut nichts. Füge `[[fix]]` mit
-`balance_phases = true` zu `musterstrasse/study.toml` hinzu und rechne noch einmal.
+Fünf Einsätze halbieren die Zukünfte, die 2035 reißen, aber es sind noch 16 %, und die Vorführung lässt 10 % zu:
+Drehen allein verschiebt das Jahr nicht. Füge `[[fix]]` mit `balance_phases = true` zu
+`musterstrasse/study.toml` hinzu und rechne noch einmal.
 
 ## Die günstigste Maßnahme {#the-cheapest-fix}
 
@@ -186,14 +205,21 @@ braucht dann später mehr, und ein Gebiet zählt diese Maßnahme statt gar keine
 ## Eine Anschlussanfrage {#a-connection-request}
 
 Eine [Anfrage](@/docs/study.de.md#connection-requests) ist ein dreiphasiger Anschluss, der an seinem Knoten zur
-Straße seines Jahres kommt. Zukünfte werden aus ihren Seeds gezogen, Zukunft 7 ist also mit und ohne sie
-dieselbe: Sie passt, wenn keine der ersten 200 Zukünfte mit ihr eine Grenze reißt, die diese Zukunft ohne sie
-hält. Das ist strenger als das Urteil der Straße, das einen Anteil gerissener Zukünfte zulässt, und widerspricht
-ihm nie. Sonst wird das Meiste, was passt, durch achtmaliges Halbieren zwischen nichts und der angefragten Leistung
-gesucht und auf 0,5 kW abgerundet. Eine Last, die zu jeder Zeit ihre volle Leistung zieht, ist die strengste
-Lesart; eine gesteuerte Wärmepumpe oder Ladestelle passt mit mehr. Die Stunden, in denen eine Grenze reißt,
-kommen aus jedem Schritt der sechs Tage der ersten 20 Zukünfte, mit der Anfrage bei voller Leistung und ohne
+Straße seines Jahres kommt, mit einer beschlossenen Maßnahme, die dann in Betrieb ist. Sie wird an den ersten 500
+Zukünften beurteilt, nach derselben Regel wie die Straße: Sie passt, wenn die Straße mit ihr in höchstens so vielen
+davon eine Grenze reißt, wie die Studie zulässt. Eine Straße, die schon ohne sie zu oft reißt, kann einer Last
+nichts versprechen. Eine Anfrage, die daran nichts ändert, etwa eine Solaranlage, wo die Winterabende das Problem
+sind, passt trotzdem: Jede Grenze, die reißt, reißt mit ihr in keiner der 500 Zukünfte weiter, Stelle für Stelle
+und in denselben Momenten.
+
+Das Meiste, was passt, wird durch Halbieren gesucht, in Schritten von 0,5 kW. Für eine Anfrage, die nicht passt,
+wird jede Maßnahme der Studie im Jahr der Anfrage geprüft, eine beschlossene im ersten Jahr ihres Betriebs; die,
+mit denen sie passt, nennt die Antwort mit ihren Kosten. Eine Last, die zu jeder Zeit ihre volle Leistung zieht, ist
+die strengste Lesart; eine gesteuerte Wärmepumpe oder Ladestelle passt mit mehr. Die Stunden, in denen eine Grenze
+reißt, kommen aus jedem Schritt der sechs Tage der ersten 20 Zukünfte, mit der Anfrage bei voller Leistung und ohne
 sie: was sie hinzufügt.
+
+In der Vorführung passen am Knoten 124 im Jahr 2026 34,5 kW, 2030 3,5 kW und ab 2035 nichts mehr.
 
 ## Was es annimmt {#what-it-assumes}
 
@@ -213,6 +239,7 @@ Jeder Bericht nennt alle Annahmen. Diese zählen am meisten:
 | Mit `[earthing]` ist die Straße vieradrig, TN-C-S: ein Neutralleiter in jedem Kabel nach Carsons Gleichungen über Erde von 100 Ω·m, wenn nichts anderes angegeben ist, geerdet am Trafo (fest, wenn nichts anderes angegeben ist) und an jedem Haus, nicht an Kabelverteilern. Spannungen werden gegen ihn bewertet, wie es die EN 50160 tut | IEC 60364-1; Carson 1926 |
 | Ein E-Auto, das auf einen Tarif wartet, beginnt, wenn sein Fenster öffnet; Wärmepumpen folgen ihm nicht | Hein et al. 2026; eigene Annahme von gridplan |
 | Ohne `[feed_in]` speisen Solaranlagen alles ein, was der Haushalt nicht selbst braucht. Mit ihm werden neue Anlagen an ihrem Anschluss begrenzt, dauerhaft oder für die angegebenen Jahre nach ihrem Kommen; Anlagen aus der Netzdatei oder heute schon in einem Haus nicht | § 9 EEG 2027, Begrenzung am Netzverknüpfungspunkt; [angeben](@/docs/study.de.md#feed-in) |
+| Ohne `[peak_shaving]` zählen Solaranlagen mit allem, was sie am klaren Tag erzeugen. Mit ihm zählt jede, auch die von heute, mit höchstens dem angegebenen Anteil ihrer Modulleistung; gibt es dazu eine Begrenzung der Einspeisung, gilt das Kleinere, nicht das Produkt | § 11 Abs. 2 EnWG; VDE FNN, *Spitzenkappung*, 2017; [angeben](@/docs/study.de.md#peak-shaving) |
 | Ohne `[reactive]` beziehen Solaranlagen keine Blindleistung. Mit ihm folgen neue Anlagen Q(U) nach der mittleren Spannung der Außenleiter ihres Anschlusses, solange sie Leistung erzeugen, die eines Anschlusses als ein Wechselrichter, oder cos φ(P) nach dem, was sie nach einer Begrenzung erzeugen | VDE-AR-N 4105:2026-03 §5.7.2.4; [angeben](@/docs/study.de.md#reactive-power) |
 
 Zwei Grenzen der Werte für Wärmepumpen: Die gemessenen nutzen Wasser von 10 bis 12 °C, und eine mit Außenluft
@@ -222,6 +249,4 @@ gib mit `growth.heat_pump.kw` einen größeren Bereich an.
 ## Überall dasselbe Ergebnis {#the-same-result-everywhere}
 
 Dasselbe Netz, dieselbe Studie und dieselbe Version ergeben dasselbe Ergebnis, bis aufs letzte Bit, mit jeder
-Zahl von Threads, auf jedem Prozessor und im Browser. Tests halten es dort: Ein Fingerabdruck der Befunde der
-Vorführung ist festgeschrieben und wird auf Linux und macOS geprüft, und das Modul im Browser muss bei allen
-7.500 Bewertungen der Vorführung mit dem Programm übereinstimmen.
+Zahl von Threads, auf jedem Prozessor und im Browser. [Tests](@/docs/checks.de.md#the-calculation) halten es dort.

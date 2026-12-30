@@ -10,7 +10,7 @@ import {
 import { Icon } from "./design/Icon";
 import { Button, FIELD, Heading, Note, Problems, Section, Small, Sub } from "./parts";
 import type { Editing } from "./study";
-import { named, percent, type Street, streets } from "./words";
+import { named, type Street, stated, streets } from "./words";
 
 /** The study: its figures as fields, and its text as the file holds it. */
 export function StudyForm({ street, editing }: { street: Street; editing: Editing }) {
@@ -232,7 +232,7 @@ function Figures({ of: { accept, growth } }: { of: Shown }) {
     <ul className="mt-4 grid list-disc gap-2 pl-5">
       {DEVICES.map(([device, name]) => {
         const own = growth[device];
-        const shares = Object.entries(own?.share ?? {}).map(([year, share]) => `${year} ${percent(share)}`);
+        const shares = Object.entries(own?.share ?? {}).map(([year, share]) => `${year} ${stated(share)}`);
         return (
           <li key={device}>
             {name}: {shares.join(", ")} der Haushalte
@@ -242,7 +242,7 @@ function Figures({ of: { accept, growth } }: { of: Shown }) {
           </li>
         );
       })}
-      <li>Eine Grenze reißen dürfen {percent(accept)} der Zukünfte</li>
+      <li>Eine Grenze reißen dürfen {stated(accept)} der Zukünfte</li>
     </ul>
   );
 }

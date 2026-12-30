@@ -51,6 +51,13 @@ const idle = decision("Trafo zwei Größen", 2030, "Aus Versehen");
 writeFileSync(`${folder}idle.toml`, `${whole.split("[[fix]]")[0].replace(/years = .*/, "years = [2026, 2035]")}[[fix]]\nname = "Trafo zwei Größen"\ntransformer_steps = 2\n\n[[fix]]\nname = "Zweites Kabel"\nsecond_cable = 0.65\n${idle}`);
 gridplan("report", "idle.toml");
 
+// Phases turned once in the first year that breaks, peak shaving, and two connection requests.
+const asked = (name, kw, year) => `\n[[request]]\nname = "${name}"\nnode = 124\n${kw}kind = "load"\nyear = ${year}\n`;
+writeFileSync(`${folder}asked.toml`, `${whole.split("[[fix]]")[0].replace(/years = .*/, "years = [2026, 2035]")}[peak_shaving]\nsolar = 0.7\nsource = "VDE FNN"\ndate = "2017-02"\n
+[[fix]]\nname = "Phasen tauschen"\nbalance_phases = true\n\n[[fix]]\nname = "Kabel und Trafo"\nsecond_cable = 0.65\ntransformer_steps = 1\n${asked("Ladepunkt", "kw = 40\n", 2035)}${asked("Reserve", "", 2026)}`);
+writeFileSync(`${folder}asked.json`, gridplan("run", "asked.toml", "--json"));
+gridplan("report", "asked.toml");
+
 // An area: the demonstration in shorter and longer, smaller and larger, one refused, one
 // whose names try to be markup or a formula.
 const area = `${folder}Musterstadt/`;

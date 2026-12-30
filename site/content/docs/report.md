@@ -3,6 +3,7 @@ title = "The report"
 description = "How to read the report, change an assumption in it, and send it on without giving the grid away."
 weight = 5
 [extra]
+search = "Read and share a grid planning report"
 group = "Use"
 +++
 
@@ -57,7 +58,8 @@ grid does not say how long every line is, it is the resistance of the cable inst
 
 The last part lists what looked odd in the grid, every figure of the study and every assumption of the
 model with its source, the seed and the versions. A cost shows how it comes about: metres times rate, and the
-transformer. *Alle Zahlen* holds every count by fix and year.
+transformer. *Zum Nachrechnen* gives the [peaks and their simultaneity](@/docs/model.md#peaks-and-simultaneity) and the
+fixed loads, *Alle Zahlen* every count by fix and year.
 
 ## Sending it on
 

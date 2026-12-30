@@ -1,6 +1,6 @@
 // The figures of a study that a form can change, read from its text and written back into it.
 // Everything else in the text, comments included, stays as it is.
-import type { Decision } from "./words";
+import type { Decision, Offer } from "./words";
 
 export const DEVICES = [
   ["heat_pump", "Wärmepumpen"],
@@ -24,7 +24,8 @@ function part(text: string, device: Device): [from: number, to: number] | undefi
 
 const field = (name: string, value: string) => new RegExp(`^(${name}[ \\t]*=[ \\t]*)(${value})`, "m");
 const SHARES = field("share", "\\{[^}\\n#]*\\}");
-const ACCEPT = field("accept", "[0-9.]+");
+// A number written another way, such as 1e-1, is left to the text.
+const ACCEPT = field("accept", "[0-9.]+(?![0-9.eE_+-])");
 const text = (name: string) => field(name, '"[^"\\\\\\n]*"');
 
 /** The figures, or nothing if the text writes them in a way the form cannot change. */
@@ -69,31 +70,21 @@ export function writeGrowth(study: string, device: Device, { shares, source, dat
 }
 
 const HEAD = /^\[decision\][ \t]*(?:#[^\n]*)?$/m;
-const PAIR = /^[a-z]+[ \t]*=[ \t]*(?:"(?:[^"\\\n]|\\[^\n])*"|\d+)[ \t]*(?:#.*)?$/;
+const PAIR = /^[a-z]+[ \t]*=[ \t]*(?:"(?:[^"\\\n]|\\[^\n])*"|[\d.]+)[ \t]*(?:#.*)?$/;
 
-/**
- * The text with this decision in place of the one it has, or without any; everything else stays.
- * Nothing if the text writes `stands`, the decision it has, in a way that cannot be replaced.
- */
-export function writeDecision(study: string, stands: boolean, decision?: Decision): string | undefined {
-  // What a person typed becomes one line of a text in quotes; JSON writes it as TOML does.
-  const quoted = (value: string) => JSON.stringify(value.replace(/\p{Cc}+/gu, " ").trim());
-  const own =
-    decision &&
-    [
-      "[decision]",
-      `fix = ${quoted(decision.fix)}`,
-      `year = ${decision.year}`,
-      `reason = ${quoted(decision.reason)}`,
-      `by = ${quoted(decision.by)}`,
-      `date = ${quoted(decision.date)}`,
-    ].join("\n");
-  const head = HEAD.exec(study);
-  if (!head) {
-    if (stands) return undefined;
-    return own ? `${study.trimEnd()}\n\n${own}\n` : study;
-  }
-  // The part ends with its last pair; a comment below it belongs to what follows.
+// What a person typed becomes one line of a text in quotes; JSON writes it as TOML does.
+const quoted = (value: string) => JSON.stringify(value.replace(/\p{Cc}+/gu, " ").trim());
+
+/** Works on lines that end as on Unix and gives them back their own ends. */
+function lines(study: string, edit: (study: string) => string | undefined): string | undefined {
+  const windows = study.includes("\r\n");
+  const text = edit(windows ? study.replaceAll("\r\n", "\n") : study);
+  return windows ? text?.replaceAll("\n", "\r\n") : text;
+}
+
+/** Where a part with this head ends: after its last pair, for a comment below belongs to what follows.
+ * Nothing if it holds a line that cannot be replaced. */
+function ending(study: string, head: RegExpExecArray): number | undefined {
   let end = head.index + head[0].length;
   let at = end;
   for (const line of study.slice(end).split("\n").slice(1)) {
@@ -104,8 +95,65 @@ export function writeDecision(study: string, stands: boolean, decision?: Decisio
     if (!PAIR.test(line)) return undefined;
     end = at;
   }
-  const [before, after] = [study.slice(0, head.index), study.slice(end)];
-  return own ? before + own + after : `${before.trimEnd()}\n${after.replace(/^\n/, "")}`;
+  return end;
+}
+
+/**
+ * The text with this decision in place of the one it has, or without any; everything else stays.
+ * Nothing if the text writes it in a way that cannot be replaced, or if it has a decision and none
+ * `stands`: somebody else was faster, and theirs is not overwritten.
+ */
+export function writeDecision(study: string, stands: boolean, decision?: Decision): string | undefined {
+  const own =
+    decision &&
+    [
+      "[decision]",
+      `fix = ${quoted(decision.fix)}`,
+      `year = ${decision.year}`,
+      `reason = ${quoted(decision.reason)}`,
+      `by = ${quoted(decision.by)}`,
+      `date = ${quoted(decision.date)}`,
+    ].join("\n");
+  return lines(study, (study) => {
+    const head = HEAD.exec(study);
+    if ((head !== null) !== stands) return undefined;
+    if (!head) return own ? `${study.trimEnd()}\n\n${own}\n` : study;
+    const end = ending(study, head);
+    if (end === undefined) return undefined;
+    const [before, after] = [study.slice(0, head.index), study.slice(end)];
+    return own ? before + own + after : `${before.trimEnd()}\n${after.replace(/^\n/, "")}`;
+  });
+}
+
+export type Request = Offer["request"];
+
+/**
+ * The text with this connection request at its end, or without the one of this name. Nothing if the
+ * text does not write that one as a part of its own.
+ */
+export function writeRequest(study: string, name: string, request?: Request): string | undefined {
+  return lines(study, (study) => {
+    if (request) {
+      const { node, kw, kind, year } = request;
+      const pairs = [
+        "[[request]]",
+        `name = ${quoted(name)}`,
+        `node = ${node}`,
+        ...(kw === undefined ? [] : [`kw = ${kw}`]),
+        `kind = "${kind}"`,
+        `year = ${year}`,
+      ];
+      return `${study.trimEnd()}\n\n${pairs.join("\n")}\n`;
+    }
+    for (const head of study.matchAll(/^\[\[request\]\][ \t]*(?:#[^\n]*)?$/gm)) {
+      const end = ending(study, head);
+      if (end === undefined) continue;
+      const own = study.slice(head.index, end).split("\n");
+      if (!own.some((line) => /^name[ \t]*=/.test(line) && line.includes(quoted(name)))) continue;
+      return `${study.slice(0, head.index).trimEnd()}\n${study.slice(end).replace(/^\n/, "")}`;
+    }
+    return undefined;
+  });
 }
 
 export const writeAccept = (study: string, accept: number) =>

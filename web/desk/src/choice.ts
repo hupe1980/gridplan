@@ -4,6 +4,8 @@ export type Choice = {
   find: string;
   year?: number;
   unsolved: boolean;
+  /** Streets whose decision is not enough. */
+  short?: boolean;
   /** Streets with a decision, or those that break without one. */
   decided?: boolean;
   /** The last year of a period in which something is built; 0 for the one after the last year. */
@@ -24,16 +26,18 @@ export function readChoice(search: string): Choice {
     build: year("build"),
     decided: decided === "true" ? true : decided === "false" ? false : undefined,
     unsolved: query.get("unsolved") === "true",
+    short: query.get("short") === "true" || undefined,
     from: Math.max(0, Math.trunc(Number(query.get("from"))) || 0),
   };
 }
 
 /** The query of a choice, such as `?year=2030`, or nothing for all streets. */
-export function query({ find, year, unsolved, decided, build, from }: Choice): string {
+export function query({ find, year, unsolved, short, decided, build, from }: Choice): string {
   const query = new URLSearchParams();
   if (find.trim()) query.set("find", find.trim());
   if (year !== undefined) query.set("year", String(year));
   if (unsolved) query.set("unsolved", "true");
+  if (short) query.set("short", "true");
   if (decided !== undefined) query.set("decided", String(decided));
   if (build !== undefined) query.set("build", String(build));
   if (from) query.set("from", String(from));
@@ -41,10 +45,11 @@ export function query({ find, year, unsolved, decided, build, from }: Choice): s
 }
 
 /** The state a choice asks for, as one of the buttons above the list. */
-export type State = "any" | "undecided" | "decided" | "unsolved" | "holding";
-export function stateOf({ year, unsolved, decided }: Choice): State {
+export type State = "any" | "undecided" | "decided" | "short" | "unsolved" | "holding";
+export function stateOf({ year, unsolved, short, decided }: Choice): State {
   if (year === 0) return "holding";
   if (unsolved) return "unsolved";
+  if (short) return "short";
   return decided === undefined ? "any" : decided ? "decided" : "undecided";
 }
 
@@ -52,6 +57,7 @@ export function stateOf({ year, unsolved, decided }: Choice): State {
 export const withState = ({ find, year, build }: Choice, state: State): Choice => ({
   find,
   unsolved: state === "unsolved",
+  short: state === "short" || undefined,
   decided: state === "decided" ? true : state === "undecided" ? false : undefined,
   year: state === "holding" ? 0 : year || undefined,
   build: state === "holding" ? undefined : build,

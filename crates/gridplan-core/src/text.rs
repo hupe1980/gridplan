@@ -2,9 +2,9 @@
 
 use crate::area::Plan;
 use crate::judge::{Finding, Limit, Measured, Reading, Season};
-use crate::problem::printable;
+use crate::problem::{Text, printable};
 use crate::verdict::{FirstBreak, State, Verdict};
-use crate::{Device, Fixed, Hint, Outcome, Street};
+use crate::{Device, Fixed, Group, Hint, Lasting, Offer, Outcome, Peak, RequestKind, Street};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
@@ -14,6 +14,7 @@ pub fn answer(outcome: &Outcome) -> String {
     let futures = years.first().map_or(0, |y| y.futures);
     let accept = outcome.study.accept * 100.0;
     let mut text = headline(&outcome.verdict);
+    let _ = write!(text, "\n{}", outcome.verdict.said.en);
     if let Some(first) = first_break {
         let count = years.iter().find(|y| y.year == first.year).map_or(0, |y| y.broken);
         let _ = write!(
@@ -23,21 +24,7 @@ pub fn answer(outcome: &Outcome) -> String {
         );
         let _ = write!(text, "\nFirst: {}.", describe(first, outcome));
         if let Some(lasting) = outcome.lasting.as_ref().filter(|l| l.year == first.year) {
-            let [middle, most] = lasting.longest.map(span);
-            let pass = match lasting.en50160 {
-                n if n == lasting.futures => format!("all {n} pass"),
-                0 => "none passes".into(),
-                n => format!("{n} pass"),
-            };
-            // EN 50160 judges voltage only: under an overload it says how the voltage fares.
-            let voltage = matches!(first.limit, Limit::LowVoltage | Limit::HighVoltage);
-            let test = if voltage { "" } else { " (it judges the voltage only)" };
-            let [low, high] = lasting.passing.map(|share| share * 100.0);
-            let _ = write!(
-                text,
-                "\nHow long: {middle} at a time in the middle of {} broken futures, {most} at most, at every step; {pass} EN 50160's weekly test{test}, so {low:.0} to {high:.0} % of all broken futures would.",
-                lasting.futures
-            );
+            let _ = write!(text, "\n{}", lasting.said.en);
         }
     }
     text.push('\n');
@@ -58,6 +45,7 @@ pub fn answer(outcome: &Outcome) -> String {
     text.push_str(&decided(outcome));
     text.push_str(&requests(outcome));
     let _ = write!(text, "\n\n{} homes, {futures} futures, seed {}.", outcome.homes, outcome.study.seed);
+    text.push_str(&sums(outcome));
     text.push_str(&stated(outcome));
     if outcome.roofs > 0 {
         let _ = write!(text, "\n{} generators of the grid are read as solar systems.", outcome.roofs);
@@ -67,6 +55,81 @@ pub fn answer(outcome: &Outcome) -> String {
         let _ = write!(text, "\nNot judged, because the grid gives no rating: lines {lines}.");
     }
     text.push_str(&hints(&outcome.hints));
+    text
+}
+
+/// How long a limit stays broken, in a sentence.
+pub(crate) fn lasting(lasting: &Lasting, limit: Limit) -> Text {
+    let Lasting { futures, en50160, passing, longest: [middle, most], .. } = lasting;
+    // EN 50160 judges voltage only: under an overload it says how the voltage fares.
+    let voltage = matches!(limit, Limit::LowVoltage | Limit::HighVoltage);
+    let [low, high] = passing.map(|share| format!("{:.0}", share * 100.0));
+    let (pass, which) = match *en50160 {
+        n if n == *futures => (format!("all {n} pass"), format!("allen {n}")),
+        0 => ("none passes".into(), "keiner".into()),
+        n => (format!("{n} pass"), format!("{n} von ihnen")),
+    };
+    let only = if voltage { "" } else { " (it judges the voltage only)" };
+    let test = if voltage {
+        format!("Die Spannung besteht in {which} die Wochenprüfung der EN 50160.")
+    } else {
+        format!("Die EN 50160 prüft nur die Spannung: Sie besteht in {which} die Wochenprüfung.")
+    };
+    Text::new(
+        format!(
+            "How long: {} at a time in the middle of {futures} broken futures, {} at most, at every step; {pass} EN 50160's weekly test{only}, so {low} to {high} % of all broken futures would.",
+            span(*middle),
+            span(*most)
+        ),
+        format!(
+            "Am Stück reißt eine Grenze typisch {}, höchstens {}: {futures} gerissene Zukünfte, jeder Zehn-Minuten-Schritt durchgerechnet. {test} Unter allen gerissenen Zukünften wären es {low} bis {high} %.",
+            dauer(*middle),
+            dauer(*most)
+        ),
+    )
+}
+
+/// A time in minutes in German: "40 Minuten", "2 Stunden", "2 Std. 10 Min.".
+fn dauer(minutes: u32) -> String {
+    match (minutes / 60, minutes % 60) {
+        (0, m) => format!("{m} Minuten"),
+        (1, 0) => "1 Stunde".into(),
+        (h, 0) => format!("{h} Stunden"),
+        (h, m) => format!("{h} Std. {m} Min."),
+    }
+}
+
+/// What stands behind the counts: the peaks of the year that breaks first, otherwise of the last,
+/// and the loads that never change.
+fn sums(outcome: &Outcome) -> String {
+    let last = outcome.verdict.years.last().map(|y| y.year);
+    let year = outcome.verdict.first_break.as_ref().map(|first| first.year).or(last);
+    let mut text = String::new();
+    let peaks: Vec<String> = (outcome.peaks.iter())
+        .filter(|p| Some(p.year) == year && p.count > 0)
+        .map(|Peak { group, count, kw, simultaneity, .. }| {
+            let what = match group {
+                Group::Household => "homes without devices",
+                Group::HeatPump => "heat pumps",
+                Group::Car => "cars",
+                Group::All => "homes with all devices",
+            };
+            let factor = simultaneity.map_or(String::new(), |g| format!(", simultaneity {g:.2}"));
+            format!("\n  {count:>4} {what:<22} {kw:>6.0} kW{factor}")
+        })
+        .collect();
+    if let Some(year) = year.filter(|_| !peaks.is_empty()) {
+        let _ = write!(
+            text,
+            "\nHighest ten minutes of the cold days in {year}, middle of 100 futures:{}",
+            peaks.concat()
+        );
+    }
+    if !outcome.fixed.is_empty() {
+        let kw: f64 = outcome.fixed.iter().map(|f| f.kw).sum();
+        let ids: Vec<_> = outcome.fixed.iter().map(|f| f.id).collect();
+        let _ = write!(text, "\nFixed at every moment: {kw:.1} kW in all, numbers {}.", numbers(&ids));
+    }
     text
 }
 
@@ -127,6 +190,15 @@ fn stated(outcome: &Outcome) -> String {
             )),
             printable(&feed_in.source),
             printable(&feed_in.date)
+        );
+    }
+    if let Some(shaving) = &outcome.study.peak_shaving {
+        let _ = write!(
+            text,
+            "\nPeak shaving: solar systems count with at most {:.0} % of their module power: {}, {}.",
+            shaving.solar * 100.0,
+            printable(&shaving.source),
+            printable(&shaving.date)
         );
     }
     if let Some(reactive) = &outcome.study.reactive {
@@ -202,7 +274,9 @@ fn comparison(outcome: &Outcome) -> String {
         let cable = built(fixed);
         let missing = fixed.missing.as_ref().map_or(String::new(), |text| format!("; {}", text.en));
         let next = match &fixed.verdict.first_break {
-            Some(first) => format!("then {}", what(first, is_transformer(first, outcome), &outcome.names)),
+            Some(first) => {
+                format!("{}: {}", first.year, what(first, is_transformer(first, outcome), &outcome.names))
+            }
             None => "holds in every year examined".into(),
         };
         let bridge = if fixed.is_bridge() { "; a bridge, the duty to reinforce stays" } else { "" };
@@ -263,53 +337,23 @@ fn built(Fixed { fix, work, .. }: &Fixed) -> String {
     text
 }
 
-/// The answers to connection requests, one line each.
+/// The answers to connection requests.
 fn requests(outcome: &Outcome) -> String {
-    let mut text = String::new();
-    for offer in &outcome.offers {
-        let r = &offer.request;
+    let mut text = String::from(if outcome.offers.is_empty() { "" } else { "\n\nConnection requests:" });
+    for Offer { request: r, said, .. } in &outcome.offers {
         let what = match r.kind {
-            crate::RequestKind::Load => "load",
-            crate::RequestKind::Solar => "solar",
+            RequestKind::Load => "load",
+            RequestKind::Solar => "solar",
         };
+        let kw = r.kw.map_or("how much".into(), |kw| format!("{kw} kW"));
         let _ = write!(
             text,
-            "\nRequest \"{}\", {} kW {what} at node {} from {}: ",
+            "\n  {}, {kw} {what} at node {} from {}: {}",
             printable(&r.name),
-            r.kw,
             r.node,
-            r.year
+            r.year,
+            said.en
         );
-        let hours = |minutes: u32| f64::from(minutes) / 60.0;
-        if offer.fits {
-            text.push_str("fits.");
-        } else {
-            let most = offer.most_kw.unwrap_or(0.0);
-            if most > 0.0 {
-                let _ = write!(text, "does not fit; at most {most} kW does.");
-            } else {
-                text.push_str("does not fit; no static power does.");
-            }
-            if let Some([middle, longest]) = offer.minutes {
-                let _ = write!(
-                    text,
-                    " At full power it adds {:.1} h of the six days examined in which a limit breaks in the middle of {} futures, {:.1} h at most: what a flexible connection would limit.",
-                    hours(middle),
-                    offer.futures,
-                    hours(longest)
-                );
-            }
-        }
-        if offer.already > 0 {
-            let _ = write!(
-                text,
-                " {} of {} futures break a limit in {} without it already; that is not counted against it.",
-                offer.already, offer.examined, r.year
-            );
-        }
-    }
-    if !text.is_empty() {
-        text.push('\n');
     }
     text
 }

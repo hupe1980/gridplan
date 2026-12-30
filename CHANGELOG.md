@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.6.0] - 2026-12-30
+
+Connection requests are held to the risk the street itself may take and answered with the fix that makes them fit.
+Phases are turned once instead of every year. The demonstration keeps every verdict of 0.5.1.
+
+### Changed results
+
+- A connection request fits if the street with it breaks a limit in no more of the first 500 futures than the study
+  accepts. A single new broken future no longer refuses it, and a street that already breaks takes no more load.
+- `balance_phases` turns connections once, in the first year that breaks, and as few as it takes.
+- The range beside a count holds at 95 % over all four looks and leaves out the accepted share exactly where the
+  verdict is settled.
+- "In 9 of 10 futures" is rounded to the nearest tenth, and says 10 of 10 only if all break.
+- Second cables are counted in whole metres, so costs can be checked by hand.
+- gridflow 0.23 reads the star-point earthing of transformers from pandapower's file; an imported grid may answer
+  differently.
+
+### Added
+
+- `[peak_shaving]`: solar systems count with at most this share of their module power (§ 11 (2) EnWG).
+- A `[[request]]` without `kw` asks how much fits. Requests name the fixes with which they fit, from when and at what cost.
+- The highest ten minutes of households, heat pumps and cars with their simultaneity, and the fixed loads in kW.
+- `area.csv` has the share of broken futures for every year.
+- The desk asks and takes back connection requests, shows how long a limit breaks and what looks odd in a grid, names
+  the street to decide next, and finds decisions that are not enough (`short=true`).
+
+### Fixed
+
+- A decision or study somebody else saved a moment ago is not overwritten, and typed text outlives a file that is gone
+  for a moment.
+- A saved study keeps its permissions and link and is on the disk before the service says so. An event that could not
+  be written is written at the next look.
+- A calculation that breaks off refuses its street instead of ending all work.
+- Sums in *Was muss gebaut werden?* name the transformers and metres whose cost is unknown.
+- *Was wäre, wenn* compares shares, and *Die schlechteste* explains the limit the answer names.
+- Stated shares keep a decimal: 7.5 % is not shown as 8 %.
+
+### Faster
+
+- Futures are shared out over all cores: about four times faster on many cores.
+
+### API
+
+- `Offer`: `already` is gone; new are `broken`, `settled`, `until`, `counted`, `ways` and `said`.
+- New: `Outcome.peaks` and `.fixed`, `Verdict.said`, `Lasting.said`, `Fixed.rules`, `Plan.idle`, `peak_shaving`.
+- `Street::with_cables` is `Street::with_fix` and takes `Rules`. `verdict::range` takes the error of each side.
+- `Journal::each` replaces `Journal::all`; `files::save` stands beside `files::write`.
+
 ## [0.5.1] - 2026-12-22
 
 ### Changed

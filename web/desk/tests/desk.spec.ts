@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Page } from "@playwright/test";
+import { readAssumptions, writeDecision, writeRequest } from "../src/assumptions";
 
 const program = (name: string) => new URL(`../../../target/release/${name}`, import.meta.url).pathname;
 
@@ -174,7 +175,7 @@ test("a figure is changed in the form and nothing else in the file", async ({ pa
   expect(changed.join()).toContain("2045 = 0.4");
 });
 
-test("a decision is written, shown everywhere, changed and taken back", async ({ page, desk }) => {
+test("a decision is written, shown everywhere, changed and taken back @alone", async ({ page, desk }) => {
   const file = join(desk.at, "study.toml");
   const text = readFileSync(file, "utf8");
   await answered(page, desk);
@@ -208,6 +209,7 @@ test("a decision is written, shown everywhere, changed and taken back", async ({
 
   // The area knows it, and its period leads to it.
   await page.goto(desk.url);
+  await expect(page.getByText("Als Nächstes zu entscheiden")).toBeVisible();
   await expect(page.locator("#build tbody th")).toHaveText(["bis 2026", "2027 bis 2045", "nach 2045"]);
   await page.getByRole("button", { name: "nach 2045", exact: true }).click();
   await expect(page).toHaveURL(`${desk.url}/streets?build=0`);
@@ -227,6 +229,29 @@ test("a decision is written, shown everywhere, changed and taken back", async ({
   await page.getByRole("button", { name: "Zurücknehmen" }).click();
   await expect(page.getByRole("button", { name: "Maßnahme beschließen" })).toBeVisible();
   expect(readFileSync(file, "utf8").trimEnd()).toBe(text.trimEnd());
+});
+
+test("a decision that comes too late or ends too early is found", async ({ page, desk }) => {
+  const file = join(desk.at, "study.toml");
+  writeFileSync(
+    file,
+    `${readFileSync(file, "utf8")}\n[decision]\nfix = "Kabel und Trafo"\nyear = 2046\nreason = "Nötig"\nby = "Netzplanung"\ndate = "2026-12"\n`,
+  );
+  await answered(page, desk);
+  await page.getByRole("button", { name: "Beschluss reicht nicht · 1" }).click();
+  await expect(page).toHaveURL(/\?short=true$/);
+  await expect(page.locator("#order tbody tr")).toHaveCount(1);
+});
+
+test("a street says how long a limit breaks, and what to do without its grid file", async ({
+  page,
+  desk,
+}) => {
+  await page.goto(`${desk.url}/street/study.toml`);
+  await expect(page.getByText("Am Stück reißt eine Grenze typisch")).toBeVisible();
+  writeFileSync(join(desk.at, "gone.toml"), 'name = "Weg"\ngrid = "gone.json"\nlike = "study.toml"\n');
+  await page.goto(`${desk.url}/street/gone.toml`);
+  await expect(page.getByText("Es liegt an der Netzdatei")).toBeVisible({ timeout: 30_000 });
 });
 
 test("open streets are worked through one after the other", async ({ page, desk }) => {
@@ -384,6 +409,12 @@ test("the assumptions say what every answer rests on, and lead to where they are
   await expect(page.locator(".assumed")).toContainText("Solaranlagen beziehen keine Blindleistung.");
   await expect(page.locator(".assumed")).toContainText("Spannung 90 % bis 110 % der Nennspannung");
   await expect(page.getByRole("region", { name: "Nicht mit denselben Annahmen" })).toContainText("trap");
+  // Nobody follows: a change would reach one street only, and the page says so.
+  await expect(page.getByRole("region", { name: "Jede Studie steht für sich" })).toBeVisible();
+  writeFileSync(
+    join(desk.at, "side.toml"),
+    'name = "Seitenweg"\ngrid = "street.json"\nlike = "study.toml"\n',
+  );
   await page.getByRole("region", { name: "Studien, denen andere folgen" }).getByRole("link").first().click();
   await expect(page.locator(".crumb")).toBeVisible();
 });
@@ -472,9 +503,73 @@ test("a street answers its connection requests", async ({ page, desk }) => {
   await page.goto(`${desk.url}/street/study.toml`);
   const offers = page.locator("#requests li");
   await expect(offers).toHaveCount(2);
-  await expect(offers.nth(0)).toContainText("Passt.");
-  await expect(offers.nth(1)).toContainText(/Passt nicht; höchstens [\d,]+ kW passen\./);
-  await expect(offers.nth(1)).toContainText("flexibler Anschluss");
+  await expect(offers.nth(0)).toContainText("Sie passt.");
+  await expect(offers.nth(1)).toContainText(/Sie passt nicht; höchstens [\d,]+ kW passen\./);
+  await expect(offers.nth(1)).toContainText("flexibler Netzanschluss");
+
+  // Asked here, answered here, and taken back without a trace in the file.
+  const file = join(desk.at, "study.toml");
+  const text = readFileSync(file, "utf8");
+  await page.getByRole("button", { name: "Anfrage prüfen" }).click();
+  await expect(page.getByLabel("Wie heißt die Anfrage?")).toBeFocused();
+  await page.getByLabel("Wie heißt die Anfrage?").fill('Haus "12"');
+  await page.getByLabel("Knoten im Netz").fill("999");
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+  await page.getByRole("button", { name: "Rechnen", exact: true }).click();
+  await expect(page.locator("#requests").getByRole("alert")).toContainText("Nichts wurde gespeichert.");
+  expect(readFileSync(file, "utf8")).toBe(text);
+  await page.getByLabel("Knoten im Netz").fill("124");
+  await page.getByRole("button", { name: "Rechnen", exact: true }).click();
+  await expect(offers).toHaveCount(3, { timeout: 20_000 });
+  await expect(offers.nth(2)).toContainText(
+    /Haus "12": Wie viel Last an Knoten 124.*Bis zu [\d,]+ kW passen/,
+  );
+  await page.getByRole("button", { name: 'Anfrage Haus "12" entfernen' }).click();
+  await expect(offers).toHaveCount(2, { timeout: 20_000 });
+  expect(readFileSync(file, "utf8").trimEnd()).toBe(text.trimEnd());
+});
+
+test("what was typed outlives a file that is gone for a moment", async ({ page, desk }) => {
+  const file = join(desk.at, "study.toml");
+  await answered(page, desk);
+  await page.goto(`${desk.url}/street/study.toml`);
+  await page.getByText("Studie als Text").click();
+  const study = page.getByLabel("Studiendatei");
+  const text = await study.inputValue();
+  await study.fill(`${text}\n# mine`);
+  rmSync(file);
+  await expect(page.locator(".note").first()).toContainText("Diese Straße gibt es hier nicht.", {
+    timeout: 15_000,
+  });
+  writeFileSync(file, text);
+  await expect(page.locator(".note").filter({ hasText: "gibt es hier nicht" })).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  await expect(study).toHaveValue(/# mine$/);
+});
+
+test("a page of the list that went away leads to the last one", async ({ page, desk }) => {
+  await answered(page, desk);
+  await page.goto(`${desk.url}/streets?from=100`);
+  await expect(page.locator("#order tbody tr")).toHaveCount(2);
+  await expect(page).toHaveURL(`${desk.url}/streets`);
+});
+
+test("a study's text is changed where it stands, and a decision nobody has seen is left alone", () => {
+  const study = 'accept = 0.1\r\n\r\n[decision]\r\nfix = "A"\r\nyear = 2030\r\n\r\n# below\r\n';
+  const next = { fix: "B", year: 2031, reason: "r", by: "b", date: "2026-12" };
+  expect(writeDecision(study, false, next)).toBeUndefined();
+  const changed = writeDecision(study, true, next) ?? "";
+  expect(changed).toContain('[decision]\r\nfix = "B"\r\nyear = 2031\r\n');
+  expect(changed.replaceAll("\r\n", "")).not.toMatch(/[\r\n]/);
+  expect(writeDecision(study, true)).toBe("accept = 0.1\r\n\r\n# below\r\n");
+  expect(readAssumptions(study.replace("0.1", "1e-1"))).toBeUndefined();
+  const asked =
+    writeRequest("grid = 1\n", "X", { name: "X", node: 1, kw: 7.5, kind: "load", year: 2030 }) ?? "";
+  expect(asked).toContain("kw = 7.5\n");
+  expect(writeRequest(asked, "X")?.trimEnd()).toBe("grid = 1");
+  expect(writeRequest(asked, "Y")).toBeUndefined();
 });
 
 test("what is not there says so, and a study put in later appears", async ({ page, desk }) => {

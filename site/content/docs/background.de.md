@@ -3,6 +3,7 @@ title = "Hintergrund"
 description = "Warum eine Straße reißt: Spannung, Auslastung, Phasen und Neutralleiter, Gleichzeitigkeit, § 14a EnWG, § 9 EEG und VDE-AR-N 4105. Mit Glossar Deutsch–Englisch."
 weight = 8
 [extra]
+search = "Warum Niederspannungsnetze reißen: Spannung, § 14a"
 group = "Understand"
 +++
 
@@ -61,8 +62,8 @@ Steuern deshalb eine Brücke: Der Vergleich zeigt, wie viele Jahre sie bringt.
 
 ## § 9 EEG {#ss-9-eeg}
 
-§ 9 EEG 2027, vom Bundestag am 10. Dezember 2026 beschlossen, begrenzt, was eine neue Solaranlage auf dem Dach
-ins Netz speist, auf 50 % ihrer Nennleistung: unter 20 kW nur, bis ihr Smart Meter eingebaut ist und der
+§ 9 EEG 2027 (BGBl. 2026 I Nr. 426) begrenzt, was eine neue Solaranlage auf dem Dach ins Netz speist, auf 50 %
+ihrer Nennleistung: unter 20 kW nur ohne Direktvermarktung und bis ihr Smart Meter eingebaut ist und der
 Steuerungstest des Netzbetreibers bestanden ist, von 20 bis unter 100 kW dauerhaft. Über 7 kW ist ein Smart
 Meter Pflicht (§ 29 MsbG). Eine Grenze senkt den Spannungsanstieg am Mittag; für den kalten Abend tut sie
 nichts.
@@ -70,6 +71,13 @@ nichts.
 gridplan begrenzt nur, was eine Studie unter `[feed_in]` angibt: `solar` ist der Anteil der Nennleistung, das
 optionale `years`, wie lange eine neue Anlage nach ihrer Ankunft begrenzt bleibt. Anlagen, die es heute schon
 gibt, werden nicht begrenzt. [Einspeisung](@/docs/study.de.md#feed-in)
+
+## § 11 Abs. 2 EnWG {#ss-11-2-enwg}
+
+Ab dem 1. Januar 2027 muss jeder Netzbetreiber mit Spitzenkappung planen: Er lässt bis zu 3 % der Jahresenergie jeder
+Windanlage an Land und jeder Solaranlage weg, damit kein Netz für die wenigen Stunden ganz oben gebaut wird (BGBl.
+2026 I Nr. 425). Für Solaranlagen nennt der VDE FNN 70 % der Modulleistung als Planungsgröße.
+gridplan nimmt sie, wenn eine Studie sie angibt. [Spitzenkappung](@/docs/study.de.md#peak-shaving)
 
 ## VDE-AR-N 4105 {#vde-ar-n-4105}
 
@@ -85,9 +93,7 @@ Verluste kostet, aber den Anstieg am Mittag stärker senkt. [Blindleistung](@/do
 Jede Wallbox wird dem Netzbetreiber gemeldet, bevor sie läuft; über 12 kVA je Anlage braucht sie seine
 Zustimmung, und er antwortet innerhalb von zwei Monaten nach der Meldung, bei einer Ablehnung mit Gründen
 ([§ 19 NAV](https://www.gesetze-im-internet.de/nav/__19.html)). Ob die Straße sie trägt, ist die Frage, die
-gridplan zum Teil beantwortet: Trag das Auto des Hauses unter `[homes.known]` als schon vorhanden ein, und die
-Antwort sagt, was es ändert. Es lädt mit der Leistung, die die Studie Autos gibt, nicht mit der Nennleistung
-der Wallbox.
+gridplan beantwortet: Gib sie als [Anschlussanfrage](@/docs/study.de.md#connection-requests) an.
 
 ## § 14d EnWG {#ss-14d-enwg}
 

@@ -57,9 +57,37 @@ fn the_first_street_to_break_leads_and_its_costs_count_in_that_year() {
     assert!(area::text(&area).contains("1 could not be, see below"));
     assert!(area::text(&area).contains("gone.toml: file: not found"));
     let table = area::table(&area);
-    assert!(table.ends_with(";\"file: not found\"\n"), "{table}");
+    assert!(table.ends_with(";\"file: not found\";;;;;\n"), "{table}");
+    assert!(table.starts_with(&format!("{};broken % 2026;", area::TABLE_HEAD)), "{table}");
     let columns = |line: &str| line.matches(';').count();
-    assert!(table.lines().all(|line| columns(line) == columns(area::TABLE_HEAD)), "{table}");
+    assert!(table.lines().all(|line| columns(line) == columns(area::TABLE_HEAD) + 5), "{table}");
+}
+
+#[test]
+fn what_is_counted_without_a_price_is_said() {
+    let decided = format!(
+        "{}\n[decision]\nfix = \"Kabel und Trafo\"\nyear = 2030\nreason = \"r\"\nby = \"b\"\ndate = \"2026-12\"\n",
+        demo::STUDY.lines().filter(|l| !l.starts_with("cable_m")).collect::<Vec<_>>().join("\n")
+    );
+    let street = AreaStreet::of("a.toml", &json!(answer(demo::STREET, &decided))).unwrap();
+    let area = Area::new("test", vec![street], Vec::new());
+    let period = area.build.iter().find(|p| p.streets == 1).unwrap();
+    assert_eq!((period.transformers.values().sum::<u32>(), period.unpriced_transformers), (1, 1));
+    assert!(
+        period.transformer_eur == 0.0 && period.cable_m > 0.0 && period.unpriced_cable_m >= period.cable_m
+    );
+}
+
+#[test]
+fn a_decision_that_wins_no_year_says_so() {
+    // § 14a holds the demonstration as long as nothing does.
+    let decided = format!(
+        "{}\n[decision]\nfix = \"Steuerung nach § 14a\"\nyear = 2027\nreason = \"r\"\nby = \"b\"\ndate = \"2026-12\"\n",
+        demo::STUDY
+    );
+    let street = AreaStreet::of("a.toml", &json!(answer(demo::STREET, &decided))).unwrap();
+    assert!(street.plan.as_ref().unwrap().idle);
+    assert!(area::text(&Area::new("test", vec![street], Vec::new())).contains("no longer than without it"));
 }
 
 #[test]

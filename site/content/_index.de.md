@@ -12,7 +12,7 @@ answer = "Weil du als Planer entscheidest, wann gebaut wird. Geräte kommen nach
 
 [[extra.faq]]
 ask = "Was ist anders als bei einer Worst-Case-Rechnung oder einem Gleichzeitigkeitsfaktor?"
-answer = "Ein Worst Case nimmt an, dass alles gleichzeitig läuft, an der ungünstigsten Stelle und auf der ungünstigsten Phase, und baut zu viel. gridplan zieht, welches Haus welches Gerät bekommt, auf welcher Phase und wann es läuft, und rechnet das Netz für jede Ziehung. Das Ergebnis ist eine Zählung: In wie vielen möglichen Zukünften reißt eine Grenze. Fachlich gesagt: eine probabilistische Analyse der Aufnahmefähigkeit (Monte Carlo) mit dreiphasiger, unsymmetrischer Lastflussrechnung."
+answer = "Ein Worst Case nimmt an, dass alles gleichzeitig läuft, an der ungünstigsten Stelle und auf der ungünstigsten Phase, und baut zu viel. gridplan zieht, welches Haus welches Gerät bekommt, auf welcher Phase und wann es läuft, und rechnet das Netz für jede Ziehung. Das Ergebnis ist eine Zählung: In wie vielen möglichen Zukünften reißt eine Grenze. Das ist eine probabilistische Analyse der Aufnahmefähigkeit (Hosting Capacity, Monte Carlo)."
 
 [[extra.faq]]
 ask = "Welche Netzdaten braucht gridplan?"
@@ -32,11 +32,11 @@ answer = "Du kannst sie als Maßnahme vergleichen. gridplan hält Wallboxen und 
 
 [[extra.faq]]
 ask = "Kann gridplan alle Straßen eines Netzbetreibers planen?"
-answer = "Ja, einen Ordner auf einmal. Du legst die Annahmen einmal fest, und jede Straße folgt ihnen. gridplan area sagt, welche Straße zuerst reißt, wie viele in jedem Jahr halten und was bis wann zu bauen ist: Transformatoren, Meter Kabel und Euro. Hundert Straßen mit je zwei Maßnahmen dauern auf 14 Kernen etwa vier Minuten, zehntausend also etwa sieben Stunden, einmal. Danach werden nur die Straßen neu gerechnet, deren Netz oder Rechnung sich geändert hat."
+answer = "Ja, einen Ordner auf einmal. Du legst die Annahmen einmal fest, und jede Straße folgt ihnen. gridplan area sagt, welche Straße zuerst reißt, wie viele in jedem Jahr halten und was bis wann zu bauen ist: Transformatoren, Meter Kabel und Euro. Hundert Straßen dauern auf 14 Kernen gut eine Minute, und danach werden nur geänderte Straßen neu gerechnet."
 
 [[extra.faq]]
 ask = "Beantwortet gridplan eine Anschlussanfrage?"
-answer = "Ja: eine Last oder Solaranlage mit ihren kW an einem Knoten ab einem Jahr. Sie passt, wenn sie keine Grenze reißen lässt, die ohne sie hält; sonst nennt die Antwort das Meiste, was passt, und wie lange ein flexibler Netzanschluss nach § 17 Abs. 2b EnWG sie begrenzen müsste."
+answer = "Ja: eine Last oder Solaranlage mit ihren kW an einem Knoten ab einem Jahr. Sie passt, wenn die Straße mit ihr nach dem Risiko, das du zulässt, noch hält; sonst nennt die Antwort das Meiste, was passt, die Maßnahme, mit der alles passt, und wie lange ein flexibler Netzanschluss nach § 17 Abs. 2b EnWG sie begrenzen müsste."
 
 [[extra.faq]]
 ask = "Was kostet gridplan?"

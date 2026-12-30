@@ -3,6 +3,7 @@ title = "The study file"
 description = "Every field of a gridplan study: years, limits, homes, growth, caps, fixes, prices, connection requests and the decision, with ranges and defaults."
 weight = 3
 [extra]
+search = "Study file: growth, limits, fixes and costs"
 group = "Use"
 +++
 
@@ -89,7 +90,7 @@ limit_14a = true
 |---|---|
 | `name` | What you call the street, up to 60 characters; the report's title. Optional |
 | `grid` | The grid, relative to the study: a file of pandapower or gridflow, or a folder of SimBench's tables |
-| `like` | A study in the same folder. `years`, `accept`, `seed`, `voltage`, `medium_voltage`, `loading`, `tariff`, `feed_in`, `reactive`, `prices`, the growth of each device and the fixes that are [rules](#fixes) come from it unless stated here. [Many streets](@/docs/area.md) |
+| `like` | A study in the same folder. `years`, `accept`, `seed`, `voltage`, `medium_voltage`, `loading`, `tariff`, `feed_in`, `peak_shaving`, `reactive`, `prices`, the growth of each device and the fixes that are [rules](#fixes) come from it unless stated here. [Many streets](@/docs/area.md) |
 | `years` | The years examined, rising, each once, 1 to 12 |
 | `accept` | The share of futures that may break a limit, above 0 and up to 0.5. Your decision: no official figure exists |
 | `seed` | Where the random draws start. Optional, 1 |
@@ -99,11 +100,12 @@ limit_14a = true
 | `cable.neutral` | The neutral's cross-section relative to a phase, 0.2 to 1.5. Needed if cables have no zero-sequence values, or with `earthing`; with `source` and `date` |
 | `earthing` | The street four-wire, see below. Optional |
 | `homes.count` | Homes behind a load, by load id, at least 1. Every other load is one home |
-| `homes.fixed` | Loads that are no homes and generators that are no solar systems. They keep the power of the grid file at all times |
+| `homes.fixed` | Loads that are no homes and generators that are no solar systems. They keep the power of the grid file at all times, and the answer lists them with it |
 | `homes.known` | Homes that have a `heat_pump`, `car` or `solar` system today, as lists of load ids. An id stands there once for every such home behind it |
 | `growth.heat_pump`, `.car`, `.solar` | How a device spreads, see below |
 | `tariff` | Cars that wait for a cheap window, see below. Optional |
 | `feed_in` | A cap on what new solar systems feed in, see below. Optional, no cap |
+| `peak_shaving` | The most a solar system counts with in planning, see below. Optional, all it makes |
 | `reactive` | The reactive power new solar systems draw, Q(U) or cos φ(P), see below. Optional, none |
 | `fix` | What could be done, up to eight times |
 | `prices` | What cable and transformers cost, see below. Optional |
@@ -168,10 +170,10 @@ They are taken over with `like`. [What they do to the demonstration](@/docs/mode
 ### Feed-in
 
 Without it, a solar system sends into the street all it makes beyond the home's own use, and the answer
-says so among its assumptions. § 9 EEG 2027 caps new rooftop systems at 50 % of their rated power: below
-20 kW only until their smart meter is installed and the operator's control test has passed, from 20 to under
-100 kW for good. Older rules capped at 70 %, then 60 %; an operator may agree other limits. State the cap, and
-how long it lasts:
+says so among its assumptions. § 9 EEG 2027 (BGBl. 2026 I Nr. 426) caps new rooftop systems at 50 % of their
+rated power: below 20 kW only without direct marketing, and until their smart meter is installed and the
+operator's control test has passed; from 20 to under 100 kW for good.
+State the cap, and how long it lasts:
 
 ```toml
 [feed_in]
@@ -195,6 +197,32 @@ meter rollout, and is yours to state. Systems of up to 7 kW need no smart meter 
 cap: state the years for the larger ones, or no years where few get a meter. Systems that are there by the first
 year examined count as arriving in it. The report has a slider for the cap, also when the study states none; it
 keeps the study's `years`, and without them the cap lasts for good. It is taken over with `like`.
+
+### Peak shaving
+
+An operator need not build a grid for the last kilowatt of solar. From 1 January 2027 it must plan with peak
+shaving: per plant and year, up to 3 % of the energy may be left out (§ 11 (2) EnWG, BGBl. 2026 I Nr. 425). For
+solar the VDE FNN note *Spitzenkappung* (February 2017, table 1) turns that into a figure to plan with: 70 % of the
+module power, on every voltage level and for new and existing systems.
+
+```toml
+[peak_shaving]
+solar = 0.7
+source = "VDE FNN, Hinweis Spitzenkappung, Tabelle 1"
+date = "2017-02"
+```
+
+| Field | Meaning |
+|---|---|
+| `solar` | The most a solar system counts with, relative to its module power, above 0 and up to 1 |
+| `source`, `date` | Where the figure comes from, and its month |
+
+It applies to every solar system, those of the grid file included, at the system itself. A cap from `[feed_in]`
+holds at the connection, after the home's own use. With both, the smaller counts, never their product: a system
+that is capped already loses less energy to shaving. The figure is a permission to plan so; it presumes that the
+operator can see and control the systems. Without the section, solar systems count with all they make, up to 85 % of
+their power, and the answer says so. It is taken over with `like`.
+[What it does to the demonstration](@/docs/model.md#what-breaks)
 
 ### Reactive power
 
@@ -300,7 +328,7 @@ A fix is one measure or several together, judged on the same futures as the stre
 | `second_cable_to` | A second cable to this node, if you know better than the rule |
 | `transformer_kva` | A transformer of this size, if you know better |
 | `regulated_voltage` | A transformer that holds this voltage at the substation, relative to the rated one, 0.9 to 1.1, such as 1.02 |
-| `balance_phases` | House connections are turned onto other phases, feeder by feeder, so that the phases carry about the same. [How](@/docs/model.md#turning-phases) |
+| `balance_phases` | House connections are turned onto other phases once, in the first year that breaks, as few as it takes. [How](@/docs/model.md#turning-phases) |
 | `limit_14a` | Chargers and heat pumps are held at what § 14a EnWG guarantees them, 4.2 kW (BNetzA BK6-22-300). A bridge: the duty to reinforce stays |
 | `cost` | `{ eur, source, date }`, such as an offer. It counts in place of the prices |
 
@@ -345,19 +373,25 @@ year = 2030
 |---|---|
 | `name` | What you call it, up to 60 characters, unique in the study |
 | `node` | The low-voltage node it connects to |
-| `kw` | Its power in kW, above 0 and at most 10 000: drawn, or fed in at its peak |
+| `kw` | Its power in kW, above 0 and at most 10 000: drawn, or fed in at its peak. Optional: without it, the answer is how much fits |
 | `kind` | `load` draws its power at every step, the strictest reading of a connection power; `solar` feeds in on the clear day like the systems of the grid file |
 | `year` | The year from which it is connected, one of the years examined |
 
-Up to eight requests. Each is answered alone, on the street as it is in its year, without the fixes, and on the
-same futures as the street without it: it **fits** when, at full power, it breaks a limit in none of the first 200
-futures that the future does not break without it. A limit a future breaks already is not blamed on it, so solar
-is not refused for a winter evening's low voltage. If it does not fit, the answer names the most that does,
-rounded down to 0.5 kW, and how many hours of the six days examined it adds in which a limit breaks at full
-power: the middle and the longest over 20 futures. That is what a flexible connection agreement would limit before a request is refused
-(§ 17 (2) S. 2 and (2b) EnWG as amended by BT-Drs. 21/9679, in force 1 January 2027). If the street breaks in that
-year without the request already, the answer says in how many futures. Requests do not change the verdict
-of the street and are not taken over with `like`.
+Up to eight requests. Each is answered alone, in its year, on the first 500 futures. It **fits** if the street with
+it breaks a limit in no more of them than `accept`. Where the street breaks too often without it already, no load
+fits; solar still does if it breaks no limit further, so it is not refused for a winter evening's low voltage. A
+[decided](#the-decision) fix that is in service by then counts.
+
+If it does not fit, the answer names
+
+- the most that does, in steps of 0.5 kW,
+- the fixes of the study with which it fits, from which year, and what they cost,
+- how many hours of the six days examined it adds in which a limit breaks at full power, the middle and the longest
+  over 20 futures. That is what a flexible connection agreement would limit, which an operator has to offer before it
+  refuses (§ 17 (2) S. 2 and (2b) EnWG, BGBl. 2026 I Nr. 425, from 1 January 2027).
+
+Leave `kw` out to ask how much fits. Requests do not change the verdict of the street and are not taken over with
+`like`. [How it is judged](@/docs/model.md#a-connection-request)
 
 ### The decision
 

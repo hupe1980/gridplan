@@ -9,7 +9,7 @@
 //! nothing. A request is a [`Request`]; the answer is `{"ok": …}` or `{"problems": […]}`.
 #![deny(unsafe_code)]
 
-use gridplan_core::{Finding, LOOKS, Laid, Moment, Problem, RunOptions, Street, Study, Text, Verdict};
+use gridplan_core::{Finding, LOOKS, Laid, Moment, Problem, Rules, RunOptions, Street, Study, Text, Verdict};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -25,7 +25,7 @@ pub enum Request {
         /// The study.
         study: Box<Study>,
     },
-    /// Puts a fix into the street: the nodes its second cables lead to, what it builds and costs,
+    /// Puts a fix into the street: what its rules come to, what it builds and costs,
     /// or why it does nothing. This study and those of all later requests may differ from the one
     /// opened in growth, accepted share, voltage band and seed.
     Lay {
@@ -40,9 +40,9 @@ pub enum Request {
         study: Box<Study>,
         /// The fix, by its place in the study; none for the street as it is.
         fix: Option<usize>,
-        /// The nodes its second cables lead to by a rule, as `lay` said.
+        /// What its rules came to, as `lay` said.
         #[serde(default)]
-        cables: Vec<i64>,
+        rules: Rules,
         /// First future, from 1.
         from: u32,
         /// Last future.
@@ -70,9 +70,9 @@ pub enum Request {
         study: Box<Study>,
         /// The fix.
         fix: Option<usize>,
-        /// The nodes its second cables lead to by a rule, as `lay` said.
+        /// What its rules came to, as `lay` said.
         #[serde(default)]
-        cables: Vec<i64>,
+        rules: Rules,
         /// The finding.
         finding: Finding,
         /// The moment.
@@ -84,9 +84,9 @@ pub enum Request {
         study: Box<Study>,
         /// The fix.
         fix: Option<usize>,
-        /// The nodes its second cables lead to by a rule, as `lay` said.
+        /// What its rules came to, as `lay` said.
         #[serde(default)]
-        cables: Vec<i64>,
+        rules: Rules,
         /// The future.
         future: u32,
         /// The year.
@@ -143,15 +143,17 @@ fn reply(opened: &mut Opened, request: Request) -> Result<serde_json::Value, Vec
             serde_json::to_value(LOOKS)
         }
         Request::Lay { study, fix } => {
-            let laid = gridplan_core::lay(opened.with(None, &[], &study)?, &study, fix, &options());
+            let laid =
+                gridplan_core::lay(opened.with(None, &Rules::default(), &study)?, &study, fix, &options());
             let Laid { street, work, price, missing } = laid.map_err(|p| vec![p])?;
-            let (cables, left_out) = street.map_or_else(|why| (Vec::new(), Some(why)), |s| (s.cables, None));
+            let (rules, left_out) =
+                street.map_or_else(|why| (Rules::default(), Some(why)), |s| (s.rules, None));
             Ok(serde_json::json!({
-                "cables": cables, "left_out": left_out, "work": work, "price": price, "missing": missing,
+                "rules": rules, "left_out": left_out, "work": work, "price": price, "missing": missing,
             }))
         }
-        Request::Futures { study, fix, cables, from, to } => {
-            let street = opened.with(fix, &cables, &study)?;
+        Request::Futures { study, fix, rules, from, to } => {
+            let street = opened.with(fix, &rules, &study)?;
             let found = gridplan_core::futures(street, &study, from..=to, &options());
             serde_json::to_value(found.map_err(|p| vec![p])?)
         }
@@ -164,18 +166,18 @@ fn reply(opened: &mut Opened, request: Request) -> Result<serde_json::Value, Vec
             let longest = gridplan_core::longest(&study, &without, &offers);
             Ok(serde_json::json!({ "cheapest": cheapest, "longest": longest }))
         }
-        Request::Profile { study, fix, cables, finding, at } => {
-            let street = opened.with(fix, &cables, &study)?;
+        Request::Profile { study, fix, rules, finding, at } => {
+            let street = opened.with(fix, &rules, &study)?;
             serde_json::to_value(gridplan_core::profile(street, &study, &finding, at))
         }
-        Request::Measure { study, fix, cables, future, year } => {
-            let street = opened.with(fix, &cables, &study)?;
+        Request::Measure { study, fix, rules, future, year } => {
+            let street = opened.with(fix, &rules, &study)?;
             serde_json::to_value(
                 gridplan_core::measure(street, &study, future, year, &options()).map_err(|p| vec![p])?,
             )
         }
         Request::Lasting { study, findings } => {
-            let street = opened.with(None, &[], &study)?;
+            let street = opened.with(None, &Rules::default(), &study)?;
             let verdict = Verdict::of(&findings, &study.years, study.accept);
             let found = gridplan_core::lasting(street, &study, &verdict, &findings, &options());
             serde_json::to_value(found.map_err(|p| vec![p])?)
@@ -197,12 +199,12 @@ pub struct Opened {
 }
 
 impl Opened {
-    /// The street with a fix and second cables to these nodes.
-    fn with(&mut self, fix: Option<usize>, cables: &[i64], study: &Study) -> Result<&Street, Vec<Problem>> {
+    /// The street with a fix whose rules came to this.
+    fn with(&mut self, fix: Option<usize>, rules: &Rules, study: &Study) -> Result<&Street, Vec<Problem>> {
         let street = self.street.as_ref().ok_or_else(|| problem("no such street; open one first"))?;
         let Some(fix) = fix else { return Ok(street) };
-        if self.fixed.get(&fix).is_none_or(|fixed| fixed.cables != cables) {
-            self.fixed.insert(fix, street.with_cables(study, fix, cables)?);
+        if self.fixed.get(&fix).is_none_or(|fixed| fixed.rules != *rules) {
+            self.fixed.insert(fix, street.with_fix(study, fix, rules)?);
         }
         Ok(&self.fixed[&fix])
     }

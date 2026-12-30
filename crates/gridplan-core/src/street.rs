@@ -1,6 +1,6 @@
 //! The street: which homes hang where, taken from a grid.
 
-use crate::connect::{Connection, have, phases_of, with_power};
+use crate::connect::{Connection, have, phases_of, total_w, with_power};
 use crate::fix::{Fix, Stop};
 use crate::judge::Finding;
 use crate::price::Work;
@@ -10,12 +10,24 @@ use crate::watch::{Busbar, Watch};
 use gridflow::model::{Impedance, Load};
 use gridflow::units::Ohms;
 use gridflow::{FourWire, Grid, Id, Limits, Model, Options, Symmetry};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Most elements in a grid.
 pub const MAX_ELEMENTS: usize = 5_000;
 /// Rated voltages below this are low voltage (IEC 60038).
 const LOW_VOLTAGE_V: f64 = 1_000.0;
+
+/// What the rules of a fix come to in a street, from its first futures.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rules {
+    /// The nodes to which second cables lead, one for each feeder that needs one.
+    #[serde(default)]
+    pub cables: Vec<Id>,
+    /// The year in which house connections are turned onto other phases, once.
+    #[serde(default)]
+    pub turn: Option<u16>,
+}
 
 /// A grid read as a street.
 #[derive(Clone, Debug)]
@@ -42,13 +54,11 @@ pub struct Street {
     pub judged: BTreeSet<Id>,
     /// Whether controllable devices are limited.
     pub(crate) limited: bool,
-    /// Whether house connections are turned onto other phases, year by year.
-    pub(crate) balanced: bool,
-    /// The nodes to which second cables lead that follow from a rule.
-    pub cables: Vec<Id>,
+    /// What the rules of its fix came to.
+    pub rules: Rules,
     /// Lines that double another one.
     pub(crate) twins: BTreeSet<Id>,
-    /// The same street with each fix of the study, without the cables that follow from a rule; or
+    /// The same street with each fix of the study, before its rules came to anything; or
     /// why the fix does nothing here.
     pub(crate) fixed: Vec<Result<Street, Text>>,
     /// The values that decide, used only to choose moments.
@@ -69,8 +79,8 @@ impl Street {
         let mut closed = self.model.transformers.iter().filter(|t| t.from_status && t.to_status);
         Work {
             cable: !self.twins.is_empty(),
-            cable_to: fix.second_cable_to.iter().chain(&self.cables).copied().collect(),
-            cable_m: metres.filter(|all| !all.is_empty()).map(|all| all.iter().sum()),
+            cable_to: fix.second_cable_to.iter().chain(&self.rules.cables).copied().collect(),
+            cable_m: metres.filter(|all| !all.is_empty()).map(|all| all.iter().sum::<f64>().round()),
             transformer_kva: closed.next().filter(|_| new).map(|t| t.sn.0 / 1e3),
             regulated: fix.regulated_voltage.is_some(),
             turned: None,
@@ -98,7 +108,7 @@ impl Street {
         let mut street = Street { filled, ..Street::read(model, study)? };
         let mut problems = Vec::new();
         for fix in &study.fix {
-            match street.with(fix, study, &[]) {
+            match street.with(fix, study, &Rules::default()) {
                 Ok(fixed) => street.fixed.push(Ok(fixed)),
                 Err(Stop::Nothing(why)) => street.fixed.push(Err(why)),
                 Err(Stop::Wrong(found)) => problems.extend(found),
@@ -117,23 +127,22 @@ impl Street {
         if problems.is_empty() { Ok(street) } else { Err(problems) }
     }
 
-    /// The street with a fix, and second cables to these nodes.
-    fn with(&self, fix: &Fix, study: &Study, cables: &[Id]) -> Result<Street, Stop> {
-        let (model, twins) = crate::fix::apply(fix, &self.model, &study.sizes(), cables)?;
+    /// The street with a fix whose rules came to `rules`.
+    fn with(&self, fix: &Fix, study: &Study, rules: &Rules) -> Result<Street, Stop> {
+        let (model, twins) = crate::fix::apply(fix, &self.model, &study.sizes(), &rules.cables)?;
         let mut fixed = Street::read(model, study).map_err(Stop::Wrong)?;
         fixed.unrated.retain(|line| !twins.contains(line));
-        let (cables, filled) = (cables.to_vec(), self.filled.clone());
-        Ok(Street { limited: fix.limit_14a, balanced: fix.balance_phases, twins, cables, filled, ..fixed })
+        let (rules, filled) = (rules.clone(), self.filled.clone());
+        Ok(Street { limited: fix.limit_14a, rules, twins, filled, ..fixed })
     }
 
-    /// The street with a fix of the study, by its place there, and second cables to the nodes a
-    /// rule came to before.
+    /// The street with a fix of the study, by its place there, whose rules came to `rules` before.
     ///
     /// # Errors
     /// No such fix or node.
-    pub fn with_cables(&self, study: &Study, index: usize, cables: &[Id]) -> Result<Street, Vec<Problem>> {
+    pub fn with_fix(&self, study: &Study, index: usize, rules: &Rules) -> Result<Street, Vec<Problem>> {
         let none = || vec![Problem::new("fix", Text::new("no such fix", "Diese Maßnahme gibt es nicht."))];
-        self.with(study.fix.get(index).ok_or_else(none)?, study, cables).map_err(|stop| match stop {
+        self.with(study.fix.get(index).ok_or_else(none)?, study, rules).map_err(|stop| match stop {
             Stop::Wrong(problems) => problems,
             Stop::Nothing(why) => vec![Problem::new("fix", why)],
         })
@@ -213,14 +222,21 @@ impl Street {
             names: BTreeMap::new(),
             judged,
             limited: false,
-            balanced: false,
-            cables: Vec::new(),
+            rules: Rules::default(),
             twins: BTreeSet::new(),
             fixed: Vec::new(),
             watches,
             busbar,
             inverters,
         })
+    }
+
+    /// The loads and generators the study lists as fixed.
+    pub(crate) fn constant(&self, study: &Study) -> Vec<crate::Constant> {
+        let listed = |l: &&Load| l.status && study.homes.fixed.contains(&l.id);
+        let each = |l: &Load, sign: f64| crate::Constant { id: l.id, kw: sign * total_w(l) / 1e3 };
+        let loads = self.model.loads.iter().filter(listed).map(|l| each(l, 1.0));
+        loads.chain(self.model.generators.iter().filter(listed).map(|g| each(g, -1.0))).collect()
     }
 
     /// Homes in the street.

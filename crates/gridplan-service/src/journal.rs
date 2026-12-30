@@ -113,21 +113,29 @@ impl Journal {
         Ok(Page { items, next_cursor: at.to_string() })
     }
 
-    /// Every event, oldest first.
+    /// Hands over every event, oldest first, one at a time.
     ///
     /// # Errors
-    /// A file that cannot be read.
-    pub fn all(&self) -> Result<Vec<Value>, NoPage> {
-        let mut all = Vec::new();
-        let mut cursor = None;
-        loop {
-            let page = self.page(cursor.as_deref(), MOST)?;
-            if page.items.is_empty() {
-                return Ok(all);
+    /// What is wrong, with the line that is no event.
+    pub fn each(&self, mut take: impl FnMut(Value)) -> Result<(), String> {
+        let file = match File::open(&self.path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e.to_string()),
+        };
+        let (mut file, mut line) = (BufReader::new(file), Vec::new());
+        for number in 1_u64.. {
+            line.clear();
+            file.read_until(b'\n', &mut line).map_err(|e| e.to_string())?;
+            // The end, or a line that is being written.
+            if line.last() != Some(&b'\n') {
+                break;
             }
-            all.extend(page.items);
-            cursor = Some(page.next_cursor);
+            take(serde_json::from_slice(&line).map_err(|e| {
+                format!("line {number} is no event ({e}); every line is one JSON document, so repair it or take it out")
+            })?);
         }
+        Ok(())
     }
 }
 
@@ -141,6 +149,20 @@ mod tests {
         let path = std::env::temp_dir().join(format!("gridplan-journal-{name}-{}", std::process::id()));
         let _ = std::fs::remove_file(&path);
         path
+    }
+
+    fn all(journal: &Journal) -> Result<Vec<Value>, String> {
+        let mut all = Vec::new();
+        journal.each(|event| all.push(event)).map(|()| all)
+    }
+
+    #[test]
+    fn a_damaged_line_is_named() {
+        let path = file("damaged");
+        std::fs::write(&path, "{\"id\":1}\n<<<<<<< HEAD\n{\"id\":2}\n").unwrap();
+        let wrong = all(&Journal::open(&path).unwrap()).unwrap_err();
+        assert!(wrong.starts_with("line 2 is no event"), "{wrong}");
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]
@@ -166,7 +188,7 @@ mod tests {
             }
             assert_eq!(read, events);
         }
-        assert_eq!(journal.all().unwrap(), events);
+        assert_eq!(all(&journal).unwrap(), events);
         for made_up in ["1", "999999", "-1", "x", ""] {
             assert!(matches!(journal.page(Some(made_up), 1), Err(NoPage::Cursor)), "{made_up}");
         }
@@ -179,10 +201,10 @@ mod tests {
         let path = file("crash");
         std::fs::write(&path, "{\"id\":1}\n{\"id\":").unwrap();
         let before = Journal { path: path.clone(), writing: Mutex::new(()) };
-        assert_eq!(before.all().unwrap(), [json!({ "id": 1 })]);
+        assert_eq!(all(&before).unwrap(), [json!({ "id": 1 })]);
         let journal = Journal::open(&path).unwrap();
         journal.append(&json!({ "id": 2 })).unwrap();
-        assert_eq!(journal.all().unwrap(), [json!({ "id": 1 }), json!({ "id": 2 })]);
+        assert_eq!(all(&journal).unwrap(), [json!({ "id": 1 }), json!({ "id": 2 })]);
         std::fs::remove_file(&path).unwrap();
     }
 }

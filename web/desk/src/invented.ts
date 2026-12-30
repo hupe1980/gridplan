@@ -1,5 +1,5 @@
 // Invented streets for the gallery: no operator's grid, customer or meter, and the same every time.
-import type { Now, Outcome, Row, Street } from "./words";
+import type { Now, Offer, Outcome, Row, Street } from "./words";
 
 type Verdict = Row["verdict"];
 const YEARS = [2026, 2035, 2045];
@@ -13,8 +13,14 @@ function verdict(broken: number[], limit: "low_voltage" | "overload" = "low_volt
   });
   const first = years.find(({ state }) => state === "breaks");
   const before = years.filter(({ year }) => !first || year < first.year).at(-1);
+  const share = Math.round((years.find(({ state }) => state === "breaks")?.broken ?? 0) / 20);
+  const at = first?.year ?? 2045;
   return {
     until: first ? (before?.year ?? null) : 2045,
+    said: {
+      en: `In ${at} a limit breaks in ${share} of 10 futures.`,
+      de: `${at} reißt in ${share} von 10 Zukünften eine Grenze.`,
+    },
     settled: !years.some(({ state }) => state === "open"),
     years,
     first_break: first
@@ -40,6 +46,7 @@ const plan = (name: string, eur: number | null, decided = false): Row["plan"] =>
   price: eur === null ? null : { eur, cable_eur: null, transformer_eur: null, own: false },
   until: 2045,
   ends: false,
+  idle: false,
   bridge: false,
   late: null,
 });
@@ -113,6 +120,8 @@ export const AREA: Now = {
   read_only: false,
   trouble: null,
   first: { file: "Ahornweg.toml", name: "Ahornweg" },
+  next: { file: "Ahornweg.toml", name: "Ahornweg" },
+  followers: 3,
   build: [
     {
       from: null,
@@ -126,6 +135,8 @@ export const AREA: Now = {
       regulated: 0,
       transformer_eur: 108_000,
       turned: 0,
+      unpriced_transformers: 0,
+      unpriced_cable_m: 0,
       other_eur: 0,
       no_cost: 0,
       open: 0,
@@ -143,13 +154,15 @@ export const AREA: Now = {
       regulated: 1,
       transformer_eur: 108_000,
       turned: 0,
+      unpriced_transformers: 0,
+      unpriced_cable_m: 0,
       other_eur: 0,
       no_cost: 1,
       open: 0,
       short: 0,
     },
   ],
-  counts: { any: 4, undecided: 2, decided: 1, unsolved: 0, holding: 1 },
+  counts: { any: 4, undecided: 2, decided: 1, short: 0, unsolved: 0, holding: 1 },
   grids_total: 2,
   grids: ["Neubaugebiet Süd.json", "Gewerbepark.json"],
   leaders: [{ file: "Ahornweg.toml", name: "Ahornweg" }],
@@ -169,8 +182,10 @@ export const EMPTY: Now = {
   others_total: 0,
   others: [],
   first: null,
+  next: null,
+  followers: 0,
   build: [],
-  counts: { any: 0, undecided: 0, decided: 0, unsolved: 0, holding: 0 },
+  counts: { any: 0, undecided: 0, decided: 0, short: 0, unsolved: 0, holding: 0 },
   grids_total: 0,
   grids: [],
   leaders: [],
@@ -206,9 +221,45 @@ const fixed = (name: string, eur: number | null, broken: number[], more: object 
   left_out: null,
   verdict: verdict(broken),
   work: work(320, 630),
+  rules: { cables: [7], turn: null },
   price: eur === null ? null : { eur, cable_eur: 48_000, transformer_eur: 108_000, own: false },
   missing: eur === null ? { en: "no price", de: "keine Kosten genannt" } : null,
 });
+
+const offer = (
+  request: Offer["request"],
+  most_kw: number | null,
+  broken: [number, number],
+  said: string,
+): Offer => ({
+  request,
+  fits: request.kw === undefined ? Boolean(most_kw) : most_kw === null,
+  most_kw,
+  broken,
+  examined: 500,
+  settled: true,
+  until: null,
+  minutes: null,
+  futures: 0,
+  counted: null,
+  ways: null,
+  said: { en: said, de: said },
+});
+
+const OFFERS = [
+  offer(
+    { name: "Ladepunkt Nr. 12", node: 7, kw: 11, kind: "load", year: 2026 },
+    null,
+    [4, 9],
+    "Sie passt. 2026 reißt mit ihr in 9 von 500 Zukünften eine Grenze, ohne sie in 4; zugelassen sind 10 %.",
+  ),
+  offer(
+    { name: "Ladepark", node: 7, kw: 200, kind: "load", year: 2026 },
+    34.5,
+    [4, 500],
+    "Sie passt nicht; höchstens 34,5 kW passen. Sie passt ab 2026 mit „Kabel und Trafo“ (156.000 €).",
+  ),
+];
 
 export const OUTCOME: Outcome = {
   verdict: verdict([4, 60, 150]),
@@ -222,7 +273,12 @@ export const OUTCOME: Outcome = {
     growth: AREA.assumed?.growth ?? {},
     prices: { cable_m: 150, transformer: { 630: 108_000 }, ...SOURCE },
   },
-  hints: [],
+  hints: [
+    {
+      text: { en: "Two homes have no phase.", de: "Zwei Häuser nennen keine Phase. Üblich ist eine." },
+      elements: [12, 15],
+    },
+  ],
   assumptions: [],
   homes: 47,
   transformers: [1],
@@ -243,6 +299,9 @@ export const OUTCOME: Outcome = {
   not_judged: [],
   names: { 7: "Verteiler Ost" },
   lasting: null,
+  fixed: [],
+  peaks: [],
+  offers: OFFERS,
 };
 
 export const STREET: Street = {

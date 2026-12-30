@@ -3,6 +3,7 @@ title = "How it calculates"
 description = "How gridplan draws futures, picks the moments to calculate, judges a year, settles the verdict and picks a fix, and what it assumes."
 weight = 9
 [extra]
+search = "Monte Carlo hosting capacity: how it calculates"
 group = "Understand"
 +++
 
@@ -34,23 +35,44 @@ A future breaks in a year if, in one moment,
   [`[loading]`](@/docs/study.md#loading) allows more, or
 - the power flow has no solution.
 
-One moment is a strict test: equipment stands short overloads, and EN 50160 allows exceptions. Allowing the
-demonstration's transformer 120 % keeps 2035 at 146 instead of 151 broken futures of 500, because there the
-voltage breaks first; but "Zweites Kabel" then holds until 2040 instead of 2035. The moments are chosen by
-loading relative to each limit, so a stated limit is screened as it is judged.
+One moment is a strict test: equipment stands short overloads, and EN 50160 allows exceptions. The moments are chosen
+by loading relative to each limit, so a stated limit is screened as it is judged.
 
-Medium voltage moves the band more than anything else. The demonstration's grid file feeds at 1.01. With
-[`[medium_voltage]`](@/docs/study.md#medium-voltage) at 0.99 on the cold days and 1.03 on the clear day, it
-holds only until 2026 instead of 2030; at 1.03 on every day, until 2035, but close.
+What the demonstration does under other assumptions:
 
-On the demonstration the cold evening decides, so a cap on solar feed-in changes nothing there. Where the
-clear day decides, it does. With the band ending at 104 % instead of 110 %, the demonstration breaks in 2030
-from solar systems at noon. [`[feed_in]`](@/docs/study.md#feed-in) at 50 % of the rated power lowers 2035
-from 68 % to 46 % of futures, and the longest stretch above the band from 7 h 10 min to 50 min.
-[`[reactive]`](@/docs/study.md#reactive-power) with cos φ(P) at cos φ 0.9 does more: the street then holds until
-2030, but close; 2035 breaks in 385 of 1,000 futures, and the cold evening decides again. Q(U), the factory
-setting, ending at the same cos φ, changes no year's count: it starts at 1.03 of the rated voltage and draws a
-quarter of what it can at 1.04, so it only shortens the longest stretch above the band, to 6 h 30 min.
+| Stated | Effect |
+|---|---|
+| `[loading]`: transformer 120 % | 2035 breaks in 146 instead of 151 of 500 futures, as the voltage breaks first there; "Zweites Kabel" holds until 2040 instead of 2035 |
+| [`[medium_voltage]`](@/docs/study.md#medium-voltage): 0.99 on cold days, 1.03 on the clear day | Holds until 2026 instead of 2030 |
+| The same: 1.03 on every day | Holds until 2035, but close |
+
+There the cold evening decides, so rules for solar systems change nothing. With the band ending at 104 % instead of
+110 %, solar at noon decides:
+
+| Stated | Breaks in 2035 | Longest above the band |
+|---|---|---|
+| Nothing | 68 % | 7 h 10 min |
+| [`[feed_in]`](@/docs/study.md#feed-in): 50 % of the rated power | 46 % | 50 min |
+| [`[peak_shaving]`](@/docs/study.md#peak-shaving): 70 % of the module power | 57 % | 2 h 20 min |
+| [`[reactive]`](@/docs/study.md#reactive-power): Q(U), cos φ 0.9 | 68 % | 6 h 30 min |
+| The same: cos φ(P), cos φ 0.9 | 39 % | the cold evening decides again |
+
+Q(U) does little here because it starts at 1.03 of the rated voltage and draws a quarter of what it can at 1.04.
+
+## Peaks and simultaneity
+
+For checking against your own planning figures, the answer gives the highest ten minutes of the cold days for each
+group: homes without devices, heat pumps with their heating elements, cars, and all together. It is the middle of the
+first 100 futures, on the street as it is and without limits under § 14a. Simultaneity is that peak over the sum of
+the rated powers.
+
+```console
+Highest ten minutes of the cold days in 2035, middle of 100 futures:
+    55 homes without devices      50 kW
+    25 heat pumps                 90 kW, simultaneity 0.47
+    30 cars                       59 kW, simultaneity 0.23
+    55 homes with all devices    166 kW
+```
 
 ## How long it lasts
 
@@ -70,11 +92,9 @@ $ gridplan demo
 How long: 10 min at a time in the middle of 20 broken futures, 30 min at most, at every step; all 20 pass EN 50160's weekly test, so 83 to 100 % of all broken futures would.
 ```
 
-The demonstration's street breaks the strict test in 2035, but briefly, and its voltage stays within what
-the norm allows. That is a reason to ask whether control under § 14a EnWG bridges the years until building,
-not a reason to stop planning. `gridplan future STUDY N` gives the same for one future, year by year.
-Reporting persistence beside probability follows recent work on operating envelopes (Quessongo et al., arXiv
-2610.42014, 2026).
+The demonstration's street breaks the strict test in 2035, but briefly and within what the norm allows. That is a reason
+to ask whether control under § 14a EnWG bridges the years until building, not a reason to stop planning.
+`gridplan future STUDY N` gives the same for one future, year by year.
 
 ## Cars that follow the price
 
@@ -118,8 +138,9 @@ cables this short. The earthing is a figure to ask for, not to guess.
 After 100, 200, 500 and 1,000 futures gridplan looks whether the share of broken ones is clearly below or
 above what you accept, and stops when it is. Each look may err in at most 5 % ÷ 8 of cases in each
 direction (Bonferroni over four looks and two directions), so looking early does not weaken the statement.
-If 1,000 futures cannot tell, the answer says "close". The range beside a count is the exact 95 % interval of
-Clopper and Pearson (1934).
+If 1,000 futures cannot tell, the answer says "close". The range beside a count is an interval of Clopper and
+Pearson (1934) with the same error, so it holds at 95 % whenever gridplan stops, and it contains the accepted
+share exactly where the answer is close.
 
 ## Second cables by a rule
 
@@ -141,29 +162,28 @@ first and lets the neutral carry the difference. An operator can turn a house co
 one or two positions of the phase sequence (L1→L2→L3→L1), so that what fed L1 feeds L2; the sequence stays, so
 three-phase motors keep their direction. That costs a visit, not a trench.
 
-With `balance_phases = true`, in every year examined and every future, gridplan takes each feeder's
-three-phase connections, largest unbalance first, and gives each the turn that leaves the feeder's phases most
-even so far, judged on the cold days' mean demand and the clear day's mean feed-in. One-phase connections keep
-the phase of the grid file and count in the balance. The calculation then runs as for every fix, on the same
-futures. The work names the connections turned: the mean over the first 100 futures of the last year, rounded
-up, priced at `phase_turn`.
+With `balance_phases = true`, gridplan turns once, in the first year in which the street breaks a limit too often
+with the rest of the fix. In each future it takes the turn that evens a feeder's phases most, then the next one,
+judged on the cold days' mean demand and the clear day's mean feed-in, until no turn takes away another 5 % of the
+feeder's unevenness. Years before stay as they are, and what arrives later finds the phases as they were left.
+One-phase connections keep the phase of the grid file and count in the balance. The calculation then runs as for
+every fix, on the same futures. The work names the connections turned: the mean over the first 100 futures,
+rounded up, priced at `phase_turn`.
 
-This assumes the operator knows every home's devices when it turns, as smart meters will tell it; in reality
-a connection is turned once, with less knowledge, so this is the most a one-time turn can do. Devices that switch
-a home's phase from moment to moment reach more: in a thesis on a 91-home feeder, five of them raised the
-median solar hosting capacity from 61 % to 83 % of full adoption (Cleenwerck, arXiv 2612.05641, 2026). They are
-not modelled.
+This assumes the operator knows the devices every home has by then, as smart meters will tell it. With less
+knowledge a turn does less. Devices that switch a home's phase from moment to moment reach more
+(Cleenwerck, arXiv 2612.05641, 2026); they are not modelled.
 
-| The demonstration | As it is | Phases turned |
-|---|---|---|
-| Futures that break in 2030 | 31 of 500 | 10 of 1,000 |
-| Futures that break in 2035 | 151 of 500 | 129 of 1,000 |
-| Futures that break in 2040 | 410 of 500 | 608 of 1,000 |
-| House connections turned | – | 32 |
+| The demonstration, of the same 500 futures | As it is | Phases turned in 2035 | § 14a control |
+|---|---|---|---|
+| Break in 2030 | 31 | 31 | 23 |
+| Break in 2035 | 151 | 79 | 122 |
+| Break in 2040 | 410 | 351 | 336 |
+| House connections turned | – | 5 | – |
 
-Turning alone does not move the year: in 2035, 13 % of futures still break against the 10 % the demonstration
-accepts. It does more than § 14a control (122 of 500 in 2035) and builds nothing. Add
-`[[fix]]` with `balance_phases = true` to `musterstrasse/study.toml` and run it again.
+Five visits halve the futures that break in 2035, but 16 % still do against the 10 % the demonstration accepts, so
+turning alone does not move the year. Add `[[fix]]` with `balance_phases = true` to
+`musterstrasse/study.toml` and run it again.
 
 ## The cheapest fix
 
@@ -178,13 +198,19 @@ more later, and an area counts that fix rather than nothing.
 ## A connection request
 
 A [request](@/docs/study.md#connection-requests) is a three-phase connection added at its node to the street of
-its year. Futures are drawn from their seeds, so future 7 is the same with and without it: it fits when none of
-the first 200 futures breaks a limit with it that the future holds without it. That is stricter than the
-street's own verdict, which accepts a share of broken futures, and it never contradicts it. If it does not fit,
-the most that fits is found by halving between nothing and the power asked, eight times, and rounded down to
-0.5 kW. A load drawing its full power at every step is the strictest reading; a heat pump or a charging point
-that is controlled fits more. The hours a limit breaks come from every step of the six days of the first 20
-futures, with the request at full power and without it: what it adds.
+its year, with a decided fix that is in service by then. It is judged on the first 500 futures, by the rule the
+street itself is judged by: it fits if the street with it breaks a limit in no more of them than the study
+accepts. A street that breaks too often without it has nothing to promise to a load. A request that changes
+nothing there, such as a solar system where winter evenings are the trouble, still fits: every limit that breaks,
+place by place, breaks no further with it in any of the 500 futures, at the same moments.
+
+The most that fits is found by halving, in steps of 0.5 kW. For a request that does not fit, every fix of the study
+is tried in the request's year, or for a decided one in the first year it serves, and those that make it fit are
+named with their cost. A load drawing its full power at every step is the strictest reading; a heat pump or a
+charging point that is controlled fits more. The hours a limit breaks come from every step of the six days of the
+first 20 futures, with the request at full power and without it: what it adds.
+
+On the demonstration, 34.5 kW fit at node 124 in 2026, 3.5 kW in 2030, and nothing from 2035 on.
 
 ## What it assumes
 
@@ -204,6 +230,7 @@ Every report lists all assumptions. These matter most:
 | With `[earthing]`, the street is four-wire, TN-C-S: a neutral in every cable from Carson's equations over earth of 100 Ω·m unless stated, earthed at the transformer (solidly unless stated) and at every home, not at cabinets. Voltages are judged against it, as EN 50160 does | IEC 60364-1; Carson 1926 |
 | A car that waits for a tariff starts when its window opens; heat pumps do not follow it | Hein et al. 2026; gridplan's own |
 | Without `[feed_in]`, solar systems feed in all they make beyond the home's own use. With it, new systems are capped at their connection, for good or for the stated years after they arrive; those in the grid file or a home today are not | § 9 EEG 2027, cap at the grid connection point; [state it](@/docs/study.md#feed-in) |
+| Without `[peak_shaving]`, solar systems count with all they make on the clear day. With it, every one, also those there today, counts with at most the stated share of its module power; with a cap as well the smaller of the two holds, not their product | § 11 (2) EnWG; VDE FNN, *Spitzenkappung*, 2017; [state it](@/docs/study.md#peak-shaving) |
 | Without `[reactive]`, solar systems draw no reactive power. With it, new systems follow Q(U) by the mean voltage of their connection's phases while they make power, each connection's as one inverter, or cos φ(P) from what they make after a cap | VDE-AR-N 4105:2026-03 §5.7.2.4; [state it](@/docs/study.md#reactive-power) |
 
 Two limits of the heat pump figures: the measured ones use water of 10 to 12 °C, and one that uses outside
@@ -213,6 +240,4 @@ older houses, state a larger range with `growth.heat_pump.kw`.
 ## The same result everywhere
 
 The same grid, study and version give the same result, to the last bit, with any number of threads, on any
-processor and in the browser. Tests hold it there: a fingerprint of the demonstration's findings is pinned and
-checked on Linux and macOS, and the browser module must agree with the program on all 7,500 judgements of the
-demonstration.
+processor and in the browser. [Tests](@/docs/checks.md#the-calculation) hold it there.

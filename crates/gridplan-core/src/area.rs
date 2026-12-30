@@ -10,9 +10,10 @@ use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fmt::Write;
+use std::sync::Arc;
 
 /// The first line of the [`table`].
-pub const TABLE_HEAD: &str = "study;street;homes;holds until;close;breaks in;first;futures broken;futures drawn;cheapest;cheapest eur;measure;decided;in service from;measure holds until;cable m;transformer kVA;regulated;connections turned;cable eur;transformer eur;measure eur;problem\n";
+pub const TABLE_HEAD: &str = "study;street;homes;holds until;close;breaks in;first;futures broken;futures drawn;cheapest;cheapest eur;measure;decided;in service from;measure holds until;cable m;transformer kVA;regulated;connections turned;cable eur;transformer eur;measure eur;problem";
 
 /// The streets of an area, answered one by one.
 #[derive(Clone, Debug, Serialize)]
@@ -61,7 +62,10 @@ pub struct AreaStreet {
     /// The study it takes its assumptions from.
     pub like: Option<String>,
     #[serde(skip)]
-    assumed: Assumed,
+    assumed: Arc<Assumed>,
+    /// The same as text, by which the streets of an area are grouped.
+    #[serde(skip)]
+    alike: Arc<str>,
     #[serde(skip)]
     versions: Versions,
 }
@@ -77,6 +81,7 @@ pub struct Priced {
 
 /// What is to be done in a street.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[expect(clippy::struct_excessive_bools, reason = "each says one thing a reader is told")]
 pub struct Plan {
     /// The fix's name.
     pub name: String,
@@ -93,6 +98,8 @@ pub struct Plan {
     pub until: Option<u16>,
     /// Whether it does not hold to the last examined year.
     pub ends: bool,
+    /// Whether the street breaks and holds no longer with it than without.
+    pub idle: bool,
     /// Whether it is a bridge only: limits under § 14a do not end the duty to reinforce.
     pub bridge: bool,
     /// The first year that breaks, if the fix comes later than that.
@@ -115,6 +122,7 @@ impl Plan {
             left_out: None,
             until: with.until,
             ends: with.until != last,
+            idle: breaks.is_some() && with.until <= without.until,
             bridge: fix.limit_14a,
             late: breaks.filter(|year| *year < decision.year),
         }
@@ -126,10 +134,11 @@ impl Plan {
             Some(year) => format!("It holds until {year} only."),
             None => "The street does not hold with it.".into(),
         };
+        let idle = self.idle.then(|| "It holds no longer than without it.".into());
         let late = self.late.map(|year| format!("The street breaks in {year}, before it is in service."));
         let bridge = self.bridge.then(|| "It is a bridge; the duty to reinforce stays.".into());
         let nothing = self.left_out.as_ref().map(|why| format!("It does nothing here: {}.", why.en));
-        nothing.into_iter().chain(self.ends.then_some(ends)).chain(late).chain(bridge).collect()
+        nothing.into_iter().chain(self.ends.then_some(ends)).chain(idle).chain(late).chain(bridge).collect()
     }
 }
 
@@ -162,6 +171,10 @@ pub struct Period {
     /// Costs stated as one sum for cable and transformer, or for something else, such as turned
     /// house connections.
     pub other_eur: f64,
+    /// Transformers counted here whose cost is unknown.
+    pub unpriced_transformers: u32,
+    /// Metres of cable counted here whose cost is unknown.
+    pub unpriced_cable_m: f64,
     /// House connections turned onto other phases.
     pub turned: u32,
     /// Measures that build something at an unknown cost.
@@ -191,7 +204,11 @@ impl Period {
             self.regulated += u32::from(plan.work.regulated);
         }
         match &plan.price {
-            None => self.no_cost += u32::from(plan.work.builds()),
+            None => {
+                self.no_cost += u32::from(plan.work.builds());
+                self.unpriced_transformers += u32::from(plan.work.transformer_kva.is_some());
+                self.unpriced_cable_m += plan.work.cable_m.unwrap_or(0.0);
+            }
             Some(Price { eur, cable_eur, transformer_eur, .. }) => {
                 let (cable, transformer) = (cable_eur.unwrap_or(0.0), transformer_eur.unwrap_or(0.0));
                 self.cable_eur += cable;
@@ -251,6 +268,9 @@ pub struct Assumed {
     /// A cap on what new solar systems feed in, if stated.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feed_in: Option<crate::study::FeedIn>,
+    /// Peak shaving, if stated.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub peak_shaving: Option<crate::study::PeakShaving>,
     /// The reactive power of new solar systems, if stated.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reactive: Option<crate::study::Reactive>,
@@ -303,6 +323,7 @@ impl AreaStreet {
                     price,
                     until: with.until,
                     ends: with.until != last,
+                    idle: false,
                     bridge: false,
                     late: None,
                     left_out: None,
@@ -310,6 +331,19 @@ impl AreaStreet {
             }),
         };
         let stem = file.strip_suffix(".toml").unwrap_or(file);
+        let assumed = Assumed {
+            years: study.years,
+            accept: study.accept,
+            voltage: study.voltage,
+            growth: study.growth,
+            medium_voltage: study.medium_voltage,
+            loading: study.loading,
+            tariff: study.tariff,
+            feed_in: study.feed_in,
+            peak_shaving: study.peak_shaving,
+            reactive: study.reactive,
+            four_wire: study.earthing.is_some(),
+        };
         let element = verdict.first_break.as_ref().and_then(|first| first.element);
         Some(AreaStreet {
             file: file.into(),
@@ -324,18 +358,8 @@ impl AreaStreet {
             verdict,
             versions,
             like: study.like,
-            assumed: Assumed {
-                years: study.years,
-                accept: study.accept,
-                voltage: study.voltage,
-                growth: study.growth,
-                medium_voltage: study.medium_voltage,
-                loading: study.loading,
-                tariff: study.tariff,
-                feed_in: study.feed_in,
-                reactive: study.reactive,
-                four_wire: study.earthing.is_some(),
-            },
+            alike: serde_json::to_string(&assumed).ok()?.into(),
+            assumed: assumed.into(),
         })
     }
 
@@ -394,17 +418,16 @@ impl Area {
         // The assumptions most streets share; among equals those of the earliest file.
         let mut by_file: Vec<&AreaStreet> = streets.iter().collect();
         by_file.sort_by(|a, b| a.file.cmp(&b.file));
-        let mut kinds: Vec<(&Assumed, usize)> = Vec::new();
+        let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
         for street in &by_file {
-            match kinds.iter_mut().find(|(assumed, _)| *assumed == &street.assumed) {
-                Some((_, count)) => *count += 1,
-                None => kinds.push((&street.assumed, 1)),
-            }
+            *kinds.entry(&street.alike).or_default() += 1;
         }
-        let assumed =
-            kinds.iter().rev().max_by_key(|(_, count)| *count).map(|(assumed, _)| (*assumed).clone());
-        let others =
-            by_file.iter().filter(|s| Some(&s.assumed) != assumed.as_ref()).map(|s| s.file.clone()).collect();
+        let most = kinds.values().max();
+        let common = by_file.iter().find(|s| kinds.get(&*s.alike) == most);
+        let assumed = common.map(|s| (*s.assumed).clone());
+        let others = (by_file.iter().filter(|s| common.is_some_and(|c| s.alike != c.alike)))
+            .map(|s| s.file.clone())
+            .collect();
         let versions = by_file.first().map(|s| s.versions.clone());
         Area { name: name.into(), years, build, assumed, others, streets, refused, versions }
     }
@@ -460,7 +483,7 @@ pub fn text(area: &Area) -> String {
     if !area.others.is_empty() {
         let _ = write!(
             text,
-            "\n\nThese assume other growth, limits, medium voltage, tariff, feed-in, reactive power, wiring or years than the rest, so their place says less: {}.",
+            "\n\nThese assume other growth, limits, medium voltage, tariff, feed-in, peak shaving, reactive power, wiring or years than the rest, so their place says less: {}.",
             area.others.join(", ")
         );
     }
@@ -586,7 +609,13 @@ fn building(area: &Area) -> String {
 /// The area for a spreadsheet: one line per study, fields parted by semicolons. A text that a
 /// spreadsheet would take for a formula begins with an apostrophe.
 pub fn table(area: &Area) -> String {
+    // The risk of every year stands behind the fixed columns, so that two tables can be compared.
+    let years: Vec<u16> = area.years.iter().map(|y| y.year).collect();
     let mut table = String::from(TABLE_HEAD);
+    for year in &years {
+        let _ = write!(table, ";broken % {year}");
+    }
+    table.push('\n');
     for s in &area.streets {
         let first = s.verdict.first_break.as_ref();
         let (broken, futures) = s.count().unzip();
@@ -594,7 +623,7 @@ pub fn table(area: &Area) -> String {
         let year = |y: Option<u16>| y.map_or(String::new(), |y| y.to_string());
         let _ = writeln!(
             table,
-            "{};{};{};{};{};{};{};{};{};{};{};{};",
+            "{};{};{};{};{};{};{};{};{};{};{};{};{}",
             cell(&s.file),
             cell(&s.name),
             s.homes,
@@ -607,13 +636,30 @@ pub fn table(area: &Area) -> String {
             cell(s.cheapest.as_ref().map_or("", |f| &f.name)),
             s.cheapest.as_ref().map_or(String::new(), |f| format!("{:.0}", f.eur)),
             s.plan.as_ref().map_or_else(|| ";".repeat(10), columns),
+            risks(&s.verdict, &years),
         );
     }
     for refused in &area.refused {
         let problems: Vec<String> = refused.problems.iter().map(ToString::to_string).collect();
-        let _ = writeln!(table, "{}{}{}", cell(&refused.file), ";".repeat(22), cell(&problems.join(" | ")));
+        let _ = writeln!(
+            table,
+            "{}{}{}{}",
+            cell(&refused.file),
+            ";".repeat(22),
+            cell(&problems.join(" | ")),
+            ";".repeat(years.len())
+        );
     }
     table
+}
+
+/// The share of broken futures in each of these years, after the empty column for a problem.
+fn risks(verdict: &Verdict, years: &[u16]) -> String {
+    let share = |year: &u16| {
+        let of = verdict.years.iter().find(|y| y.year == *year && y.futures > 0);
+        of.map_or(String::new(), |y| format!("{:.0}", f64::from(y.broken) * 100.0 / f64::from(y.futures)))
+    };
+    years.iter().fold(String::new(), |all, year| format!("{all};{}", share(year)))
 }
 
 /// The plan of a street in the table.

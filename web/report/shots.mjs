@@ -78,6 +78,7 @@ for (const colorScheme of ["light", "dark"]) {
   await page.goto(report("Musterstadt/area.html").href);
   await page.locator("#order a").first().waitFor();
   await save(page, `area-${colorScheme}`);
+  await page.setViewportSize({ width: 1440, height: 900 });
   // Every street answered, then the overview with a year chosen.
   await page.goto(new URL("streets", desk).href);
   await page.waitForFunction(() => !document.querySelector(".note") && document.querySelectorAll("#order tbody tr").length === 12, null, { timeout: 180_000 });

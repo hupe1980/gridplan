@@ -210,6 +210,30 @@ pub(crate) const REACTIVE_NONE: Assumption = Assumption {
     source: OWN,
 };
 
+/// Peak shaving in planning.
+pub(crate) const SHAVED: Assumption = Assumption {
+    text: Words {
+        en: "Peak shaving: every solar system, those there today too, is counted with at most the stated share of its rated power, taken as its module power; with a cap on what it feeds in, the smaller of the two counts. The street is planned for that, and the operator has to be able to limit the systems.",
+        de: "Spitzenkappung: Jede Solaranlage, auch die von heute, zählt mit höchstens dem angegebenen Anteil ihrer Nennleistung, die als Modulleistung gilt; mit einer Einspeisegrenze zählt der kleinere Wert. Die Straße wird dafür geplant, und der Netzbetreiber muss die Anlagen abregeln können.",
+    },
+    source: Words {
+        en: "§ 11 (2) EnWG, BGBl. 2026 I Nr. 425, up to 3 % of a year's energy; as a power: VDE FNN, Spitzenkappung, 2017, Table 1",
+        de: "§ 11 Abs. 2 EnWG, BGBl. 2026 I Nr. 425, bis zu 3 % der Jahresenergie; als Leistung: VDE FNN, Spitzenkappung, 2017, Tabelle 1",
+    },
+};
+
+/// No peak shaving.
+pub(crate) const NOT_SHAVED: Assumption = Assumption {
+    text: Words {
+        en: "Solar systems are counted with all they make on the clear day. From 2027 operators have to plan with up to 3 % of a year's energy shaved off every system; state it with [peak_shaving].",
+        de: "Solaranlagen zählen mit allem, was sie am klaren Tag erzeugen. Ab 2027 müssen Netzbetreiber mit einer Kappung von bis zu 3 % der Jahresenergie jeder Anlage planen; das gehört unter [peak_shaving].",
+    },
+    source: Words {
+        en: "§ 11 (2) EnWG, BGBl. 2026 I Nr. 425, in force 2027-01-01",
+        de: "§ 11 Abs. 2 EnWG, BGBl. 2026 I Nr. 425, in Kraft ab 1.1.2027",
+    },
+};
+
 /// New solar systems that draw reactive power by cos φ(P).
 pub(crate) const REACTIVE: Assumption = Assumption {
     text: Words {
@@ -318,6 +342,8 @@ pub struct Home {
     element_runs: f64,
     /// For a car that waits for a tariff's window: when it opens, and the car's offset, in minutes.
     waits: Option<(f64, f64)>,
+    /// The most a solar system makes, relative to its rated power.
+    most_sun: f64,
 }
 
 impl Home {
@@ -351,6 +377,7 @@ impl Home {
             element_kw: draw.within(ELEMENT_KW),
             element_runs: draw.within(ELEMENT_RUNS),
             waits: None,
+            most_sun: most_sun(study),
         };
         // Drawn on a stream of its own, so a study without a tariff keeps every other draw.
         if let Some(tariff) = &study.tariff {
@@ -385,6 +412,12 @@ impl Home {
     /// Whether the home has a device when this share of homes has one.
     pub fn has(&self, device: Device, share: f64) -> bool {
         self.arrives[device as usize] < share
+    }
+
+    /// The rated kW of a device, a heat pump with its heating element.
+    pub(crate) fn rated_kw(&self, device: Device) -> f64 {
+        let element = if device == Device::HeatPump { self.element_kw } else { 0.0 };
+        self.kw[device as usize] + element
     }
 
     /// The rated kW of a solar system that arrives within the study's years, 0 for one the home
@@ -475,7 +508,7 @@ impl Home {
 
     /// Adds the solar system's feed-in, as negative power in kW per phase, to every step.
     pub fn add_solar(&self, to: &mut [[f64; 3]]) {
-        sunny(to, |p, sun| self.wired[2].add(p, -self.kw[2] * sun));
+        sunny(to, self.most_sun, |p, sun| self.wired[2].add(p, -self.kw[2] * sun));
     }
 
     /// Says that a device is in the home from the first year on.
@@ -504,14 +537,21 @@ fn waited(arrival: f64, waits: Option<(f64, f64)>) -> f64 {
     }
 }
 
-/// Calls `add` for every step with sun, with the power of a solar system relative to its rated one.
-pub(crate) fn sunny(to: &mut [[f64; 3]], add: impl Fn(&mut [f64; 3], f64)) {
+/// The most a solar system is counted with, relative to its rated power: all of it, or what peak
+/// shaving leaves.
+pub(crate) fn most_sun(study: &Study) -> f64 {
+    study.peak_shaving.as_ref().map_or(1.0, |shaving| shaving.solar)
+}
+
+/// Calls `add` for every step with sun, with the power of a solar system relative to its rated
+/// one, `most` at the most.
+pub(crate) fn sunny(to: &mut [[f64; 3]], most: f64, add: impl Fn(&mut [f64; 3], f64)) {
     for (step, p) in to.iter_mut().enumerate().skip(COLD_DAYS * DAY) {
         let time = ((step % DAY) as f64 + 0.5) * STEP_MINUTES as f64 / 60.0;
         let away = (time - 13.0) / SOLAR_HALF_DAY_H;
         let height = 1.0 - away * away;
         if height > 0.0 {
-            add(p, SOLAR_PEAK * height);
+            add(p, (SOLAR_PEAK * height).min(most));
         }
     }
 }

@@ -170,6 +170,90 @@ async fn an_event_says_what_changed_and_nothing_twice() {
 }
 
 #[tokio::test]
+async fn an_event_that_could_not_be_written_is_written_later() {
+    let at = service("late-event", false, None);
+    let journal = at.folder.join("events.jsonl");
+    // A folder in the place of the file: nothing can be added to it.
+    std::fs::create_dir(&journal).unwrap();
+    at.settle();
+    assert_eq!(at.get("/api/v1/area").await.1["total"], 1);
+    std::fs::remove_dir(&journal).unwrap();
+    assert_eq!(at.settle(), 0);
+    let events = at.get("/api/v1/events").await.1;
+    assert_eq!(events["items"].as_array().unwrap().len(), 1, "{events}");
+    at.settle();
+    assert_eq!(at.get("/api/v1/events").await.1, events);
+
+    std::fs::write(&journal, "<<<<<<< HEAD\n").unwrap();
+    let again = Planner::new(at.folder.clone(), "urn:gridplan:test", false, RunOptions::default());
+    assert!(again.unwrap_err().starts_with("events.jsonl: line 1 is no event"));
+}
+
+#[tokio::test]
+async fn a_file_taken_away_for_a_moment_loses_nothing() {
+    let at = service("moment", false, None);
+    at.settle();
+    let (study, aside) = (at.folder.join("a.toml"), at.folder.join("a.toml~"));
+    std::fs::rename(&study, &aside).unwrap();
+    at.planner.step();
+    assert_eq!(at.get("/api/v1/area").await.1["total"], 1);
+    std::fs::rename(&aside, &study).unwrap();
+    assert_eq!(at.settle(), 0);
+    assert_eq!(at.get("/api/v1/events").await.1["items"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_refusal_is_a_problem_and_keeps_the_place_of_the_folder_to_itself() {
+    let at = service("refusals", false, Some("s3cret"));
+    at.settle();
+    let token = ("authorization", "Bearer s3cret");
+    for (method, path, headers, status) in [
+        ("GET", "/api/v1/area?year=soon", vec![token], StatusCode::BAD_REQUEST),
+        ("GET", "/api/v1/nothing", vec![token], StatusCode::NOT_FOUND),
+        ("DELETE", "/api/v1/area", vec![token], StatusCode::METHOD_NOT_ALLOWED),
+        ("POST", "/api/v1/studies", vec![token], StatusCode::UNSUPPORTED_MEDIA_TYPE),
+        ("GET", "/api/v1/area", vec![], StatusCode::UNAUTHORIZED),
+        ("GET", "/api/v1/area", vec![token, ("host", "evil.example")], StatusCode::FORBIDDEN),
+    ] {
+        let (found, problem) = at.ask(method, path, &headers, "{}").await;
+        assert_eq!((found, &problem["status"]), (status, &json!(status.as_u16())), "{method} {path}");
+        assert!(problem["detail"].as_str().is_some_and(|why| !why.is_empty()), "{problem}");
+    }
+    // The study it follows is no text: the refusal names the file, not where the folder lies.
+    std::fs::write(at.folder.join("base.toml"), b"\xff").unwrap();
+    let etag = at.ask("GET", "/api/v1/streets/a.toml", &[token], "").await.1["etag"].clone();
+    let follower = "like = \"base.toml\"\ngrid = \"street.json\"\n";
+    let headers = [token, ("if-match", etag.as_str().unwrap())];
+    let (status, refusal) = at.ask("PUT", "/api/v1/streets/a.toml/study", &headers, follower).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(refusal["problems"][0]["place"]["en"], "base.toml", "{refusal}");
+    std::fs::remove_dir_all(&at.folder).unwrap();
+    at.planner.step();
+    let trouble = at.ask("GET", "/api/v1/area", &[token], "").await.1["trouble"].to_string();
+    assert!(trouble.contains("refusals: not found"), "{trouble}");
+    assert!(!trouble.contains(&*at.folder.to_string_lossy()), "{trouble}");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_saved_study_keeps_its_place_and_who_may_write_it() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let at = service("permissions", false, None);
+    let real = at.folder.join("real");
+    std::fs::rename(at.folder.join("a.toml"), &real).unwrap();
+    symlink("real", at.folder.join("a.toml")).unwrap();
+    std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o664)).unwrap();
+    at.settle();
+    let etag = at.get("/api/v1/streets/a.toml").await.1["etag"].as_str().unwrap().to_owned();
+    let changed = format!("{}# changed\n", short());
+    let path = "/api/v1/streets/a.toml/study";
+    assert_eq!(at.ask("PUT", path, &[("if-match", &etag)], &changed).await.0, StatusCode::OK);
+    assert!(at.folder.join("a.toml").is_symlink());
+    assert_eq!(std::fs::read_to_string(&real).unwrap(), changed);
+    assert_eq!(std::fs::metadata(&real).unwrap().permissions().mode() & 0o777, 0o664);
+}
+
+#[tokio::test]
 async fn a_study_is_saved_only_if_it_is_accepted_and_current() {
     let at = service("save", false, None);
     at.settle();
@@ -273,6 +357,13 @@ async fn a_choice_is_found_paged_and_walked_through() {
     assert_eq!((&street["before"], &street["after"]["name"]), (&Value::Null, &json!("Bergstraße")));
     let (_, table) = at.get("/api/v1/area.csv").await;
     assert_eq!(table.as_str().unwrap().lines().count(), 5);
+    // Refused studies are in the table of all and where a search finds them, in no other choice.
+    std::fs::write(at.folder.join("bad.toml"), "x").unwrap();
+    at.settle();
+    for (query, lines) in [("", 6), ("?find=bad", 2), ("?find=berg", 3), ("?year=0", 5)] {
+        let (_, table) = at.get(&format!("/api/v1/area.csv{query}")).await;
+        assert_eq!(table.as_str().unwrap().lines().count(), lines, "{query}");
+    }
 }
 
 #[tokio::test]
@@ -429,9 +520,14 @@ async fn a_choice_combines_its_counters_hold_and_a_decided_street_keeps_its_way_
     assert_eq!(at.ask("PUT", &format!("{path}/study"), &[("if-match", etag)], &body).await.0, StatusCode::OK);
     at.settle();
     let now = get("find=nord&build=2030").await;
-    assert_eq!(now["counts"], json!({"any": 1, "undecided": 0, "decided": 1, "unsolved": 0, "holding": 0}));
+    assert_eq!(
+        now["counts"],
+        json!({"any": 1, "undecided": 0, "decided": 1, "short": 1, "unsolved": 0, "holding": 0})
+    );
     // Every counter is what its choice gives.
-    for (state, query) in [("any", ""), ("undecided", "&decided=false"), ("decided", "&decided=true")] {
+    for (state, query) in
+        [("any", ""), ("undecided", "&decided=false"), ("decided", "&decided=true"), ("short", "&short=true")]
+    {
         for time in ["", "&build=2030", "&build=2035", "&year=2035"] {
             let count = get(&format!("find=nord{time}")).await["counts"][state].clone();
             assert_eq!(count, get(&format!("find=nord{time}{query}")).await["found"], "{state} {time}");

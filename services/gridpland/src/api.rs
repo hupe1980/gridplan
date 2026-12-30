@@ -1,9 +1,10 @@
 //! The desk and the interface for programs.
 
 use crate::planner::{Planner, Unsaved};
-use crate::view::{Choice, Now, One};
-use axum::extract::{DefaultBodyLimit, Path, Query, State};
-use axum::http::{HeaderMap, HeaderName, StatusCode, header};
+use crate::view::Choice;
+use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
@@ -39,6 +40,7 @@ pub fn router(planner: Arc<Planner>) -> Router {
         .route("/api/v1/events", get(events))
         .nest_service("/mcp", gridplan_service::mcp::service(crate::mcp::tools(planner.clone())))
         .fallback(missing)
+        .layer(middleware::from_fn(worded))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .with_state(planner)
 }
@@ -71,31 +73,55 @@ async fn described() -> impl IntoResponse {
     (PLAIN, [(header::CONTENT_TYPE, "application/json")], include_str!("../openapi.json"))
 }
 
-async fn area(
-    State(planner): Shared,
-    Query(choice): Query<Choice>,
-) -> ([(HeaderName, &'static str); 3], Json<Now>) {
-    (PLAIN, Json(planner.now(&choice)))
+/// Every refusal to a program is a problem document (RFC 9457), also what the framework refuses.
+async fn worded(request: Request, next: Next) -> Response {
+    let api = request.uri().path().starts_with("/api/");
+    let response = next.run(request).await;
+    let status = response.status();
+    let kind = response.headers().get(header::CONTENT_TYPE);
+    let told = kind.is_some_and(|kind| kind.as_bytes().starts_with(b"application/problem+json"));
+    if !api || told || !(status.is_client_error() || status.is_server_error()) {
+        return response;
+    }
+    let why = axum::body::to_bytes(response.into_body(), 1 << 12).await.unwrap_or_default();
+    let why = String::from_utf8_lossy(&why);
+    let why = if why.is_empty() { "the interface has nothing here; see /openapi.json" } else { &*why };
+    problem(status, status.canonical_reason().unwrap_or("refused"), why, json!({}))
 }
 
-async fn table(State(planner): Shared, Query(choice): Query<Choice>) -> impl IntoResponse {
+/// Runs what may take long, such as putting an area together, beside the requests of others.
+async fn aside<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, Response> {
+    tokio::task::spawn_blocking(work).await.map_err(|_| broken())
+}
+
+async fn area(State(planner): Shared, Query(choice): Query<Choice>) -> Result<impl IntoResponse, Response> {
+    Ok((PLAIN, Json(aside(move || planner.now(&choice)).await?)))
+}
+
+async fn table(State(planner): Shared, Query(choice): Query<Choice>) -> Result<impl IntoResponse, Response> {
     let kind = [
         (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
         (header::CONTENT_DISPOSITION, "attachment; filename=\"area.csv\""),
     ];
     // With a byte order mark, spreadsheets read the umlauts.
-    (PLAIN, kind, format!("\u{feff}{}", choice.table(&planner.area())))
+    Ok((PLAIN, kind, aside(move || format!("\u{feff}{}", choice.table(&planner.area()))).await?))
 }
 
 async fn street(State(planner): Shared, Path(file): Path<String>, Query(choice): Query<Choice>) -> Response {
-    let known = |one: One| (PLAIN, Json(one)).into_response();
-    planner.one(&file, &choice).map_or_else(unknown, known)
+    match aside(move || planner.one(&file, &choice)).await {
+        Ok(Some(one)) => (PLAIN, Json(one)).into_response(),
+        Ok(None) => unknown(),
+        Err(broken) => broken,
+    }
 }
 
 async fn report(State(planner): Shared, Path(file): Path<String>) -> Response {
-    match planner.report(&file) {
-        Some(page) => (PLAIN, [(header::CONTENT_SECURITY_POLICY, REPORT_POLICY)], Html(page)).into_response(),
-        None => unknown(),
+    match aside(move || planner.report(&file)).await {
+        Ok(Some(page)) => {
+            (PLAIN, [(header::CONTENT_SECURITY_POLICY, REPORT_POLICY)], Html(page)).into_response()
+        }
+        Ok(None) => unknown(),
+        Err(broken) => broken,
     }
 }
 

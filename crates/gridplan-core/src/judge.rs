@@ -1,7 +1,7 @@
 //! Judging futures: which moments load the street most, and what the power flow says there.
 
 use crate::connect::{Connection, with_power};
-use crate::home::{COLD_DAYS, DAY, Home, STEP_MINUTES, STEPS, TAN_PHI, sunny};
+use crate::home::{COLD_DAYS, DAY, Home, STEP_MINUTES, STEPS, TAN_PHI, most_sun, sunny};
 use crate::street::Street;
 use crate::study::{Curve, Device, FeedIn, Study};
 use crate::watch::{Kind, Watch};
@@ -125,7 +125,7 @@ pub(crate) struct Drawn {
     future: u32,
     /// Homes with each device, per year.
     devices: Vec<[u32; 3]>,
-    /// Connections turned onto other phases, per year.
+    /// Connections that stand turned onto other phases, per year.
     pub(crate) turned: Vec<u32>,
     /// (index of the year, step).
     moments: Vec<(usize, usize)>,
@@ -141,23 +141,25 @@ pub(crate) struct Drawn {
 
 /// Which time steps of a future are calculated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Steps {
+pub(crate) enum Steps<'a> {
     /// Those predicted to load the street most, in every year.
     Chosen,
     /// All of them, in every year.
     Every,
     /// All of them in one year, by its place in the study; none in the others.
     Year(usize),
+    /// Those predicted to load the street most in one year, by its place; none in the others.
+    Worst(usize),
+    /// These of one year, by its place.
+    These(usize, &'a [usize]),
     /// None: only the devices and the turns of each year.
     None,
 }
 
 /// Draws one future and chooses its moments in every year.
-pub(crate) fn draw(street: &Street, study: &Study, future: u32, steps: Steps) -> Drawn {
+pub(crate) fn draw(street: &Street, study: &Study, future: u32, steps: Steps<'_>) -> Drawn {
     let count = street.connections.len();
-    let homes: Vec<Vec<Home>> = street
-        .connections
-        .iter()
+    let homes: Vec<Vec<Home>> = (street.connections.iter())
         .map(|c| (0..c.homes).map(|n| home(street, study, future, c, n)).collect())
         .collect();
     // kW per connection, step and phase: all of it, and the part that draws reactive power.
@@ -173,13 +175,14 @@ pub(crate) fn draw(street: &Street, study: &Study, future: u32, steps: Steps) ->
     let mut fresh = vec![vec![[0.0; 3]; if q_u { STEPS } else { 0 }]; count];
     for (p, connection) in total.iter_mut().zip(&street.connections) {
         if let Some(roof) = connection.roof {
-            sunny(p, |p, sun| p.iter_mut().zip(roof).for_each(|(p, kw)| *p -= kw * sun));
+            sunny(p, most_sun(study), |p, sun| p.iter_mut().zip(roof).for_each(|(p, kw)| *p -= kw * sun));
         }
     }
     let mut sun = vec![0.0; STEPS];
-    sunny_steps(&mut sun);
+    sunny_steps(&mut sun, most_sun(study));
     let mut drawn = Drawn { future, ..Drawn::default() };
     let mut before = [f64::NEG_INFINITY; 3];
+    let mut turn = vec![0; count];
     for (y, year) in study.years.iter().enumerate() {
         let shares = Device::ALL.map(|d| street.share(study, d, *year));
         // Devices only arrive, so each is added in the year it comes and stays.
@@ -231,13 +234,18 @@ pub(crate) fn draw(street: &Street, study: &Study, future: u32, steps: Steps) ->
         let mut devices = Device::ALL.map(have);
         devices[Device::Solar as usize] += street.roofs();
         drawn.devices.push(devices);
-        let turn = if street.balanced { turns(street, total) } else { vec![0; count] };
+        // Turned once, by what is there then; what arrives later finds the phases as they are.
+        if street.rules.turn == Some(*year) {
+            turn = turns(street, total);
+        }
         drawn.turned.push(turn.iter().filter(|t| **t != 0).count() as u32);
         let chosen = match steps {
             Steps::Chosen => moments(street, study, total, &turn, reactive),
             Steps::Every => (0..STEPS).collect(),
             Steps::Year(only) if only == y => (0..STEPS).collect(),
-            Steps::Year(_) | Steps::None => Vec::new(),
+            Steps::Worst(only) if only == y => moments(street, study, total, &turn, reactive),
+            Steps::These(only, these) if only == y => these.to_vec(),
+            Steps::Year(_) | Steps::Worst(_) | Steps::These(..) | Steps::None => Vec::new(),
         };
         for step in chosen {
             drawn.moments.push((y, step));
@@ -316,9 +324,9 @@ fn kept(fresh: &[f64; 3], total: &[f64; 3], most: Option<f64>) -> [f64; 3] {
 }
 
 /// The sun's share of a solar system's rated power, step by step.
-fn sunny_steps(sun: &mut [f64]) {
+fn sunny_steps(sun: &mut [f64], most: f64) {
     let mut each = vec![[0.0; 3]; sun.len()];
-    sunny(&mut each, |p, sun| p[0] = sun);
+    sunny(&mut each, most, |p, sun| p[0] = sun);
     sun.iter_mut().zip(each).for_each(|(sun, p)| *sun = p[0]);
 }
 
@@ -346,7 +354,13 @@ fn capped(power: &[[f64; 3]], most_kw: f64) -> Vec<[f64; 3]> {
 }
 
 /// One home of a connection, with the devices it has today.
-fn home(street: &Street, study: &Study, future: u32, connection: &Connection, number: u32) -> Home {
+pub(crate) fn home(
+    street: &Street,
+    study: &Study,
+    future: u32,
+    connection: &Connection,
+    number: u32,
+) -> Home {
     let mut home = Home::draw(study, future, connection.load, number, street.limited);
     for device in Device::ALL {
         let roofed = if device == Device::Solar { connection.roofed } else { 0 };
@@ -384,10 +398,21 @@ fn moments(
     }
     let predict = |watch: &Watch| {
         let mut value = [watch.base as f32; STEPS];
-        for (row, power) in power.iter().enumerate() {
+        let weights = |row: usize| {
             let of = if row % 6 < 3 { &watch.p } else { &watch.q };
-            let weight = of[row / 6 * 3 + row % 3] as f32;
-            for (value, power) in value.iter_mut().zip(power) {
+            of[row / 6 * 3 + row % 3] as f32
+        };
+        // Four rows at a time: each step is then read and written once for four products.
+        let of_weight: Vec<(f32, &[f32; STEPS])> =
+            power.iter().enumerate().map(|(row, p)| (weights(row), p)).filter(|(w, _)| *w != 0.0).collect();
+        let (fours, rest) = of_weight.as_chunks::<4>();
+        for [(a, p), (b, q), (c, r), (d, s)] in fours {
+            for (step, value) in value.iter_mut().enumerate() {
+                *value += a * p[step] + b * q[step] + c * r[step] + d * s[step];
+            }
+        }
+        for (weight, power) in rest {
+            for (value, power) in value.iter_mut().zip(power.iter()) {
                 *value += weight * power;
             }
         }
@@ -448,12 +473,16 @@ fn turned(power: [f64; 3], turn: usize) -> [f64; 3] {
     out
 }
 
+/// A turn that takes away less than this share of a feeder's unevenness is not made.
+const TURN_PAYS: f64 = 0.05;
+
 /// How far each connection is turned so that, feeder by feeder, the phases carry the cold days'
-/// mean demand and the clear day's mean feed-in about equally. Connections are taken largest
-/// unbalance first, each with the turn that leaves its feeder most even so far; a tie keeps the
-/// smaller turn, so a balanced connection is never turned. Only three-phase connections are
+/// mean demand and the clear day's mean feed-in more equally. The turn that evens its feeder most
+/// comes first, then the next, until none takes away [`TURN_PAYS`] of what the feeder had; so the
+/// few connections that matter are turned and the others stay. Only three-phase connections are
 /// turned: the phase of a one-phase one is the grid file's.
 fn turns(street: &Street, total: &[Vec<[f64; 3]>]) -> Vec<usize> {
+    type Weight = [[f64; 3]; 2];
     let split = COLD_DAYS * DAY;
     let mean = |steps: &[[f64; 3]], sign: f64| {
         let mut sum = [0.0; 3];
@@ -462,54 +491,52 @@ fn turns(street: &Street, total: &[Vec<[f64; 3]>]) -> Vec<usize> {
         }
         sum.map(|s| s / steps.len().max(1) as f64)
     };
-    let weights: Vec<[[f64; 3]; 2]> = total
+    let weights: Vec<Weight> = total
         .iter()
         .zip(&street.connections)
         .map(|(p, c)| [mean(&p[..split], 1.0), mean(&p[split..], -1.0)].map(|w| wired(&c.phases, w)))
         .collect();
-    let spread = |w: &[[f64; 3]; 2]| {
-        w.iter()
-            .map(|w| w.iter().fold(f64::MIN, |a, b| a.max(*b)) - w.iter().fold(f64::MAX, |a, b| a.min(*b)))
-            .sum::<f64>()
+    let uneven = |sum: &Weight| {
+        let of = |s: &[f64; 3]| {
+            let m = s.iter().sum::<f64>() / 3.0;
+            s.iter().map(|x| (x - m) * (x - m)).sum::<f64>()
+        };
+        sum.iter().map(of).sum::<f64>()
     };
-    let uneven = |sum: &[[f64; 3]; 2]| {
-        sum.iter()
-            .map(|s| {
-                let m = s.iter().sum::<f64>() / 3.0;
-                s.iter().map(|x| (x - m) * (x - m)).sum::<f64>()
-            })
-            .sum::<f64>()
-    };
-    let mut turn = vec![0; total.len()];
-    // Per feeder: what its one-phase connections carry, which stays, and the connections to turn.
-    let mut feeders: BTreeMap<Id, ([[f64; 3]; 2], Vec<usize>)> = BTreeMap::new();
+    let mut feeders: BTreeMap<Id, (Weight, Vec<usize>)> = BTreeMap::new();
     for (c, connection) in street.connections.iter().enumerate() {
         let Some(feeder) = street.feeder.get(&connection.node) else { continue };
-        let (fixed, members) = feeders.entry(*feeder).or_default();
+        let (sum, members) = feeders.entry(*feeder).or_default();
+        for (s, w) in sum.iter_mut().zip(&weights[c]) {
+            s.iter_mut().zip(w).for_each(|(s, w)| *s += w);
+        }
         if connection.phases.len() == 3 {
             members.push(c);
-        } else {
-            for (f, w) in fixed.iter_mut().zip(&weights[c]) {
-                f.iter_mut().zip(w).for_each(|(f, w)| *f += w);
-            }
         }
     }
-    for (fixed, members) in feeders.values_mut() {
-        members.sort_by(|a, b| spread(&weights[*b]).total_cmp(&spread(&weights[*a])).then(a.cmp(b)));
-        let mut sum = *fixed;
-        for c in members.iter() {
-            let with = |t: usize| {
-                let mut next = sum;
-                for (n, w) in next.iter_mut().zip(&weights[*c]) {
-                    n.iter_mut().zip(turned(*w, t)).for_each(|(n, w)| *n += w);
+    let mut turn = vec![0; total.len()];
+    for (sum, members) in feeders.values_mut() {
+        let pays = TURN_PAYS * uneven(sum);
+        loop {
+            let with = |c: usize, by: usize| {
+                let mut next = *sum;
+                for (n, w) in next.iter_mut().zip(&weights[c]) {
+                    let moved = turned(*w, by).into_iter().zip(w);
+                    n.iter_mut().zip(moved).for_each(|(n, (to, from))| *n += to - from);
                 }
                 next
             };
-            let best = (0..3)
-                .min_by(|a, b| uneven(&with(*a)).total_cmp(&uneven(&with(*b))).then(a.cmp(b)))
-                .unwrap_or(0);
-            sum = with(best);
-            turn[*c] = best;
+            let open = members.iter().filter(|c| turn[**c] == 0);
+            let each = open.flat_map(|c| [1, 2].map(|by| (uneven(&with(*c, by)), *c, by)));
+            // The first among equals.
+            let best = each.min_by(|a, b| a.0.total_cmp(&b.0).then((a.1, a.2).cmp(&(b.1, b.2))));
+            let Some((left, c, by)) = best else { break };
+            let gain = uneven(sum) - left;
+            if gain <= 0.0 || gain < pays {
+                break;
+            }
+            *sum = with(c, by);
+            turn[c] = by;
         }
     }
     turn
@@ -610,6 +637,51 @@ pub(crate) fn judge(
         }
     }
     Ok(findings)
+}
+
+/// How far every element goes beyond a limit in each season of one drawn future, at the moments
+/// calculated. A season without a solution stands there with element 0 and no end.
+pub(crate) type Beyond = BTreeMap<(Season, Limit, Id), f64>;
+
+/// What each of these futures breaks, and how far.
+pub(crate) fn beyond(street: &Street, study: &Study, drawn: &[Drawn]) -> Result<Vec<Beyond>, Error> {
+    let solved = solve(street, &street.grid, study, drawn, Some(1))?;
+    let rows = Rows::of(street, &solved);
+    let mut k = 0;
+    let mut all = Vec::with_capacity(drawn.len());
+    for future in drawn {
+        let mut found = Beyond::new();
+        for (_, step) in &future.moments {
+            let season = Moment::at(*step).season;
+            let mut note = |limit: Limit, element: Id, by: f64| {
+                if by > SLACK {
+                    let most = found.entry((season, limit, element)).or_insert(by);
+                    *most = most.max(by);
+                }
+            };
+            if solved.ok(k) {
+                for (node, _, value) in rows.values(k) {
+                    note(Limit::LowVoltage, node, study.voltage.min - value);
+                    note(Limit::HighVoltage, node, value - study.voltage.max);
+                }
+                for (branch, value) in rows.loadings(street, k) {
+                    note(Limit::Overload, branch, value - allowed(&street.model, study, branch));
+                }
+            } else {
+                note(Limit::NoSolution, 0, f64::INFINITY);
+            }
+            k += 1;
+        }
+        all.push(found);
+    }
+    Ok(all)
+}
+
+impl Drawn {
+    /// The steps to be calculated, of all years.
+    pub(crate) fn steps(&self) -> impl Iterator<Item = usize> + '_ {
+        self.moments.iter().map(|(_, step)| *step)
+    }
 }
 
 /// Which result rows are judged, and the batch's voltages and loadings, read once.
@@ -901,8 +973,8 @@ mod tests {
         assert_eq!(turned(turned(power, 1), 2), power);
     }
 
-    /// Three like homes that load L1 only, on one feeder: the first keeps its phases, the next
-    /// goes to L2, the last to L3. A one-phase home counts and is not turned.
+    /// Three like homes that load L1 only, on one feeder: one goes to L2, one to L3, the last keeps
+    /// its phases. A one-phase home counts and is not turned; an even feeder is left alone.
     #[test]
     fn three_homes_on_one_phase_are_spread_over_three() {
         let study = Study::from_toml(crate::demo::STUDY).unwrap();
@@ -912,25 +984,13 @@ mod tests {
         let home = |phases: Vec<usize>| Connection { node, phases, ..like.clone() };
         street.connections = vec![home(vec![0, 1, 2]), home(vec![0, 1, 2]), home(vec![0, 1, 2])];
         let load = vec![[3.0, 0.0, 0.0]; STEPS];
-        assert_eq!(turns(&street, &[load.clone(), load.clone(), load.clone()]), [0, 1, 2]);
+        assert_eq!(turns(&street, &[load.clone(), load.clone(), load.clone()]), [1, 2, 0]);
 
         street.connections.insert(0, home(vec![0]));
-        // 9 kW stay on L1: the first goes to L2, the next to L3, the last ties L2 and L3 and takes
-        // the smaller turn.
+        // 9 kW stay on L1, so all three leave it; the last ties L2 and L3 and takes the smaller turn.
         let one = vec![[0.0, 0.0, 9.0]; STEPS];
         assert_eq!(turns(&street, &[one, load.clone(), load.clone(), load]), [0, 1, 2, 1]);
-    }
-
-    /// A fix that only turns and finds nothing to turn is left out with its reason.
-    #[test]
-    fn a_fix_that_finds_nothing_to_turn_is_left_out() {
-        let text = format!("{}\n[[fix]]\nname = \"P\"\nbalance_phases = true\n", crate::demo::STUDY);
-        let study = Study::from_toml(&text).unwrap();
-        let mut street = Street::new(crate::demo::STREET, &study).unwrap();
-        if let Some(Ok(fixed)) = street.fixed.get_mut(4) {
-            fixed.connections.iter_mut().for_each(|c| c.phases = vec![0]);
-        }
-        let laid = crate::lay(&street, &study, 4, &crate::RunOptions::default()).unwrap();
-        assert!(laid.street.unwrap_err().en.contains("no house connection needs turning"));
+        let even = vec![[1.0, 1.0, 1.0]; STEPS];
+        assert_eq!(turns(&street, &[even.clone(), even.clone(), even.clone(), even]), [0; 4]);
     }
 }

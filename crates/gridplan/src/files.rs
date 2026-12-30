@@ -21,8 +21,12 @@ pub const AREA_TABLE: &str = "area.csv";
 /// Where answers are kept, in the folder of their studies. It can be deleted at any time.
 pub const KEPT: &str = ".gridplan";
 
-/// The module of the calculation is large and the same for every street.
-static MODULE: LazyLock<String> = LazyLock::new(|| fingerprint(&[report::MODULE]));
+/// What calculates: the programs that read the grid and the module, which is large and the same for
+/// every street. An answer of another program is no answer: it may read the same grid differently.
+static PROGRAM: LazyLock<String> = LazyLock::new(|| {
+    let versions = [env!("CARGO_PKG_VERSION"), gridplan_core::GRIDFLOW];
+    fingerprint(&[versions[0].as_bytes(), versions[1].as_bytes(), report::MODULE])
+});
 /// What a report is made of besides its data.
 static PAGE: LazyLock<String> = LazyLock::new(|| fingerprint(&[report::blank().as_bytes()]));
 
@@ -421,7 +425,7 @@ pub fn answer(path: &Path, report: bool, options: &RunOptions) -> Result<Answer,
     let folder = path.parent().unwrap_or(Path::new(""));
     let one = || -> Result<Answer, Failure> {
         let to = path.with_extension("html");
-        if report && to.ends_with(AREA_PAGE) {
+        if report && name(&to).eq_ignore_ascii_case(AREA_PAGE) {
             return Err(Failure::Other(Text::new(
                 "its report would be the page of the area; rename it",
                 "Ihr Bericht hieße wie die Übersicht. Gib ihr einen anderen Namen.",
@@ -433,7 +437,7 @@ pub fn answer(path: &Path, report: bool, options: &RunOptions) -> Result<Answer,
         let question = study.question();
         let mut parts = vec![question.as_bytes()];
         parts.extend(grid.parts());
-        parts.push(MODULE.as_bytes());
+        parts.push(PROGRAM.as_bytes());
         let of = Mark {
             question: fingerprint(&parts),
             stated: fingerprint(&[json(&study)?.as_bytes(), PAGE.as_bytes()]),
@@ -573,8 +577,32 @@ pub fn write_area(folder: &Path, area: &Area, reports: bool) -> Result<[PathBuf;
 /// # Errors
 /// What the file system says.
 pub fn write(path: &Path, content: &str) -> Result<(), Error> {
+    replace(path, content, false)
+}
+
+/// Writes what exists nowhere else, such as a study: as [`write()`], and it is on the disk when this
+/// returns. A link leads on to its file, which keeps who may read and write it.
+///
+/// # Errors
+/// What the file system says.
+pub fn save(path: &Path, content: &str) -> Result<(), Error> {
+    replace(&path.canonicalize()?, content, true)
+}
+
+fn replace(path: &Path, content: &str, lasting: bool) -> Result<(), Error> {
     let half = path.with_file_name(format!(".{}.{}.half", name(path), std::process::id()));
-    let written = fs::write(&half, content).and_then(|()| fs::rename(&half, path));
+    let put = || {
+        let mut file = fs::File::create(&half)?;
+        file.write_all(content.as_bytes())?;
+        if let Ok(before) = fs::metadata(path) {
+            file.set_permissions(before.permissions())?;
+        }
+        if lasting {
+            file.sync_all()?;
+        }
+        fs::rename(&half, path)
+    };
+    let written = put();
     if written.is_err() {
         let _ = fs::remove_file(&half);
     }

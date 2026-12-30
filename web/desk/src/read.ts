@@ -16,8 +16,15 @@ export function useRead<T>(url: string, busy: (data: T) => boolean): Read<T> {
       let pause = 5_000;
       try {
         const response = await fetch(url, { signal: stop.signal });
-        // A study just put into the folder is not there until the service has read it: ask again.
-        if (response.status === 404) setState({ url, error: "Diese Straße gibt es hier nicht.", gone: true });
+        // A study just put into the folder is not there until the service has read it, and one that an
+        // editor replaces is gone for a moment: ask again, and keep what was read and typed.
+        if (response.status === 404)
+          setState((before) => ({
+            url,
+            data: before.url === url ? before.data : undefined,
+            error: "Diese Straße gibt es hier nicht.",
+            gone: true,
+          }));
         else if (!response.ok) throw new Error(`Antwort ${response.status}`);
         else {
           const data = (await response.json()) as T;
@@ -33,7 +40,7 @@ export function useRead<T>(url: string, busy: (data: T) => boolean): Read<T> {
             ? error.message
             : String(error);
         // What was read before stays, marked as old by the message.
-        setState((before) => ({ ...before, url, error: text }));
+        setState((before) => ({ url, data: before.url === url ? before.data : undefined, error: text }));
       }
       timer = setTimeout(ask, pause);
     };

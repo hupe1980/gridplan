@@ -1,11 +1,13 @@
 //! Who may call: known hosts, the service's own origin, and the token where there is one.
 
+use crate::problem;
 use axum::Router;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use base64::{Engine, engine::general_purpose::STANDARD};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::fmt;
 use std::net::SocketAddr;
@@ -77,11 +79,21 @@ impl Access {
         let host = text(header::HOST).unwrap_or_default().to_lowercase();
         let known = |origin: &String| origin.split_once("://").is_some_and(|(_, at)| at == host);
         if !self.origins.iter().any(known) {
-            return Some((StatusCode::FORBIDDEN, "unknown host\n").into_response());
+            return Some(problem(
+                StatusCode::FORBIDDEN,
+                "unknown host",
+                "the service is not known under this address; see --origin",
+                json!({}),
+            ));
         }
         let foreign = |origin: &str| !self.origins.iter().any(|own| own == origin);
         if headers.contains_key(header::ORIGIN) && text(header::ORIGIN).is_none_or(foreign) {
-            return Some((StatusCode::FORBIDDEN, "foreign origin\n").into_response());
+            return Some(problem(
+                StatusCode::FORBIDDEN,
+                "foreign origin",
+                "a page of another origin may not call the service",
+                json!({}),
+            ));
         }
         let wanted = self.token.as_ref()?;
         let given = text(header::AUTHORIZATION).unwrap_or_default();
@@ -93,7 +105,13 @@ impl Access {
             return None;
         }
         let ask = [(header::WWW_AUTHENTICATE, "Basic realm=\"gridplan\", charset=\"UTF-8\"")];
-        Some((StatusCode::UNAUTHORIZED, ask, "token needed\n").into_response())
+        Some(
+            (
+                ask,
+                problem(StatusCode::UNAUTHORIZED, "token needed", "send the token of the service", json!({})),
+            )
+                .into_response(),
+        )
     }
 }
 
