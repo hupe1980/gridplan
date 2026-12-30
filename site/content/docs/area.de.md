@@ -1,6 +1,6 @@
 +++
 title = "Viele Straßen"
-description = "Eine Studie für jedes Netz im Ordner: welche Straße zuerst reißt und was bis wann gebaut werden muss, mit Trafos, Kabelmetern und Kosten."
+description = "Eine Studie für jedes Netz im Ordner: welche Straße zuerst reißt, was bis wann gebaut werden muss, was es kostet und in welchem Jahr die Arbeit beginnen muss."
 weight = 4
 [extra]
 search = "Netzausbauplanung für viele Straßen"
@@ -26,10 +26,10 @@ like = "kirchweg.toml"
 ```
 
 Jahre, zugelassener Anteil, Startwert, Grenzen, Wachstum, Mittelspannung, Tarif, Einspeisung, Blindleistung,
-[Preise](@/docs/study.de.md#prices) und Maßnahmen stehen jetzt an einer Stelle. Ändere sie in `kirchweg.toml`,
-und jede Straße folgt. Ist eine Straße anders, schreib die Zahl in ihre eigene Studie, etwa keine Wärmepumpen,
-wo Fernwärme kommt: Sie gilt dort und nur dort. Einer Straße, die einer anderen folgt, kann selbst keine folgen.
-Bekannte Geräte und Mehrfamilienhäuser trägst du selbst ein.
+[Preise](@/docs/study.de.md#prices), [Vorlaufzeiten](@/docs/study.de.md#lead-times) und Maßnahmen stehen jetzt
+an einer Stelle. Ändere sie in `kirchweg.toml`, und jede Straße folgt. Ist eine Straße anders, schreib die Zahl
+in ihre eigene Studie, etwa keine Wärmepumpen, wo Fernwärme kommt: Sie gilt dort und nur dort. Einer Straße, die
+einer anderen folgt, kann selbst keine folgen. Bekannte Geräte und Mehrfamilienhäuser trägst du selbst ein.
 
 ### Maßnahmen, die zu jeder Straße passen {#fixes-that-fit-every-street}
 
@@ -61,9 +61,9 @@ Maßnahmen brauchen auf 14 Kernen gut eine Minute.
 
 Antworten werden im Ordner `.gridplan` aufbewahrt. Eine Straße wird nur neu gerechnet, wenn sich ihr Netz, die
 Rechnung oder eine Zahl geändert hat, von der die Rechnung abhängt. Ein anderer Name, eine andere Quelle, ein
-anderer Preis oder Beschluss geht sofort in Antworten und Berichte ein; nur eine Straße mit Anschlussanfragen wird
-nach einem Beschluss neu gerechnet. Zehntausend bekannte Antworten sind in
-etwa zwei Sekunden geordnet. Du kannst `.gridplan` jederzeit löschen.
+anderer Preis, eine andere Vorlaufzeit oder ein anderer Beschluss geht sofort in Antworten und Berichte ein; nur
+eine Straße mit Anschlussanfragen wird nach einem Beschluss neu gerechnet. Zehntausend bekannte Antworten sind
+in etwa zwei Sekunden geordnet. Du kannst `.gridplan` jederzeit löschen.
 
 ## So liest du sie {#how-to-read-it}
 
@@ -96,9 +96,27 @@ seine Mengen für die Niederspannung können in einen eingehen. Was in den Summe
 unbekannter Länge, Maßnahmen ohne bekannte Kosten und Straßen, in denen keine Maßnahme mit Kosten länger hält
 als die Straße selbst.
 
+## Wann es losgehen muss {#when-work-has-to-begin}
+
+*Wann muss es losgehen?* ordnet dieselben Maßnahmen dem Jahr zu, in dem Planung und Bestellung beginnen müssen,
+nach den [Vorlaufzeiten](@/docs/study.de.md#lead-times) deiner Studie. Eine Maßnahme ohne Beschluss zählt ab dem
+untersuchten Jahr, in dem ihre Straße zuerst reißt. Der Beginn kann deshalb in der Vergangenheit liegen: Dann
+reißt die Straße, bevor die Arbeit fertig sein kann.
+
+## Was fehlt {#what-is-missing}
+
+*Welche Angaben fehlen?* nennt jede Zahl, die Kosten, Beginn oder ein Urteil offen lässt, einmal und mit der
+Anzahl der Straßen, denen sie fehlt: einen Satz, eine Vorlaufzeit, Länge oder Bemessung von Kabeln,
+Auffälligkeiten im Netz. Vor einem Beschluss nennt sie auch, was Maßnahmen fehlt, die helfen würden, aber keine
+Kosten haben, denn eine davon könnte die günstigste sein. Folgen alle diese Straßen einer Studie, steht sie
+dabei: Ein Eintrag dort gilt für alle, außer für Straßen mit einem eigenen Abschnitt.
+
+## Die Tabelle {#the-table}
+
 `area.csv` hat eine Zeile je Straße und eine je abgelehnter Studie, mit Semikolons zwischen den Spalten, wie es
-eine deutsche Tabellenkalkulation erwartet. Die letzten Spalten, `broken % 2030` und so weiter, nennen den Anteil
-gerissener Zukünfte in jedem Jahr: Vergleich zwei Tabellen, um zu sehen, was eine andere Annahme ändert.
+eine deutsche Tabellenkalkulation erwartet. `start by` ist der Monat, in dem die Arbeit beginnen muss, `missing`
+nennt, was einer Straße fehlt. Die letzten Spalten, `broken % 2030` und so weiter, nennen den Anteil gerissener
+Zukünfte in jedem Jahr: Vergleich zwei Tabellen, um zu sehen, was eine andere Annahme ändert.
 
 Die Übersicht enthält kein Netz, nur Antworten. Die Berichte, auf die sie verweist, enthalten ihres, außer sie
 wurden mit `gridplan report --result-only` geschrieben.

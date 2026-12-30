@@ -66,6 +66,29 @@
     $("build").replaceChildren(el("thead", {}, el("tr", {}, ...["Zeitraum", "Straßen", "Trafos", "Zweites Kabel", "Zusammen", "Fehlt darin"].map((text) => el("th", { scope: "col" }, text)))), el("tbody", {}, ...rows));
   };
 
+  const head = (...names) => el("thead", {}, el("tr", {}, ...names.map((text) => el("th", { scope: "col" }, text))));
+
+  /** In which year work has to begin. Without any lead time the list of missing figures says so. */
+  const starts = (years) => {
+    $("starts-part").hidden = years.every(({ year }) => year === null);
+    $("starts").replaceChildren(head("Beginn", "Straßen", "Kosten"), el("tbody", {}, ...years.map(({ year, streets: count, decided, eur, no_cost }) => el("tr", {},
+      el("th", { scope: "row" }, year === null ? "unbekannt" : String(year)),
+      el("td", {}, streets(count), decided ? el("small", {}, `${number(decided)} beschlossen`) : null),
+      el("td", { "data-what": "Kosten" }, el("b", {}, eur ? euro(eur) : "–"), no_cost ? el("small", {}, `${some(no_cost, "Maßnahme", "Maßnahmen")} ohne bekannte Kosten`) : null)))));
+  };
+
+  /** Every figure that keeps something unknown, once, with the names of its first streets. */
+  const missing = ({ missing: gaps, streets: all }) => {
+    $("missing-part").hidden = !gaps.length;
+    $("missing").replaceChildren(head("Was fehlt", "Straßen", "Wo ergänzen"), el("tbody", {}, ...gaps.map(({ entry, de, streets: count, study }) => {
+      const of = all.filter((street) => street.missing.some((what) => what.entry === entry)).slice(0, 5).map(({ name }) => name);
+      const [open, what] = de.split(/: (.*)/);
+      return el("tr", {}, el("th", { scope: "row" }, what ?? de, what ? el("small", {}, open) : null),
+        el("td", {}, streets(count), el("small", {}, `${of.join(", ")}${count > of.length ? " …" : ""}`)),
+        el("td", { "data-what": "Wo ergänzen" }, entry.startsWith("grid.") ? "in den Netzdateien" : study ?? "in den Studien der Straßen"));
+    })));
+  };
+
   const order = (area, reports, find = "") => {
     const years = area.years.map(({ year }) => year);
     const head = ["Straße", ...years.map(String), "Zuerst", "Maßnahme"];
@@ -85,7 +108,7 @@
           ` ${percent(count.broken / count.futures)}`);
       });
       const { plan } = street;
-      const fix = plan ? [plan.name, el("small", {}, [plan.price ? euro(plan.price.eur) : plan.work.cable || plan.work.transformer_kva !== null || plan.work.turned != null ? "Kosten unbekannt" : "baut nichts", plan.decided && `beschlossen, ab ${plan.year}`].filter(Boolean).join(" · ")),
+      const fix = plan ? [plan.name, el("small", {}, [plan.price ? euro(plan.price.eur) : plan.work.cable || plan.work.transformer_kva !== null || plan.work.turned != null ? "Kosten unbekannt" : "baut nichts", plan.decided && `beschlossen, ab ${plan.year}`, plan.start && `Beginn bis ${month(plan.start)}`].filter(Boolean).join(" · ")),
         ...lacks(plan).map((lack) => el("small", {}, lack))] : [first ? "keine mit bekannten Kosten" : "nicht nötig"];
       const notes = [some(street.homes, "Haushalt", "Haushalte"), verdict.settled ? "" : "knapp", street.hints ? some(street.hints, "Auffälligkeit im Netz", "Auffälligkeiten im Netz") : ""];
       return el("tr", {},
@@ -114,13 +137,15 @@
     find.hidden = each <= 1;
     find.addEventListener("input", () => order(area, reports, find.value));
     build(area.build);
+    starts(area.starts);
+    missing(area);
     order(area, reports);
     $("refused").hidden = !area.refused.length;
     $("refused-list").replaceChildren(...area.refused.map(({ file, problems }) => el("li", {}, el("b", {}, file), ...problems.map(({ place, message }) => el("small", {}, `${place.de}: ${message.de}`)))));
     const parts = [];
     if (area.others.length) parts.push(el("h3", {}, "Nicht mit denselben Annahmen"), el("p", {}, `Diese Studien nehmen anderes Wachstum, andere Grenzen, eine andere Mittelspannung, einen anderen Tarif, eine andere Einspeisung, Spitzenkappung oder Blindleistung, eine andere Verdrahtung oder andere Jahre an. Ihr Platz in der Reihenfolge sagt deshalb weniger: ${area.others.join(", ")}.`));
     if (area.assumed) parts.push(el("h3", {}, area.others.length ? "Die meisten Straßen" : "Alle Straßen"), list([...growthOf(area.assumed), ...mediumOf(area.assumed), ...feedOf(area.assumed), ...shavingOf(area.assumed), ...reactiveOf(area.assumed), limitsOf(area.assumed)]));
-    parts.push(el("h3", {}, "Zu den Kosten"), el("p", {}, "Ohne Beschluss zählt eine Maßnahme in dem untersuchten Jahr, in dem ihre Straße zum ersten Mal nicht mehr hält, mit Beschluss in dem Jahr, ab dem sie in Betrieb ist. Planung und Bau müssen vorher beginnen. Die Beträge folgen den Studien, ohne Preissteigerung und ohne Abzinsung. Mittelspannung, Hausanschlüsse und der Ersatz alter Anlagen fehlen. Das ist kein Netzausbauplan nach § 14d EnWG, aber diese Mengen der Niederspannung können in einen eingehen."));
+    parts.push(el("h3", {}, "Zu den Kosten"), el("p", {}, "Ohne Beschluss zählt eine Maßnahme in dem untersuchten Jahr, in dem ihre Straße zum ersten Mal nicht mehr hält, mit Beschluss in dem Jahr, ab dem sie in Betrieb ist. Die Beträge folgen den Studien, ohne Preissteigerung und ohne Abzinsung. Mittelspannung, Hausanschlüsse und der Ersatz alter Anlagen fehlen. Das ist kein Netzausbauplan nach § 14d EnWG, aber diese Mengen der Niederspannung können in einen eingehen."));
     if (area.versions) parts.push(el("p", { class: "sub" }, `gridplan ${area.versions.gridplan}, gridflow ${area.versions.gridflow}. Dieselben Studien geben überall dieselben Zahlen.`));
     $("rests").replaceChildren(...parts);
   };

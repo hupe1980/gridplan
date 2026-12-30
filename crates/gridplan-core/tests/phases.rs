@@ -49,7 +49,7 @@ fn without_its_rate_the_cost_is_unknown_and_named() {
     let turned = outcome.fixes.iter().find(|f| f.fix.balance_phases).unwrap();
     assert!(turned.price.is_none());
     let missing = turned.missing.as_ref().unwrap();
-    assert!(missing.en.contains("prices.phase_turn") && missing.de.contains("phase_turn"));
+    assert!(missing.text.en.contains("prices.phase_turn") && missing.text.de.contains("phase_turn"));
     assert_ne!(outcome.cheapest.as_deref(), Some("Phasen tauschen"));
 }
 

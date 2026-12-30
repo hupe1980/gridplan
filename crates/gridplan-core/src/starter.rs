@@ -82,6 +82,15 @@ const MEASURES: &str = "# Medium voltage where it feeds the street, relative to 
      # source = \"\"\n\
      # date = \"\"\n\
      \n\
+     # How many months before a part is in service the work on it has to begin: planning, permits,\n\
+     # delivery and building. The month by which to start follows from them.\n\
+     # [lead_time]\n\
+     # cable = 0\n\
+     # transformer = 0\n\
+     # phase_turn = 0\n\
+     # source = \"\"\n\
+     # date = \"\"\n\
+     \n\
      # What could be done, up to eight fixes, each with one measure or several. These rules fit any\n\
      # street; a fix may name a node or a size instead: second_cable_to = 0, transformer_kva = 400.\n\
      # [[fix]]\n\
@@ -194,9 +203,9 @@ pub fn starter(grid_json: &str, name: &str, years: &[u16]) -> Result<String, Vec
     Ok(text)
 }
 
-/// A study of another grid that is like `study`, whose file is `of`: years, limits, growth, prices
-/// and the fixes that fit any street stay there, the neutral of cables is copied. Nothing is known
-/// about the homes of the new grid. `name` is the grid file.
+/// A study of another grid that is like `study`, whose file is `of`: years, limits, growth, prices,
+/// lead times and the fixes that fit any street stay there, the neutral of cables is copied.
+/// Nothing is known about the homes of the new grid. `name` is the grid file.
 ///
 /// # Errors
 /// What is wrong with the grid, or what the study does not say about it.
@@ -222,12 +231,12 @@ pub fn like(grid_json: &str, name: &str, study: &Study, of: &str) -> Result<Stri
     };
     let mut file = toml::Table::try_from(&new).map_err(|e| text(&e))?;
     // What the other study says stands there only.
-    for key in ["years", "accept", "seed", "voltage", "growth", "homes", "prices", "fix"] {
+    for key in ["years", "accept", "seed", "voltage", "growth", "homes", "prices", "lead_time", "fix"] {
         file.remove(key);
     }
     let file = toml::to_string(&file).map_err(|e| text(&e))?;
     let mut text = format!(
-        "# Years, limits, growth, prices and fixes are those of {}.\n# What you state here counts instead, for this street only.\n",
+        "# Years, limits, growth, prices, lead times and fixes are those of {}.\n# What you state here counts instead, for this street only.\n",
         quoted(of)
     );
     let own: Vec<String> = study.fix.iter().filter(|f| f.is_own()).map(|f| quoted(&f.name)).collect();
@@ -273,6 +282,7 @@ fn blank(grid: &str, years: &[u16]) -> Study {
         growth: crate::Growths { heat_pump: growth(), car: growth(), solar: growth() },
         tariff: None,
         prices: None,
+        lead_time: None,
         fix: Vec::new(),
         request: Vec::new(),
         decision: None,

@@ -10,6 +10,10 @@ export type Choice = {
   decided?: boolean;
   /** The last year of a period in which something is built; 0 for the one after the last year. */
   build?: number;
+  /** The year in which work has to begin; 0 where nobody knows it. */
+  start?: number;
+  /** A figure the streets lack, by its entry in the study or the grid. */
+  missing?: string;
   from: number;
 };
 
@@ -24,6 +28,8 @@ export function readChoice(search: string): Choice {
     find: query.get("find") ?? "",
     year: year("year"),
     build: year("build"),
+    start: year("start"),
+    missing: query.get("missing") || undefined,
     decided: decided === "true" ? true : decided === "false" ? false : undefined,
     unsolved: query.get("unsolved") === "true",
     short: query.get("short") === "true" || undefined,
@@ -32,7 +38,7 @@ export function readChoice(search: string): Choice {
 }
 
 /** The query of a choice, such as `?year=2030`, or nothing for all streets. */
-export function query({ find, year, unsolved, short, decided, build, from }: Choice): string {
+export function query({ find, year, unsolved, short, decided, build, start, missing, from }: Choice): string {
   const query = new URLSearchParams();
   if (find.trim()) query.set("find", find.trim());
   if (year !== undefined) query.set("year", String(year));
@@ -40,6 +46,8 @@ export function query({ find, year, unsolved, short, decided, build, from }: Cho
   if (short) query.set("short", "true");
   if (decided !== undefined) query.set("decided", String(decided));
   if (build !== undefined) query.set("build", String(build));
+  if (start !== undefined) query.set("start", String(start));
+  if (missing) query.set("missing", missing);
   if (from) query.set("from", String(from));
   return query.size ? `?${query}` : "";
 }
@@ -53,22 +61,28 @@ export function stateOf({ year, unsolved, short, decided }: Choice): State {
   return decided === undefined ? "any" : decided ? "decided" : "undecided";
 }
 
-/** Another state with the same search, year and period. A street that holds has neither. */
-export const withState = ({ find, year, build }: Choice, state: State): Choice => ({
+/** Another state with the same search, time and missing figure. A street that holds has no time. */
+export const withState = ({ find, year, build, start, missing }: Choice, state: State): Choice => ({
   find,
+  missing,
   unsolved: state === "unsolved",
   short: state === "short" || undefined,
   decided: state === "decided" ? true : state === "undecided" ? false : undefined,
   year: state === "holding" ? 0 : year || undefined,
   build: state === "holding" ? undefined : build,
+  start: state === "holding" ? undefined : start,
   from: 0,
 });
 
-/** A year or a period in place of the one chosen, or none; the state stays. */
-export const withTime = (choice: Choice, time: { year?: number; build?: number }): Choice => ({
+/** A year, a period or a start in place of the one chosen, or none; the state stays. */
+export const withTime = (
+  choice: Choice,
+  time: { year?: number; build?: number; start?: number },
+): Choice => ({
   ...(stateOf(choice) === "holding" ? withState(choice, "any") : choice),
   year: undefined,
   build: undefined,
+  start: undefined,
   ...time,
   from: 0,
 });

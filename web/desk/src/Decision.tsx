@@ -3,7 +3,7 @@ import { writeDecision } from "./assumptions";
 import { Icon } from "./design/Icon";
 import { Button, FIELD, Heading, LABEL, Note, Problems, Section, Small, Sub } from "./parts";
 import type { Editing } from "./study";
-import { cost, lacks, month, type Outcome, type Street, sentence } from "./words";
+import { cost, lacks, month, type Outcome, type Street, sentence, startOf } from "./words";
 
 /** Who decides, remembered in this browser. */
 export const BY = "gridplan.by";
@@ -57,8 +57,8 @@ export function Decision({
       {decision ? (
         <div className="decided my-4 grid max-w-[46rem] gap-1 border-l-2 border-done py-1 pl-4 [overflow-wrap:anywhere]">
           <p>
-            <span className="font-semibold">„{decision.fix}“</span>, ab {decision.year} in Betrieb.{" "}
-            {sentence(decision.reason)}
+            <span className="font-semibold">„{decision.fix}“</span>, ab {decision.year} in Betrieb
+            {plan?.decided && plan.start && `, Beginn bis ${month(plan.start)}`}. {sentence(decision.reason)}
           </p>
           {plan?.decided && lacks(plan).length > 0 && <p>{lacks(plan).join(" ")}</p>}
           <Small>
@@ -157,6 +157,7 @@ function Form({
   const useful = fixes.filter((one) => !one.left_out || one.fix.name === study.decision?.fix);
   const taken = fixes.find(({ fix }) => fix.name === next.fix);
   const until = taken?.verdict.until ?? null;
+  const start = taken?.months == null || !next.year ? undefined : startOf(next.year, taken.months);
   const open = lacks({
     left_out: taken?.left_out ?? null,
     until,
@@ -240,7 +241,16 @@ function Form({
         />
       </label>
       <p className="text-text-2" aria-live="polite">
-        {blocked ?? open.join(" ")}
+        {blocked ??
+          [
+            start &&
+              (start < thisMonth()
+                ? `Die Arbeit hätte schon ${month(start)} beginnen müssen.`
+                : `Die Arbeit muss bis ${month(start)} beginnen.`),
+            ...open,
+          ]
+            .filter(Boolean)
+            .join(" ")}
       </p>
       <p className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" disabled={busy || blocked !== undefined}>

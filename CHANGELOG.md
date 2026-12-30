@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.7.0] - 2026-12-30
+
+An area says in which year work has to begin and which figures are missing. No verdict of 0.6.0 changes.
+
+### Added
+
+- `[lead_time]`: months for a cable, a transformer and turned connections, with source and date. Every measure then has
+  the month by which its work has to begin, and the area sums streets and costs by that year.
+- One list of the figures that are missing, with the streets that lack them and the study where one entry serves them
+  all. It includes what an unpriced fix lacks that might be the cheapest.
+- The answer says until when a street holds at 5, 10 or 20 % accepted futures.
+- The desk selects streets by the start of work and by a missing figure, and says while you decide by when work would
+  have to begin. The interface and the assistant's tools take `start` and `missing`.
+- `area.csv` has the columns `start by` and `missing`. They stand between others: read the columns by name.
+
+### API
+
+- `Fixed.missing` is a `Missing` with the entry it belongs to, and is there without `[prices]` too.
+- New: `LeadTimes`, `Study.lead_time`, `Fixed.months`, `Laid.months`, `Outcome.shares`, `Verdict::at`, `Plan.start`,
+  `AreaStreet.missing`, `Area.starts` and `.missing`.
+
 ## [0.6.0] - 2026-12-30
 
 Connection requests are held to the risk the street itself may take and answered with the fix that makes them fit.

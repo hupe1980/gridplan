@@ -36,6 +36,7 @@ import {
   named,
   number,
   type Outcome,
+  otherShares,
   percent,
   type Street,
   streetAnswer,
@@ -128,6 +129,7 @@ export function Head({ street: data, file, error }: { street: Street; file: stri
       </nav>
       <Title id={id}>{title}</Title>
       {because && <Lead>{because}</Lead>}
+      {outcome && otherShares(outcome) && <Sub className="mt-3">{otherShares(outcome)}</Sub>}
       {outcome?.lasting && <Sub className="mt-3">{outcome.lasting.said.de}</Sub>}
       {error && (
         <Note tone="critical">
@@ -237,7 +239,12 @@ function Next({ to, kept, word, icon, button }: Way) {
 }
 
 export function Fixes({ outcome, take }: { outcome: Outcome; take?: (fix: string) => void }) {
-  const { prices, decision } = outcome.study;
+  const { prices, decision, lead_time: ahead } = outcome.study;
+  const months = ahead && [
+    ahead.cable !== undefined && `Kabel ${ahead.cable}`,
+    ahead.transformer !== undefined && `Trafo ${ahead.transformer}`,
+    ahead.phase_turn !== undefined && `Drehen von Hausanschlüssen ${ahead.phase_turn}`,
+  ];
   const rates = prices && [
     prices.cable_m !== undefined && `${euro(prices.cable_m)} je Meter Kabel`,
     ...Object.entries(prices.transformer ?? {}).map(([kva, eur]) => `Trafo ${kva} kVA ${euro(eur)}`),
@@ -270,7 +277,12 @@ export function Fixes({ outcome, take }: { outcome: Outcome; take?: (fix: string
                   <th scope="row" className="min-w-56">
                     {fix?.name ?? "Ohne Maßnahme"}
                     {fixed && !idle && <Small>{measures(fixed.fix, fixed.work)}</Small>}
-                    {fixed && !idle && <Small>{cost(fixed)}</Small>}
+                    {fixed && !idle && (
+                      <Small>
+                        {cost(fixed)}
+                        {fixed.months !== null && ` · ${number(fixed.months)} Monate Vorlauf`}
+                      </Small>
+                    )}
                     {fix && fix.name === decision?.fix && (
                       <Tag tone="done">beschlossen, ab {decision.year}</Tag>
                     )}
@@ -319,6 +331,12 @@ export function Fixes({ outcome, take }: { outcome: Outcome; take?: (fix: string
         <Sub className="mt-3">
           Preise: {rates?.filter(Boolean).join(", ")} ({prices.source}, Stand {month(prices.date)}). Was an
           einer Maßnahme selbst als Kosten steht, geht vor.
+        </Sub>
+      )}
+      {ahead && (
+        <Sub className="mt-3">
+          Vorlauf in Monaten: {months?.filter(Boolean).join(", ")} ({ahead.source}, Stand {month(ahead.date)}
+          ).
         </Sub>
       )}
     </Section>

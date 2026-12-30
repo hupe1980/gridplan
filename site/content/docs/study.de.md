@@ -1,6 +1,6 @@
 +++
 title = "Die Studiendatei"
-description = "Jedes Feld einer gridplan-Studie: Jahre, Grenzen, Haushalte, Zuwachs, Begrenzungen, Maßnahmen, Preise, Anschlussanfragen und Entscheidung."
+description = "Jedes Feld einer gridplan-Studie: Jahre, Grenzen, Haushalte, Zuwachs, Begrenzungen, Maßnahmen, Preise, Vorlaufzeiten, Anschlussanfragen und Entscheidung."
 weight = 3
 [extra]
 search = "Studiendatei: Zuwachs, Grenzen, Maßnahmen, Kosten"
@@ -53,6 +53,14 @@ regulated = 7500                # was ein regelbarer Trafo mehr kostet
 source = "Agora Energiewende, Kosteneffizienter Ausbau des Verteilnetzes, Tabelle 4"
 date = "2026-10"
 
+# How many months before a part is in service the work on it has to begin: planning, permits, delivery
+# and building. Replace these with your own.
+[lead_time]
+cable = 18
+transformer = 24
+source = "erfunden, nur zur Vorführung"
+date = "2026-12"
+
 # Was man tun könnte. Jede Maßnahme wird an denselben Zukünften gemessen, und diese Regeln passen zu jeder Straße:
 # ein zweites Kabel neben jedem Abgang, der reißt, über 65 % des Wegs bis zu seinem letzten Haus, und ein
 # Trafo eine Größe größer aus deiner Preisliste. Nenn stattdessen einen Knoten oder eine Größe, wenn du es besser weißt:
@@ -90,7 +98,7 @@ limit_14a = true
 |---|---|
 | `name` | Wie du die Straße nennst, höchstens 60 Zeichen; der Titel des Berichts. Optional |
 | `grid` | Das Netz, relativ zur Studie: eine Datei von pandapower oder gridflow oder ein Ordner mit den Tabellen von SimBench |
-| `like` | Eine Studie im selben Ordner. `years`, `accept`, `seed`, `voltage`, `medium_voltage`, `loading`, `tariff`, `feed_in`, `peak_shaving`, `reactive`, `prices`, der Zuwachs jedes Geräts und die Maßnahmen, die [Regeln](#fixes) sind, kommen aus ihr, wenn sie hier nicht stehen. [Viele Straßen](@/docs/area.de.md) |
+| `like` | Eine Studie im selben Ordner. `years`, `accept`, `seed`, `voltage`, `medium_voltage`, `loading`, `tariff`, `feed_in`, `peak_shaving`, `reactive`, `prices`, `lead_time`, der Zuwachs jedes Geräts und die Maßnahmen, die [Regeln](#fixes) sind, kommen aus ihr, wenn sie hier nicht stehen. [Viele Straßen](@/docs/area.de.md) |
 | `years` | Die untersuchten Jahre, aufsteigend, jedes einmal, 1 bis 12 |
 | `accept` | Der Anteil der Zukünfte, die eine Grenze reißen dürfen, über 0 und höchstens 0.5. Deine Entscheidung: Eine amtliche Zahl gibt es nicht |
 | `seed` | Der Startwert der Zufallsziehungen. Optional, 1 |
@@ -109,6 +117,7 @@ limit_14a = true
 | `peak_shaving` | Womit eine Solaranlage in der Planung höchstens zählt, siehe unten. Optional, mit allem, was sie erzeugt |
 | `fix` | Was man tun könnte, bis zu achtmal |
 | `prices` | Was Kabel und Trafos kosten, siehe unten. Optional |
+| `lead_time` | Wie lange vor der Inbetriebnahme die Arbeit beginnen muss, siehe unten. Optional |
 | `decision` | Was du entschieden hast, siehe unten. Optional |
 
 ### Zuwachs {#growth}
@@ -366,6 +375,22 @@ dem Netz, die Größe des Trafos aus der Maßnahme und die Hausanschlüsse, die 
 Jeder Satz ist optional, aber der Abschnitt nennt mindestens einen. Fehlt eine Zahl, sind die Kosten unbekannt,
 und die Antwort nennt die Zahl: den Satz oder die Länge des Kabels, wenn das Netz sie nicht angibt. Ein Satz für
 eine ähnliche Größe wird nicht stattdessen verwendet.
+
+### Vorlaufzeiten {#lead-times}
+
+Monate zwischen dem Beginn der Arbeit und der Inbetriebnahme: Planung, Genehmigung, Lieferung und Bau zusammen.
+
+| Feld | Bedeutung |
+|---|---|
+| `cable` | Monate für ein zweites Kabel, 0 bis 240 |
+| `transformer` | Monate für einen Trafo, regelbar oder nicht |
+| `phase_turn` | Monate für das Drehen von Hausanschlüssen |
+| `source`, `date` | Woher die Zahlen stammen, etwa aus deinem Rahmenvertrag, und ihr Monat |
+
+Eine Maßnahme dauert so lange wie ihr langsamster Teil, und die Inbetriebnahme zählt ab Januar: Ein Kabel mit 18
+und ein Trafo mit 30 Monaten, in Betrieb ab 2033, beginnen spätestens im Juli 2030. Fehlt für einen Teil die
+Vorlaufzeit, ist der Beginn unbekannt, und die Antwort nennt die fehlende Zahl. gridplan bringt keine
+Vorlaufzeiten mit: Sie hängen von Lieferant, Vertrag und Straße ab.
 
 ### Anschlussanfragen {#connection-requests}
 

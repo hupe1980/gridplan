@@ -26,9 +26,9 @@ for (const outcome of outcomes) {
   const { study } = native;
   ask({ open: { grid: await readFile(`${folder}/${study.grid}`, "utf8"), study } });
   const variants = [{ fix: null, rules: {}, ...native }];
-  native.fixes.forEach(({ work, price, missing, left_out, rules: theirs, ...fixed }, fix) => {
+  native.fixes.forEach(({ work, price, missing, months, left_out, rules: theirs, ...fixed }, fix) => {
     const { rules, ...laid } = ask({ lay: { study, fix } });
-    assert.deepEqual(laid, { work, price, missing, left_out });
+    assert.deepEqual(laid, { work, price, missing, months, left_out });
     assert.deepEqual(rules, theirs);
     if (!left_out) variants.push({ ...fixed, fix, rules });
   });

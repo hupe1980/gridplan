@@ -33,10 +33,12 @@ knows the answers again after a restart.
 
 The bar at the top has four places, and the search:
 
-- **Überblick** (`/`): how many streets hold by year, which one breaks first, and what has to be built by period.
+- **Überblick** (`/`): how many streets hold by year, which one breaks first, what has to be built by period,
+  and when work has to begin.
 - **Straßen** (`/streets`): the list to work through, most urgent first, with how many streets it holds.
 - **Zu klären** (`/open`): what a person has to settle before a grid counts: grids without a study, and studies
-  without an answer, each with its reason. Its number is marked while anything waits there.
+  without an answer, each with its reason. Its number is marked while anything waits there. Below them stands
+  every [figure that is missing](@/docs/area.md#what-is-missing), with a link to its streets.
 - **Annahmen** (`/assumptions`): what most answers rest on, each figure with its source and date; the studies
   others follow, where a change reaches all of them; and the streets that assume something else.
 
@@ -46,10 +48,11 @@ Then:
   and a search for `Nord` narrows the overview and the list: the headline, the years, what has to be built,
   and the streets. It stays while you move between them.
 - **Select a year** in the overview to see the streets that break for the first time then, or a **period** in
-  *Was muss gebaut werden?* to see where something is built then. Either opens the list.
-- **Select a state:** still to decide, decided, decided but not enough, without a known solution, or holding to the
-  end. It combines
-  with the search and the year or period, and the number on each button says how many streets it gives.
+  *Was muss gebaut werden?* to see where something is built then, or the year of a **start** in *Wann muss es
+  losgehen?*. Each opens the list.
+- **Select a state:** still to decide, decided, decided but not enough, without a known solution, or holding to
+  the end. It combines with the search and the year, period or start, and the number on each button says how
+  many streets it gives.
 - **Open a street** and go on to the next one of the same selection. The way back leads to where you were.
 - **Send the address** to a colleague: it contains the selection.
 - **Take it along:** the link above the list gives exactly the selected streets as a file for your spreadsheet.
@@ -57,9 +60,10 @@ Then:
 ## Decide
 
 *Beschließen* beside a fix, or *Maßnahme beschließen* below the table, opens a form: the fix, the year it is in
-service, why, and who decided. While you choose, the page says what the fix does not achieve. The decision goes
-into the study file as [`[decision]`](@/docs/study.md#the-decision); nothing else in the file changes. Only a
-street with connection requests is calculated again, because the decided fix counts for them. You can change it or take it back. *Nächste Straße* then leads to the next one in the list.
+service, why, and who decided. While you choose, the page says by when work would have to begin and what the fix
+does not achieve. The decision goes into the study file as [`[decision]`](@/docs/study.md#the-decision); nothing
+else in the file changes. Only a street with connection requests is calculated again, because the decided fix
+counts for them. You can change it or take it back. *Nächste Straße* then leads to the next one in the list.
 
 **Many at once:** mark streets in the list and select *Gemeinsam beschließen*. Each gets its own cheapest lasting
 fix, with one reason for all. Once a whole page is marked, *Auch alle anderen Seiten markieren* takes the rest of the
@@ -109,11 +113,15 @@ that follows another shows the followed figures and links to the study where the
 | `GET /api/v1/events` | What changed, see below |
 | `GET /openapi.json` | The description of all of these |
 
-`find` narrows the totals and the list; `year`, `build`, `unsolved`, `decided` and `short` narrow the list and combine
-with it; `from` turns the page. `year=0` gives the streets that hold to the end, `decided=false` those that break
-without a decision, `short=true` those whose decision comes too late, ends too early, is a bridge or does nothing, and `build=2035` those with something to build in the period that ends in 2035, or that break
-in it without a known fix; `build=0` is the period after the last examined year. A refusal is a problem
-document after RFC 9457. The table has the refused studies too, unless you narrow it by year, period or state.
+`find` narrows the totals and the list; `year`, `build`, `start`, `missing`, `unsolved`, `decided` and `short`
+narrow the list and combine with it; `from` turns the page. `year=0` gives the streets that hold to the end,
+`decided=false` those that break without a decision, `short=true` those whose decision comes too late, ends too
+early, is a bridge or does nothing, and `build=2035` those with something to build in the period that ends in
+2035, or that break in it without a known fix; `build=0` is the period after the last examined year.
+`start=2031` gives the streets whose work has to begin in 2031, `start=0` those whose start is unknown, and
+`missing=prices.cable_m` those that lack this figure; the answer lists the entries under `missing`. A refusal is
+a problem document after RFC 9457. The table has the refused studies too, unless you narrow it by anything but
+`find`.
 
 ### Events
 

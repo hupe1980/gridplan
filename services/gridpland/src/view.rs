@@ -1,7 +1,7 @@
 //! What a reader sees of the area: a choice of streets, a page of it, and one street in it.
 
 use crate::planner::{Entry, State};
-use gridplan_core::area::{self, Area, AreaStreet, AreaYear, Assumed, Period, Plan, Refused};
+use gridplan_core::area::{self, Area, AreaStreet, AreaYear, Assumed, Gap, Period, Plan, Refused, Start};
 use gridplan_core::{Problem, Text};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -34,6 +34,10 @@ pub(crate) struct Choice {
     /// The last year of the period in which something has to be built; `0` for the one after the
     /// last examined year. Streets that break in it without a known fix are in it too.
     pub build: Option<u16>,
+    /// The year in which work has to begin; `0` for work that begins at an unknown time.
+    pub start: Option<u16>,
+    /// A figure they lack, by its entry, such as `prices.cable_m`.
+    pub missing: Option<String>,
     /// The place in the choice where the page begins.
     #[serde(default)]
     pub from: usize,
@@ -66,6 +70,7 @@ impl Choice {
         let streets = self.streets(area, &self.within(area)).map(|(_, street)| street.clone()).collect();
         let Choice { year, unsolved, decided, build, .. } = *self;
         let any = year.is_none() && !unsolved && !self.short && decided.is_none() && build.is_none();
+        let any = any && self.start.is_none() && self.missing.is_none();
         let find = self.find.as_deref().unwrap_or_default().trim().to_lowercase();
         let refused = area.refused.iter().filter(|one| any && one.file.to_lowercase().contains(&find));
         area::table(&Area::new(&area.name, streets, refused.cloned().collect()))
@@ -75,7 +80,7 @@ impl Choice {
     /// periods count.
     fn streets<'a>(&self, area: &'a Area, scope: &Area) -> impl Iterator<Item = (usize, &'a AreaStreet)> {
         let find = self.find.as_deref().unwrap_or_default().trim().to_lowercase();
-        let Choice { year, unsolved, decided, build, .. } = *self;
+        let Choice { year, unsolved, decided, build, start, .. } = *self;
         area.streets.iter().enumerate().filter(move |(_, street)| {
             let breaks = street.breaks_in();
             year.is_none_or(|year| breaks.unwrap_or(0) == year)
@@ -89,6 +94,14 @@ impl Choice {
                     let when = street.plan.as_ref().map(|plan| plan.year).or(breaks);
                     when.is_some_and(|when| scope.period(when).unwrap_or(0) == to)
                 })
+                && start.is_none_or(|year| {
+                    let plan = street.plan.as_ref().filter(|plan| plan.work.builds());
+                    plan.is_some_and(|plan| plan.start_year().unwrap_or(0) == year)
+                })
+                && self
+                    .missing
+                    .as_ref()
+                    .is_none_or(|entry| street.missing.iter().any(|what| what.entry == *entry))
                 && (find.is_empty()
                     || street.name.to_lowercase().contains(&find)
                     || street.file.to_lowercase().contains(&find))
@@ -108,6 +121,10 @@ pub(crate) struct Now {
     pub years: Vec<AreaYear>,
     /// What has to be built, by period.
     pub build: Vec<Period>,
+    /// When work has to begin, by year.
+    pub starts: Vec<Start>,
+    /// The figures that are missing.
+    pub missing: Vec<Gap>,
     /// The first of these streets.
     pub first: Option<Neighbour>,
     /// The first of them that breaks and has no decision.
@@ -161,9 +178,9 @@ pub(crate) struct Counts {
 
 impl Counts {
     fn of(area: &Area, scope: &Area, choice: &Choice) -> Counts {
-        let Choice { year, build, .. } = *choice;
+        let Choice { year, build, start, .. } = *choice;
         let count = |choice: Choice| choice.streets(area, scope).count();
-        let with = || Choice { year, build, ..choice.scope() };
+        let with = || Choice { year, build, start, missing: choice.missing.clone(), ..choice.scope() };
         Counts {
             any: count(with()),
             undecided: count(Choice { decided: Some(false), ..with() }),
@@ -210,6 +227,8 @@ impl Now {
             counts: Counts::of(area, &scope, choice),
             years: scope.years.clone(),
             build: scope.build.clone(),
+            starts: scope.starts.clone(),
+            missing: scope.missing.clone(),
             first: scope.streets.first().map(Neighbour::of),
             next: undecided.streets(area, &scope).next().map(|(_, street)| Neighbour::of(street)),
             found: choice.streets(area, &scope).count(),

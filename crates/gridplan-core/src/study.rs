@@ -1,7 +1,7 @@
 //! The study file: what is assumed, with its source.
 
 use crate::fix::Fix;
-use crate::price::{Decision, Prices};
+use crate::price::{Decision, LeadTimes, Prices};
 use crate::problem::{Problem, Text, printable, text, unread};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -297,9 +297,9 @@ pub struct Study {
     pub name: String,
     /// The grid file, relative to the study file.
     pub grid: String,
-    /// Another study beside this one. Years, accepted share, seed, voltage band, growth, prices and
-    /// fixes that this one does not state are that one's, except fixes that name a node, a size or a
-    /// cost: those belong to its street.
+    /// Another study beside this one. Years, accepted share, seed, voltage band, growth, prices,
+    /// lead times and fixes that this one does not state are that one's, except fixes that name a
+    /// node, a size or a cost: those belong to its street.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub like: Option<String>,
     /// The years examined, rising.
@@ -344,6 +344,9 @@ pub struct Study {
     /// Rates for what the fixes build.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prices: Option<Prices>,
+    /// How long before service the work has to begin; without it, no start is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead_time: Option<LeadTimes>,
     /// What could be done about the street.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fix: Vec<Fix>,
@@ -444,6 +447,7 @@ impl Study {
             "peak_shaving",
             "reactive",
             "prices",
+            "lead_time",
         ] {
             if let Some(value) = other.remove(key) {
                 study.entry(key).or_insert(value);
@@ -571,6 +575,9 @@ impl Study {
         if let Some(prices) = &self.prices {
             crate::price::problems(prices, &mut wrong);
         }
+        if let Some(times) = &self.lead_time {
+            crate::price::lead_time_problems(times, &mut wrong);
+        }
         if let Some(decision) = &self.decision {
             crate::price::decision_problems(decision, &self.fix, &mut wrong);
         }
@@ -589,9 +596,9 @@ impl Study {
         sizes
     }
 
-    /// What the calculation depends on besides the grid, as text. Names, sources, costs and the
-    /// decision are not in it: another one leaves every future as it is. The sizes of the price list
-    /// are, if a fix goes by them.
+    /// What the calculation depends on besides the grid, as text. Names, sources, costs, lead times
+    /// and the decision are not in it: another one leaves every future as it is. The sizes
+    /// of the price list are, if a fix goes by them.
     pub fn question(&self) -> String {
         let mut asked = serde_json::json!(self);
         let leave_out = |of: &mut serde_json::Value, fields: &[&str]| {
@@ -599,7 +606,7 @@ impl Study {
                 of.retain(|field, _| !fields.contains(&field.as_str()));
             }
         };
-        leave_out(&mut asked, &["name", "grid", "like", "prices", "decision"]);
+        leave_out(&mut asked, &["name", "grid", "like", "prices", "lead_time", "decision"]);
         // A request in or after the year of a decision is judged with what was decided.
         if let Some(decision) = self.decision.as_ref().filter(|_| !self.request.is_empty()) {
             let fix = self.fix.iter().position(|fix| fix.name == decision.fix);

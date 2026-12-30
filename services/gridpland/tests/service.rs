@@ -670,3 +670,48 @@ async fn a_folder_of_simbench_tables_is_a_grid_and_a_changed_table_a_change() {
     assert_eq!(problem["place"], json!({ "en": "grid, Line 0, type", "de": "Netz, Line 0, type" }));
     assert!(problem["message"]["de"].as_str().unwrap().starts_with("Verweist auf einen Typ"), "{problem}");
 }
+
+#[tokio::test]
+async fn streets_are_chosen_by_start_and_by_what_is_missing() {
+    let at = service("starts", true, None);
+    // The leader states no surcharge, so its follower lacks it too; a third states all of its own.
+    let study = demo::STUDY.replace("years = [2026, 2030, 2035, 2040, 2045]", "years = [2026, 2045]");
+    let decided = |fix: &str| {
+        format!(
+            "\n[decision]\nfix = \"{fix}\"\nyear = 2040\nreason = \"r\"\nby = \"b\"\ndate = \"2026-12\"\n"
+        )
+    };
+    let without: String =
+        study.lines().filter(|l| !l.starts_with("regulated = ")).flat_map(|l| [l, "\n"]).collect();
+    let write = |file: &str, text: String| std::fs::write(at.folder.join(file), text).unwrap();
+    write("a.toml", without + &decided("Regelbarer Trafo"));
+    write("b.toml", format!("grid = \"street.json\"\nlike = \"a.toml\"\n{}", decided("Regelbarer Trafo")));
+    write("c.toml", study + &decided("Zweites Kabel"));
+    at.settle();
+    let (_, now) = at.get("/api/v1/area").await;
+    let starts: Vec<_> =
+        now["starts"].as_array().unwrap().iter().map(|s| (&s["year"], &s["streets"])).collect();
+    // January 2040 less 24 and less 18 months.
+    assert_eq!(starts, [(&json!(2038), &json!(3))], "{now}");
+    let gap = &now["missing"][0];
+    assert_eq!(
+        (&gap["entry"], &gap["streets"], &gap["study"]),
+        (&json!("prices.regulated"), &json!(2), &json!("a.toml"))
+    );
+    for (query, files) in [
+        ("missing=prices.regulated", vec!["a.toml", "b.toml"]),
+        ("missing=%3Cimg%20src%3Dx%3E", vec![]),
+        ("start=2038&missing=prices.regulated&find=b", vec!["b.toml"]),
+        ("start=2038", vec!["a.toml", "b.toml", "c.toml"]),
+        ("start=0", vec![]),
+    ] {
+        let (_, now) = at.get(&format!("/api/v1/area?{query}")).await;
+        let mut found: Vec<_> =
+            now["streets"].as_array().unwrap().iter().map(|s| s["file"].as_str().unwrap()).collect();
+        found.sort_unstable();
+        assert_eq!(found, files, "{query}");
+        assert_eq!(now["counts"]["any"], files.len(), "{query}");
+        let (_, table) = at.get(&format!("/api/v1/area.csv?{query}")).await;
+        assert_eq!(table.as_str().unwrap().lines().count(), files.len() + 1, "{query}");
+    }
+}

@@ -48,7 +48,14 @@ fn all_problems_are_reported_at_once() {
         .replace("accept = 0.10", "accept = 0")
         .replace("min = 0.90", "min = 2")
         .replace("\"2026-12\"", "\"soon\"");
-    let expected = ["accept", "voltage.min", "growth.heat_pump.date", "growth.car.date", "growth.solar.date"];
+    let expected = [
+        "accept",
+        "voltage.min",
+        "growth.heat_pump.date",
+        "growth.car.date",
+        "growth.solar.date",
+        "lead_time.date",
+    ];
     assert_eq!(places(Study::from_toml(&study)), expected);
 }
 

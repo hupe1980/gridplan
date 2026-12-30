@@ -17,7 +17,7 @@ function remember(data) {
     longest: file.outcome.longest,
     lasting: file.outcome.lasting,
     measured: new Map(),
-    laid: file.outcome.fixes.map(({ rules, left_out, work, price, missing }) => ({ left_out, work, price, missing, rules })),
+    laid: file.outcome.fixes.map(({ rules, left_out, work, price, missing, months }) => ({ left_out, work, price, missing, months, rules })),
     runs: [file.outcome, ...file.outcome.fixes].map(({ findings, verdict }) => ({ all: findings, findings, verdict, done: true })),
   };
   view = stored;
@@ -94,15 +94,21 @@ function decision() {
   const broken = breaks?.year ?? null;
   const left = lacks({ left_out: laid(row).left_out, until, ends: until !== years[years.length - 1], idle: broken !== null && (until ?? 0) <= (without ?? 0), late: broken !== null && broken < made.year ? broken : null,
     bridge: fixes().some((fix) => fix.name === made.fix && fix.limit_14a) });
-  $("decided").replaceChildren(el("span", {}, el("b", {}, "Beschlossen: "), `„${made.fix}“, ab ${made.year} in Betrieb. ${[made.reason.replace(/[.\s]*$/, "."), ...left].join(" ")}`),
+  $("decided").replaceChildren(el("span", {}, el("b", {}, "Beschlossen: "), `„${made.fix}“, ab ${made.year} in Betrieb${laid(row).months != null ? `, Beginn bis ${month(startOf(made.year, laid(row).months))}` : ""}. ${[made.reason.replace(/[.\s]*$/, "."), ...left].join(" ")}`),
     el("small", {}, `${made.by}, ${month(made.date)}`));
+}
+
+/** Until when the street holds at other accepted shares, for the answer the file holds. */
+function otherShares() {
+  const { shares, verdict } = file.outcome;
+  if (view !== stored || shares.every(({ until, settled }) => settled && until === verdict.until && until === years[years.length - 1])) return "";
+  return `Mit einem anderen zugelassenen Anteil hält sie ${shares.map(({ accept, until, settled }) => `bei ${short(accept)} ${until === null ? "gar nicht" : `bis ${until}`}${settled ? "" : " (knapp)"}`).join(", ")}.`;
 }
 
 function cost(row) {
   const { price, missing, work } = laid(row);
   if (price) return euro(price.eur);
-  if (missing) return missing.de;
-  return work.cable || work.transformer_kva !== null || work.turned != null ? "keine Kosten genannt" : "baut nichts";
+  return missing?.de ?? (work.cable || work.transformer_kva !== null || work.turned != null ? "Kosten unbekannt" : "baut nichts");
 }
 
 // ---------------------------------------------------------------- the comparison
@@ -138,7 +144,7 @@ function compare() {
     const idle = fix && laid(row)?.left_out;
     if (fix) {
       if (!laid(row)) name.append(el("small", {}, "…"));
-      else if (!idle) name.append(el("small", {}, measures(fix, laid(row).work)), el("small", {}, cost(row)));
+      else if (!idle) name.append(el("small", {}, measures(fix, laid(row).work)), el("small", {}, cost(row) + (laid(row).months != null ? ` · ${number(laid(row).months)} Monate Vorlauf` : "")));
       if (view.study.decision?.fix === fix.name) name.append(el("span", { class: "tag" }, `beschlossen, ab ${view.study.decision.year}`));
       if (fix.limit_14a) name.append(el("span", { class: "tag" }, "Brücke: Die Ausbaupflicht bleibt"));
       if (view.cheapest === fix.name) name.append(el("span", { class: "tag" }, `am günstigsten bis ${years[years.length - 1]}`));
@@ -644,6 +650,8 @@ function rests() {
     ].filter(Boolean);
     return [`${fix.name}: ${euro(price.eur)}${sums.length ? ` aus ${sums.join(", ")}` : ""}.`, `${from.source}, Stand ${month(from.date)}`];
   });
+  const { lead_time: ahead } = study;
+  const lead = ahead ? [[`Vorlauf vor der Inbetriebnahme in Monaten: ${[ahead.cable !== undefined && `Kabel ${number(ahead.cable)}`, ahead.transformer !== undefined && `Trafo ${number(ahead.transformer)}`, ahead.phase_turn !== undefined && `Drehen von Hausanschlüssen ${number(ahead.phase_turn)}`].filter(Boolean).join(", ")}.`, `${ahead.source}, Stand ${month(ahead.date)}`]] : [];
   const { peaks, fixed, names } = file.outcome;
   const peak = (year, group) => peaks.find((one) => one.year === year && one.group === group);
   const told = ({ count, kw, simultaneity: factor }) => (count ? `${number(count)}: ${number(kw)} kW${factor === undefined ? "" : `, g = ${number(factor, 2)}`}` : "–");
@@ -655,7 +663,7 @@ function rests() {
         ...["household", "heat_pump", "car"].map((group) => el("td", {}, told(peak(year, group)))), el("td", {}, `${number(peak(year, "all").kw)} kW`)))))),
     ...(fixed.length ? [el("p", {}, `Dazu kommen feste Lasten und Erzeuger, zu jeder Zeit zusammen ${number(fixed.reduce((sum, { kw }) => sum + kw, 0), 1)} kW:`),
       list(fixed.map(({ id, kw }) => [`${id}${names[id] ? ` „${names[id]}“` : ""}: ${number(kw, 1)} kW`, "Netzdatei"]))] : [])];
-  const parts = [el("h3", {}, "Aus der Studie"), list([...there, ...growthOf(study), ...mediumOf(study), ...feedOf(study), ...shavingOf(study), ...reactiveOf(study), ...waits, ...neutral, ...costs,
+  const parts = [el("h3", {}, "Aus der Studie"), list([...there, ...growthOf(study), ...mediumOf(study), ...feedOf(study), ...shavingOf(study), ...reactiveOf(study), ...waits, ...neutral, ...costs, ...lead,
     limitsOf(study)]),
     ...check,
     el("h3", {}, "Aus dem Rechenmodell"), list(assumptions.map(({ text, source }) => [text.de, source.de])),
@@ -691,6 +699,7 @@ function draw() {
     if ($("answer").textContent !== title) $("answer").textContent = title;
     $("because").textContent = because;
     $("lasting").textContent = long;
+    $("shares").textContent = otherShares();
     decision();
   }
   $("was").textContent = view.failed ? "Nicht neu gerechnet." : busy ? "Rechnet neu …" : against();

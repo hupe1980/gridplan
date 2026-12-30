@@ -280,6 +280,11 @@ pub(crate) enum Stop {
     Nothing(Text),
 }
 
+/// Whether a fix does nothing only because the price list ends too early.
+pub(crate) fn lacks_size(why: &Text) -> bool {
+    why.en.starts_with("the price list has no ")
+}
+
 /// A grid with a fix, and the lines added to it. `sizes` are those of the price list, rising;
 /// `cables` the nodes a rule for second cables came to.
 pub(crate) fn apply(

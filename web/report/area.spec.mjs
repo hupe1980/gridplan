@@ -22,7 +22,7 @@ test("the area says which street comes first and opens its report", async ({ pag
   await expect(page.locator("#because")).toContainText("Bei 1 weiteren sind die Kosten unbekannt. Für 1 Straße hält keine Maßnahme bis 2045; gezählt ist die, die am längsten hält.");
   await expect(page.locator("#refused")).toContainText("Zechenweg.json: nicht gefunden");
   const row = (text) => page.locator("#order tbody tr", { hasText: text });
-  await expect(row("Dorfstraße")).toContainText("beschlossen, ab 2028Damit hält die Straße nur bis 2030.Schon 2026 reißt eine Grenze, vor der Inbetriebnahme.");
+  await expect(row("Dorfstraße")).toContainText("beschlossen, ab 2028 · Beginn bis 01/2026Damit hält die Straße nur bis 2030.Schon 2026 reißt eine Grenze, vor der Inbetriebnahme.");
   await expect(row("Birkenallee")).toContainText("baut nichts · beschlossen, ab 2027");
   await expect(row("Kirchweg")).toContainText("Kosten unbekannt · beschlossen, ab 2029");
   await expect(page.locator("#order tbody tr")).toHaveCount(12);
@@ -40,6 +40,17 @@ test("what has to be built stands by period, and what is missing from the sums b
   const cells = table.locator("tbody tr").nth(1).locator("td");
   await expect(cells).toHaveText(["5 Straßen3 beschlossen", "3 × 400 kVA90.000 €", "1.396 m209.400 €", "299.400 €", "1 Kabel unbekannter Länge, 1 Maßnahme ohne bekannte Kosten, 3 Straßen, deren Maßnahme nicht bis zum letzten Jahr reicht"]);
   await expect(table.locator("tbody tr").first()).toContainText("1 Straße1 × 400 kVA30.000 €480 m72.000 €102.000 €");
+});
+
+test("work begins before it is in service, and what is missing names its streets", async ({ page }) => {
+  await open(page, "Musterstadt/area.html");
+  const starts = page.locator("#starts tbody tr");
+  // The second year of the picture less 24 months for a transformer, 18 for a cable alone.
+  await expect(starts.first()).toHaveText("20241 Straße102.000 €");
+  await expect(starts.nth(2)).toHaveText("20271 Straße1 beschlossen–1 Maßnahme ohne bekannte Kosten");
+  const missing = page.locator("#missing tbody tr");
+  await expect(missing).toHaveCount(1);
+  await expect(missing.first()).toHaveText("Das Netz nennt die Länge des Kabels nichtKosten unbekannt1 StraßeKirchwegin den Netzdateien");
 });
 
 test("a name is never markup and a link stays in the folder", async ({ page }) => {

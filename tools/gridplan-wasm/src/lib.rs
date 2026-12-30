@@ -145,11 +145,12 @@ fn reply(opened: &mut Opened, request: Request) -> Result<serde_json::Value, Vec
         Request::Lay { study, fix } => {
             let laid =
                 gridplan_core::lay(opened.with(None, &Rules::default(), &study)?, &study, fix, &options());
-            let Laid { street, work, price, missing } = laid.map_err(|p| vec![p])?;
+            let Laid { street, work, price, missing, months } = laid.map_err(|p| vec![p])?;
             let (rules, left_out) =
                 street.map_or_else(|why| (Rules::default(), Some(why)), |s| (s.rules, None));
             Ok(serde_json::json!({
                 "rules": rules, "left_out": left_out, "work": work, "price": price, "missing": missing,
+                "months": months,
             }))
         }
         Request::Futures { study, fix, rules, from, to } => {

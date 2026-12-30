@@ -1,7 +1,7 @@
 //! Many streets: which one first, and what it costs by when.
 
 use crate::fix::Fix;
-use crate::price::{Decision, Price, Work};
+use crate::price::{Decision, LENGTH, Missing, Price, Work, start};
 use crate::problem::{Problem, Text, printable};
 use crate::study::{Growths, Voltage};
 use crate::verdict::FirstBreak;
@@ -13,7 +13,7 @@ use std::fmt::Write;
 use std::sync::Arc;
 
 /// The first line of the [`table`].
-pub const TABLE_HEAD: &str = "study;street;homes;holds until;close;breaks in;first;futures broken;futures drawn;cheapest;cheapest eur;measure;decided;in service from;measure holds until;cable m;transformer kVA;regulated;connections turned;cable eur;transformer eur;measure eur;problem";
+pub const TABLE_HEAD: &str = "study;street;homes;holds until;close;breaks in;first;futures broken;futures drawn;cheapest;cheapest eur;measure;decided;in service from;start by;measure holds until;cable m;transformer kVA;regulated;connections turned;cable eur;transformer eur;measure eur;missing;problem";
 
 /// The streets of an area, answered one by one.
 #[derive(Clone, Debug, Serialize)]
@@ -28,6 +28,10 @@ pub struct Area {
     pub years: Vec<AreaYear>,
     /// What has to be built, by period. The sums are those of the streets' plans.
     pub build: Vec<Period>,
+    /// When work on the streets' plans has to begin, by year; what begins at an unknown time last.
+    pub starts: Vec<Start>,
+    /// The figures that are missing, those most streets lack first.
+    pub missing: Vec<Gap>,
     /// What most of the streets assume; `None` if none was answered.
     pub assumed: Option<Assumed>,
     /// Studies that assume something else, so that their order among the others says less.
@@ -61,6 +65,8 @@ pub struct AreaStreet {
     pub hints: usize,
     /// The study it takes its assumptions from.
     pub like: Option<String>,
+    /// The figures without which something about the street stays unknown, each entry once.
+    pub missing: Vec<Missing>,
     #[serde(skip)]
     assumed: Arc<Assumed>,
     /// The same as text, by which the streets of an area are grouped.
@@ -90,6 +96,9 @@ pub struct Plan {
     pub decided: bool,
     /// The year from which it is in service; without a decision the first year that breaks.
     pub year: u16,
+    /// The month by which work has to begin for that, `YYYY-MM`: the lead times before January of
+    /// that year. `None` if it builds nothing or a lead time is missing.
+    pub start: Option<String>,
     /// What is built.
     pub work: Work,
     /// What that costs, if it is known.
@@ -117,6 +126,7 @@ impl Plan {
             name: decision.fix.clone(),
             decided: true,
             year: decision.year,
+            start: None,
             work: Work::NONE,
             price: None,
             left_out: None,
@@ -126,6 +136,11 @@ impl Plan {
             bridge: fix.limit_14a,
             late: breaks.filter(|year| *year < decision.year),
         }
+    }
+
+    /// The year in which work has to begin.
+    pub fn start_year(&self) -> Option<u16> {
+        self.start.as_ref()?.get(..4)?.parse().ok()
     }
 
     /// What it does not achieve, in English.
@@ -140,6 +155,34 @@ impl Plan {
         let nothing = self.left_out.as_ref().map(|why| format!("It does nothing here: {}.", why.en));
         nothing.into_iter().chain(self.ends.then_some(ends)).chain(idle).chain(late).chain(bridge).collect()
     }
+}
+
+/// What has to begin in a year.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Start {
+    /// The year; `None` for work whose lead time is missing.
+    pub year: Option<u16>,
+    /// Streets whose work begins in it.
+    pub streets: u32,
+    /// How many of these measures are decided.
+    pub decided: u32,
+    /// What they cost, as far as it is known.
+    pub eur: f64,
+    /// Measures of unknown cost.
+    pub no_cost: u32,
+}
+
+/// A figure that several streets lack.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Gap {
+    /// What is missing and where it belongs.
+    #[serde(flatten)]
+    pub what: Missing,
+    /// How many streets lack it.
+    pub streets: u32,
+    /// The study all of them follow or are, if it is one: stated there, the figure counts for all
+    /// that state nothing of their own. `None` for what belongs into the grids.
+    pub study: Option<String>,
 }
 
 /// What has to be built in a period: after the examined year before and up to `to`.
@@ -304,6 +347,9 @@ impl AreaStreet {
             let verdict: Verdict = serde_json::from_value(read("verdict")).ok()?;
             Some((fix, work, price, verdict, left_out))
         };
+        let begin = |year: u16, work: &Work| {
+            work.months(study.lead_time.as_ref()).ok().flatten().map(|months| start(year, months))
+        };
         let cheapest = part("cheapest").as_str().and_then(fixed);
         // Where no fix lasts, the street counts with the one that holds longest, and says so.
         let counted = cheapest.clone().or_else(|| part("longest").as_str().and_then(fixed));
@@ -311,7 +357,8 @@ impl AreaStreet {
         let plan = match &study.decision {
             Some(decision) => {
                 let (fix, work, price, with, left_out) = fixed(&decision.fix)?;
-                Some(Plan { work, price, left_out, ..Plan::decided(decision, fix, &with, &verdict) })
+                let plan = Plan::decided(decision, fix, &with, &verdict);
+                Some(Plan { start: begin(plan.year, &work), work, price, left_out, ..plan })
             }
             None => counted.as_ref().zip(verdict.first_break.as_ref()).map(|(counted, first)| {
                 let (fix, work, price, with, _) = counted.clone();
@@ -319,6 +366,7 @@ impl AreaStreet {
                     name: fix.name.clone(),
                     decided: false,
                     year: first.year,
+                    start: begin(first.year, &work),
                     work,
                     price,
                     until: with.until,
@@ -330,6 +378,27 @@ impl AreaStreet {
                 }
             }),
         };
+        let lacks = |name: &str| part(name).as_array().map(Vec::len);
+        let (hints, unrated) = (lacks("hints")?, lacks("not_judged")?);
+        let mut missing = unknown(&study, &fixes, plan.as_ref(), &verdict)?;
+        missing.extend((unrated > 0).then(|| {
+            Missing::new(
+                "grid.rating",
+                Text::new(
+                    "loading not judged: the grid gives lines without a rating",
+                    "Auslastung nicht beurteilt: Das Netz nennt für Kabel keine Bemessung",
+                ),
+            )
+        }));
+        missing.extend((hints > 0).then(|| {
+            Missing::new(
+                "grid.hints",
+                Text::new(
+                    "figures of the grid look odd: check them",
+                    "Angaben im Netz sind auffällig: Sieh nach, ob sie stimmen",
+                ),
+            )
+        }));
         let stem = file.strip_suffix(".toml").unwrap_or(file);
         let assumed = Assumed {
             years: study.years,
@@ -354,7 +423,8 @@ impl AreaStreet {
             cheapest: cheapest
                 .and_then(|(fix, _, price, ..)| Some(Priced { name: fix.name.clone(), eur: price?.eur })),
             plan,
-            hints: part("hints").as_array()?.len(),
+            hints,
+            missing,
             verdict,
             versions,
             like: study.like,
@@ -380,6 +450,49 @@ impl AreaStreet {
     }
 }
 
+/// The figures that keep cost or start of a street unknown: of its plan, and while nothing is
+/// decided of every fix that would help, because one of them might be the cheapest.
+fn unknown(study: &Study, fixes: &Value, plan: Option<&Plan>, without: &Verdict) -> Option<Vec<Missing>> {
+    let mut missing: Vec<Missing> = Vec::new();
+    let mut add = |what: Missing| {
+        if !missing.iter().any(|other| other.entry == what.entry) {
+            missing.push(what);
+        }
+    };
+    let last = study.years.last().copied();
+    let solved = plan.is_some_and(|plan| !plan.ends);
+    for (index, fix) in study.fix.iter().enumerate() {
+        let read = |field: &str| fixes.get(index)?.get(field).cloned();
+        let counted = plan.is_some_and(|plan| plan.name == fix.name);
+        let open = study.decision.is_none() && without.until != last && !fix.limit_14a;
+        if let Some(why) = serde_json::from_value::<Option<Text>>(read("left_out")?).ok()? {
+            if open && !solved && crate::fix::lacks_size(&why) {
+                let text = Text::new(
+                    format!("a fix does nothing: {}", why.en),
+                    format!("Eine Maßnahme bewirkt nichts: {}", why.de.trim_end_matches('.')),
+                );
+                add(Missing::new("prices.transformer", text));
+            }
+            continue;
+        }
+        let verdict: Verdict = serde_json::from_value(read("verdict")?).ok()?;
+        if counted || open && verdict.until > without.until {
+            serde_json::from_value::<Option<Missing>>(read("missing")?).ok()?.into_iter().for_each(&mut add);
+        }
+    }
+    if let Some(plan) = plan {
+        if plan.work.cable && plan.work.cable_m.is_none() {
+            let text = Text::new(
+                "metres unknown: the grid does not say how long the cable is",
+                "Meter unbekannt: Das Netz nennt die Länge des Kabels nicht",
+            );
+            add(Missing::new(LENGTH, text));
+        }
+        plan.work.months(study.lead_time.as_ref()).err().into_iter().for_each(&mut add);
+    }
+    Some(missing)
+}
+
 impl Area {
     /// The area of these streets and of the studies without an answer.
     pub fn new(name: &str, mut streets: Vec<AreaStreet>, refused: Vec<Refused>) -> Area {
@@ -395,6 +508,7 @@ impl Area {
         years.sort_unstable();
         years.dedup();
         let build = periods(&years, &streets);
+        let (starts, missing) = (starts(&streets), gaps(&streets));
         let years = years
             .into_iter()
             .map(|year| {
@@ -429,7 +543,7 @@ impl Area {
             .map(|s| s.file.clone())
             .collect();
         let versions = by_file.first().map(|s| s.versions.clone());
-        Area { name: name.into(), years, build, assumed, others, streets, refused, versions }
+        Area { name: name.into(), years, build, starts, missing, assumed, others, streets, refused, versions }
     }
 
     /// The last year of the period a year belongs to; `None` after the last examined one.
@@ -441,6 +555,47 @@ impl Area {
     pub fn close(&self) -> usize {
         self.streets.iter().filter(|s| !s.verdict.settled).count()
     }
+}
+
+/// When work has to begin, from the plans of the streets that build something.
+fn starts(streets: &[AreaStreet]) -> Vec<Start> {
+    let mut years: BTreeMap<u16, Start> = BTreeMap::new();
+    for plan in streets.iter().filter_map(|street| street.plan.as_ref()).filter(|plan| plan.work.builds()) {
+        let year = plan.start_year();
+        // The unknown stands behind every year.
+        let start = years.entry(year.unwrap_or(u16::MAX)).or_default();
+        start.year = year;
+        start.streets += 1;
+        start.decided += u32::from(plan.decided);
+        start.eur += plan.price.as_ref().map_or(0.0, |price| price.eur);
+        start.no_cost += u32::from(plan.price.is_none());
+    }
+    years.into_values().collect()
+}
+
+/// What is missing, each entry once with the number of its streets.
+fn gaps(streets: &[AreaStreet]) -> Vec<Gap> {
+    let mut entries: BTreeMap<&str, (Gap, Vec<&str>)> = BTreeMap::new();
+    for street in streets {
+        let source = street.like.as_deref().unwrap_or(&street.file);
+        for what in &street.missing {
+            let (gap, sources) = entries
+                .entry(&what.entry)
+                .or_insert_with(|| (Gap { what: what.clone(), streets: 0, study: None }, Vec::new()));
+            gap.streets += 1;
+            if !sources.contains(&source) {
+                sources.push(source);
+            }
+        }
+    }
+    let one = |(mut gap, sources): (Gap, Vec<&str>)| {
+        let place = <[&str; 1]>::try_from(sources).ok().map(|[one]| one.to_owned());
+        gap.study = place.filter(|_| !gap.what.entry.starts_with("grid."));
+        gap
+    };
+    let mut gaps: Vec<Gap> = entries.into_values().map(one).collect();
+    gaps.sort_by_key(|gap| std::cmp::Reverse(gap.streets));
+    gaps
 }
 
 /// What has to be built by when, from the plans of the streets.
@@ -479,6 +634,8 @@ pub fn text(area: &Area) -> String {
     if total > 0 {
         ranking(&mut text, area);
         text.push_str(&building(area));
+        text.push_str(&beginning(area));
+        text.push_str(&lacking(area));
     }
     if !area.others.is_empty() {
         let _ = write!(
@@ -606,6 +763,37 @@ fn building(area: &Area) -> String {
     text
 }
 
+/// When work has to begin, if lead times are stated.
+fn beginning(area: &Area) -> String {
+    let mut text = String::new();
+    if area.starts.iter().all(|start| start.year.is_none()) {
+        return text;
+    }
+    text.push_str("\n\nWhen work has to begin, by the stated lead times:\n\n  year      streets  decided           EUR   cost unknown\n");
+    for Start { year, streets, decided, eur, no_cost } in &area.starts {
+        let year = year.map_or("unknown".into(), |year| year.to_string());
+        let eur = crate::text::euros(*eur);
+        let _ = writeln!(text, "  {year:<8} {streets:>8} {decided:>8} {eur:>13} {no_cost:>14}");
+    }
+    text.truncate(text.trim_end().len());
+    text
+}
+
+/// The figures that are missing, and where one entry serves many streets.
+fn lacking(area: &Area) -> String {
+    let mut text = String::new();
+    for (index, Gap { what, streets, study }) in area.missing.iter().enumerate() {
+        if index == 0 {
+            text.push_str("\n\nMissing, most streets first:\n");
+        }
+        let of = if *streets == 1 { "street" } else { "streets" };
+        let place =
+            study.as_ref().map_or(String::new(), |file| format!("; belongs into {}", printable(file)));
+        let _ = write!(text, "\n  {streets:>5} {of}: {}{place}", what.text.en);
+    }
+    text
+}
+
 /// The area for a spreadsheet: one line per study, fields parted by semicolons. A text that a
 /// spreadsheet would take for a formula begins with an apostrophe.
 pub fn table(area: &Area) -> String {
@@ -623,7 +811,7 @@ pub fn table(area: &Area) -> String {
         let year = |y: Option<u16>| y.map_or(String::new(), |y| y.to_string());
         let _ = writeln!(
             table,
-            "{};{};{};{};{};{};{};{};{};{};{};{};{}",
+            "{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
             cell(&s.file),
             cell(&s.name),
             s.homes,
@@ -635,7 +823,8 @@ pub fn table(area: &Area) -> String {
             whole(futures),
             cell(s.cheapest.as_ref().map_or("", |f| &f.name)),
             s.cheapest.as_ref().map_or(String::new(), |f| format!("{:.0}", f.eur)),
-            s.plan.as_ref().map_or_else(|| ";".repeat(10), columns),
+            s.plan.as_ref().map_or_else(|| ";".repeat(11), columns),
+            cell(&s.missing.iter().map(|what| what.entry.as_str()).collect::<Vec<_>>().join(", ")),
             risks(&s.verdict, &years),
         );
     }
@@ -645,7 +834,7 @@ pub fn table(area: &Area) -> String {
             table,
             "{}{}{}{}",
             cell(&refused.file),
-            ";".repeat(22),
+            ";".repeat(24),
             cell(&problems.join(" | ")),
             ";".repeat(years.len())
         );
@@ -671,6 +860,7 @@ fn columns(plan: &Plan) -> String {
         cell(&plan.name),
         yes(plan.decided).into(),
         plan.year.to_string(),
+        plan.start.clone().unwrap_or_default(),
         plan.until.map_or(String::new(), |year| year.to_string()),
         whole(plan.work.cable_m),
         plan.work.transformer_kva.map_or(String::new(), |kva| kva.to_string()),

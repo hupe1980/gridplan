@@ -40,6 +40,14 @@ regulated = 7500                # what a regulated transformer costs more
 source = "Agora Energiewende, Kosteneffizienter Ausbau des Verteilnetzes, Tabelle 4"
 date = "2026-10"
 
+# How many months before a part is in service the work on it has to begin: planning, permits, delivery
+# and building. Replace these with your own.
+[lead_time]
+cable = 18
+transformer = 24
+source = "erfunden, nur zur Vorführung"
+date = "2026-12"
+
 # What could be done. Every fix is judged on the same futures, and these rules fit any street:
 # a second cable beside every feeder that breaks, over 65 % of the way to its last house, and a
 # transformer one size up in your price list. Name a node or a size instead if you know better:

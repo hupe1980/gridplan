@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "gridpland",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "A folder of streets, kept answered. The same answers as `gridplan area` and `gridplan run`."
  },
  "paths": {
@@ -80,6 +80,22 @@
        "type": "integer"
       },
       "description": "Streets with something to build in the period that ends with this year; 0 for the one after the last examined year."
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Streets whose work has to begin in this year; 0 for work whose lead time is missing."
+     },
+     {
+      "name": "missing",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Streets that lack a figure, by its entry, such as prices.cable_m."
      },
      {
       "name": "from",
@@ -165,6 +181,22 @@
        "type": "integer"
       },
       "description": "Streets with something to build in the period that ends with this year; 0 for the one after the last examined year."
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Streets whose work has to begin in this year; 0 for work whose lead time is missing."
+     },
+     {
+      "name": "missing",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Streets that lack a figure, by its entry, such as prices.cable_m."
      }
     ],
     "responses": {
@@ -479,6 +511,22 @@
        "type": "integer"
       },
       "description": "Streets with something to build in the period that ends with this year; 0 for the one after the last examined year."
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      },
+      "description": "Streets whose work has to begin in this year; 0 for work whose lead time is missing."
+     },
+     {
+      "name": "missing",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "description": "Streets that lack a figure, by its entry, such as prices.cable_m."
      }
     ]
    }
@@ -610,7 +658,9 @@
      "grids",
      "leaders",
      "next",
-     "followers"
+     "followers",
+     "starts",
+     "missing"
     ],
     "properties": {
      "name": {
@@ -775,6 +825,20 @@
      "followers": {
       "type": "integer",
       "description": "How many streets follow another study."
+     },
+     "starts": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Start"
+      },
+      "description": "When work has to begin, by year, unknown last."
+     },
+     "missing": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Gap"
+      },
+      "description": "The figures that are missing, those most streets lack first."
      }
     }
    },
@@ -1390,7 +1454,8 @@
      "names",
      "lasting",
      "fixed",
-     "peaks"
+     "peaks",
+     "shares"
     ],
     "properties": {
      "verdict": {
@@ -1634,6 +1699,9 @@
           "type": "string"
          }
         }
+       },
+       "lead_time": {
+        "$ref": "#/components/schemas/LeadTimes"
        }
       }
      },
@@ -1805,6 +1873,13 @@
         }
        }
       }
+     },
+     "shares": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Share"
+      },
+      "description": "The answer at 5, 10 and 20 %, without the share the study accepts."
      }
     }
    },
@@ -1818,7 +1893,8 @@
      "work",
      "price",
      "missing",
-     "rules"
+     "rules",
+     "months"
     ],
     "properties": {
      "fix": {
@@ -1855,13 +1931,13 @@
      "missing": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/Text"
+        "$ref": "#/components/schemas/Missing"
        },
        {
         "type": "null"
        }
       ],
-      "description": "The figure missing for a cost although rates are stated."
+      "description": "The figure missing for a cost."
      },
      "rules": {
       "type": "object",
@@ -1886,6 +1962,13 @@
         "description": "The year in which house connections are turned onto other phases, once."
        }
       }
+     },
+     "months": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Months before service by which the work has to begin, if the lead times of all it builds are stated."
      }
     }
    },
@@ -2010,7 +2093,8 @@
      "like",
      "place",
      "current",
-     "plan"
+     "plan",
+     "missing"
     ],
     "properties": {
      "file": {
@@ -2084,6 +2168,13 @@
        }
       ],
       "description": "The decided fix, or the cheapest; null if none is needed or known."
+     },
+     "missing": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Missing"
+      },
+      "description": "The figures without which something about the street stays unknown."
      }
     }
    },
@@ -2215,7 +2306,8 @@
      "ends",
      "bridge",
      "late",
-     "idle"
+     "idle",
+     "start"
     ],
     "properties": {
      "name": {
@@ -2279,6 +2371,13 @@
      "idle": {
       "type": "boolean",
       "description": "Whether the street breaks and holds no longer with it than without."
+     },
+     "start": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The month by which work has to begin, YYYY-MM: the lead time before January of the year. null if it builds nothing or a lead time is missing."
      }
     }
    },
@@ -2686,6 +2785,146 @@
      "said": {
       "$ref": "#/components/schemas/Text",
       "description": "The answer in words."
+     }
+    }
+   },
+   "Missing": {
+    "type": "object",
+    "description": "A figure without which something stays unknown.",
+    "required": [
+     "entry",
+     "en",
+     "de"
+    ],
+    "properties": {
+     "entry": {
+      "type": "string",
+      "description": "Where it belongs, such as prices.cable_m or lead_time.transformer; grid. begins what the grid file lacks."
+     },
+     "en": {
+      "type": "string"
+     },
+     "de": {
+      "type": "string"
+     }
+    }
+   },
+   "Gap": {
+    "type": "object",
+    "description": "A figure that streets lack.",
+    "required": [
+     "entry",
+     "en",
+     "de",
+     "streets",
+     "study"
+    ],
+    "properties": {
+     "entry": {
+      "type": "string",
+      "description": "Where it belongs, such as prices.cable_m or lead_time.transformer; grid. begins what the grid file lacks."
+     },
+     "en": {
+      "type": "string"
+     },
+     "de": {
+      "type": "string"
+     },
+     "streets": {
+      "type": "integer",
+      "description": "How many streets lack it."
+     },
+     "study": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The study all of them follow or are, if it is one: stated there, the figure counts for all that state nothing of their own."
+     }
+    }
+   },
+   "Start": {
+    "type": "object",
+    "description": "Work that has to begin in a year.",
+    "required": [
+     "year",
+     "streets",
+     "decided",
+     "eur",
+     "no_cost"
+    ],
+    "properties": {
+     "year": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "The year; null for work whose lead time is missing."
+     },
+     "streets": {
+      "type": "integer"
+     },
+     "decided": {
+      "type": "integer",
+      "description": "How many of these measures are decided."
+     },
+     "eur": {
+      "type": "number",
+      "description": "What they cost, as far as it is known."
+     },
+     "no_cost": {
+      "type": "integer",
+      "description": "Measures of unknown cost."
+     }
+    }
+   },
+   "Share": {
+    "type": "object",
+    "description": "Until when the street holds if another share of futures may break a limit.",
+    "required": [
+     "accept",
+     "until",
+     "settled"
+    ],
+    "properties": {
+     "accept": {
+      "type": "number"
+     },
+     "until": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "null if it does not hold in the first year."
+     },
+     "settled": {
+      "type": "boolean",
+      "description": "Whether the futures drawn settle it."
+     }
+    }
+   },
+   "LeadTimes": {
+    "type": "object",
+    "description": "Months before service by which work has to begin.",
+    "required": [
+     "source",
+     "date"
+    ],
+    "properties": {
+     "cable": {
+      "type": "integer"
+     },
+     "transformer": {
+      "type": "integer"
+     },
+     "phase_turn": {
+      "type": "integer"
+     },
+     "source": {
+      "type": "string"
+     },
+     "date": {
+      "type": "string"
      }
     }
    }

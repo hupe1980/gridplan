@@ -32,7 +32,7 @@ answer = "Du kannst sie als Maßnahme vergleichen. gridplan hält Wallboxen und 
 
 [[extra.faq]]
 ask = "Kann gridplan alle Straßen eines Netzbetreibers planen?"
-answer = "Ja, einen Ordner auf einmal. Du legst die Annahmen einmal fest, und jede Straße folgt ihnen. gridplan area sagt, welche Straße zuerst reißt, wie viele in jedem Jahr halten und was bis wann zu bauen ist: Transformatoren, Meter Kabel und Euro. Hundert Straßen dauern auf 14 Kernen gut eine Minute, und danach werden nur geänderte Straßen neu gerechnet."
+answer = "Ja, einen Ordner auf einmal. Du legst die Annahmen einmal fest, und jede Straße folgt ihnen. gridplan area sagt, welche Straße zuerst reißt, wie viele in jedem Jahr halten und was bis wann zu bauen ist: Transformatoren, Meter Kabel und Euro. Mit deinen Vorlaufzeiten sagt es auch, in welchem Jahr die Arbeit beginnen muss. Hundert Straßen dauern auf 14 Kernen gut eine Minute, und danach werden nur geänderte Straßen neu gerechnet."
 
 [[extra.faq]]
 ask = "Beantwortet gridplan eine Anschlussanfrage?"
@@ -97,7 +97,8 @@ Zweite Kabel, größere oder regelbare Transformatoren, getauschte Phasen und St
 
 Schreib die Annahmen einmal auf, und gridplan beantwortet einen ganzen Ordner voller Netze. Du siehst, welche Straße
 zuerst reißt, wie viele in jedem Jahr noch halten und was in jedem Zeitraum gebaut werden muss: Transformatoren, Meter
-Kabel und Euro, zu deinen eigenen Preisen. Alles als Seite und als CSV-Tabelle für deine Tabellenkalkulation.
+Kabel und Euro, zu deinen eigenen Preisen, und in welchem Jahr die Arbeit beginnen muss. Eine Liste nennt jede Angabe,
+die noch fehlt. Alles als Seite und als CSV-Tabelle für deine Tabellenkalkulation.
 [Viele Straßen](@/docs/area.de.md)
 
 Planen mehrere zusammen, hält [gridpland](@/docs/service.de.md) einen solchen Ordner beantwortet und zeigt ihn im

@@ -42,6 +42,7 @@ const plan = (name: string, eur: number | null, decided = false): Row["plan"] =>
   left_out: null,
   decided,
   year: 2035,
+  start: "2033-01",
   work: work(320, 630),
   price: eur === null ? null : { eur, cable_eur: null, transformer_eur: null, own: false },
   until: 2045,
@@ -60,6 +61,7 @@ const row = (place: number, name: string, broken: number[], more: Partial<Row> =
   named: "Verteiler Ost",
   cheapest: null,
   hints: 0,
+  missing: [],
   like: null,
   place,
   current: true,
@@ -162,6 +164,27 @@ export const AREA: Now = {
       short: 0,
     },
   ],
+  starts: [
+    { year: 2025, streets: 1, decided: 1, eur: 156_000, no_cost: 0 },
+    { year: 2033, streets: 1, decided: 0, eur: 156_000, no_cost: 0 },
+    { year: null, streets: 1, decided: 0, eur: 0, no_cost: 1 },
+  ],
+  missing: [
+    {
+      entry: "prices.regulated",
+      en: "cost unknown: prices.regulated is missing",
+      de: "Kosten unbekannt: In prices fehlt regulated, der Aufschlag für einen regelbaren Trafo",
+      streets: 3,
+      study: "Ahornweg.toml",
+    },
+    {
+      entry: "grid.rating",
+      en: "loading not judged: the grid gives lines without a rating",
+      de: "Auslastung nicht beurteilt: Das Netz nennt für Kabel keine Bemessung",
+      streets: 1,
+      study: null,
+    },
+  ],
   counts: { any: 4, undecided: 2, decided: 1, short: 0, unsolved: 0, holding: 1 },
   grids_total: 2,
   grids: ["Neubaugebiet Süd.json", "Gewerbepark.json"],
@@ -185,6 +208,8 @@ export const EMPTY: Now = {
   next: null,
   followers: 0,
   build: [],
+  starts: [],
+  missing: [],
   counts: { any: 0, undecided: 0, decided: 0, short: 0, unsolved: 0, holding: 0 },
   grids_total: 0,
   grids: [],
@@ -223,7 +248,8 @@ const fixed = (name: string, eur: number | null, broken: number[], more: object 
   work: work(320, 630),
   rules: { cables: [7], turn: null },
   price: eur === null ? null : { eur, cable_eur: 48_000, transformer_eur: 108_000, own: false },
-  missing: eur === null ? { en: "no price", de: "keine Kosten genannt" } : null,
+  missing: eur === null ? { entry: "prices", en: "no price", de: "keine Kosten genannt" } : null,
+  months: eur === null ? null : 24,
 });
 
 const offer = (
@@ -263,6 +289,10 @@ const OFFERS = [
 
 export const OUTCOME: Outcome = {
   verdict: verdict([4, 60, 150]),
+  shares: [
+    { accept: 0.05, until: 2026, settled: false },
+    { accept: 0.2, until: 2026, settled: true },
+  ],
   study: {
     name: "Ahornweg",
     grid: "Ahornweg.json",
@@ -272,6 +302,7 @@ export const OUTCOME: Outcome = {
     voltage: { min: 0.9, max: 1.1 },
     growth: AREA.assumed?.growth ?? {},
     prices: { cable_m: 150, transformer: { 630: 108_000 }, ...SOURCE },
+    lead_time: { cable: 18, transformer: 24, ...SOURCE },
   },
   hints: [
     {

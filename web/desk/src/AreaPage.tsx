@@ -13,6 +13,7 @@ import {
   withTime,
 } from "./choice";
 import { Icon } from "./design/Icon";
+import { Missing } from "./Missing";
 import { NewGrids } from "./NewGrids";
 import { Mark, MarkAll, type Marking, Programme, useProgramme } from "./Programme";
 import {
@@ -39,6 +40,7 @@ import {
   viewOf,
 } from "./parts";
 import { useRead } from "./read";
+import { Starts } from "./Starts";
 import {
   about,
   areaAnswer,
@@ -49,6 +51,7 @@ import {
   first,
   holds,
   lacks,
+  month,
   type Now,
   named,
   number,
@@ -142,6 +145,7 @@ export function AreaPage({ view: first }: { view: View }) {
               <>
                 <Years now={shown} choice={choice} choose={lead} />
                 <Build periods={shown.build} choice={choice} choose={lead} />
+                <Starts starts={shown.starts} choice={choice} choose={lead} />
               </>
             )}
           </>
@@ -152,7 +156,7 @@ export function AreaPage({ view: first }: { view: View }) {
           ) : (
             <Answer now={shown} choice={choice} error={error} go={go} />
           ))}
-        {view === "open" && <Open now={shown} again={again} />}
+        {view === "open" && <Open now={shown} again={again} choose={lead} />}
         {view === "assumptions" && <Assumptions now={shown} />}
       </Page>
     </>
@@ -295,9 +299,11 @@ export function Order({ now, choice, choose, again }: Part & { again: () => void
   const period = now.build.find(({ to }) => (to ?? 0) === choice.build);
   const time = choice.year
     ? `Reißen zuerst ${choice.year}`
-    : choice.build === undefined
-      ? undefined
-      : `Bau ${period ? when(period) : `bis ${choice.build}`}`;
+    : choice.start !== undefined
+      ? `Beginn ${choice.start || "unbekannt"}`
+      : choice.build === undefined
+        ? undefined
+        : `Bau ${period ? when(period) : `bis ${choice.build}`}`;
   const table = query({ ...choice, from: 0 });
   const programme = useProgramme(now, table, again);
   return (
@@ -318,8 +324,17 @@ export function Order({ now, choice, choose, again }: Part & { again: () => void
             {time} <Icon name="close" size={14} />
           </Button>
         )}
+        {choice.missing && (
+          <Button
+            aria-label={named.lift(`Es fehlt ${choice.missing}`)}
+            aria-pressed
+            onClick={() => choose({ ...choice, missing: undefined, from: 0 })}
+          >
+            Es fehlt {choice.missing} <Icon name="close" size={14} />
+          </Button>
+        )}
         <Button aria-pressed={state === "any"} onClick={() => choose(withState(choice, "any"))}>
-          {time ? "Alle davon" : "Alle"} · {number(now.counts.any)}
+          {time || choice.missing ? "Alle davon" : "Alle"} · {number(now.counts.any)}
         </Button>
         {STATES.map(([one, name]) =>
           // Streets that hold have no year to break in: beside a year or a period that chip would drop it.
@@ -441,6 +456,7 @@ function StreetRow({ street, years, kept, programme }: Shown) {
                   ? "Kosten unbekannt"
                   : "baut nichts"}
               {plan.decided && ` · beschlossen, ab ${plan.year}`}
+              {plan.start && ` · Beginn bis ${month(plan.start)}`}
             </Small>
             {lacks(plan).map((lack) => (
               <Small key={lack}>{lack}</Small>
@@ -458,8 +474,16 @@ function StreetRow({ street, years, kept, programme }: Shown) {
 
 /** What a person has to settle before a street is counted: grids without a study, and studies
  * without an answer. */
-export function Open({ now, again }: { now: Now; again: () => void }) {
-  const { refused, refused_total } = now;
+export function Open({
+  now,
+  again,
+  choose,
+}: {
+  now: Now;
+  again: () => void;
+  choose: (choice: Choice) => void;
+}) {
+  const { refused, refused_total, missing } = now;
   const more = (total: number, named: unknown[]) =>
     total > named.length ? ` und ${number(total - named.length)} weitere` : "";
   const due = now.grids_total + refused_total;
@@ -468,14 +492,18 @@ export function Open({ now, again }: { now: Now; again: () => void }) {
     <>
       <Section aria-labelledby={id}>
         <Title id={id}>
-          {due ? `${some(due, "Datei wartet", "Dateien warten")} auf eine Klärung.` : "Nichts zu klären."}
+          {due
+            ? `${some(due, "Datei wartet", "Dateien warten")} auf eine Klärung.`
+            : missing.length
+              ? `Alles gerechnet, ${some(missing.length, "Angabe fehlt", "Angaben fehlen")}.`
+              : "Nichts zu klären."}
         </Title>
         <Lead>
           {!due
-            ? "Jedes Netz hat eine Studie, jede Studie eine Antwort."
+            ? `Jedes Netz hat eine Studie, jede Studie eine Antwort${missing.length ? "" : ", und keine Angabe fehlt"}.`
             : "Erst mit Studie und Antwort zählt ein Netz im Überblick und in der Liste der Straßen."}
         </Lead>
-        {!due && (
+        {!due && !missing.length && (
           <Note tone="done" role="none">
             Alles gezählt.
           </Note>
@@ -503,6 +531,7 @@ export function Open({ now, again }: { now: Now; again: () => void }) {
           )}
         </Section>
       )}
+      <Missing missing={missing} choose={choose} />
     </>
   );
 }

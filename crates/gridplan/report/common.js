@@ -73,6 +73,9 @@ const tenths = (value) => value.toLocaleString("de-DE", { maximumFractionDigits:
 const euro = (amount) => (amount >= 1e6 ? `${tenths(amount / 1e6)}\u00a0Mio.\u00a0€` : `${number(amount)}\u00a0€`);
 const metres = (value) => (value >= 1e4 ? `${tenths(value / 1e3)}\u00a0km` : `${number(value)}\u00a0m`);
 
+/** The month by which work has to begin to be in service from January of `year`, `YYYY-MM`. */
+const startOf = (year, months) => `${Math.floor((year * 12 - months) / 12)}-${String(((year * 12 - months) % 12) + 1).padStart(2, "0")}`;
+
 /** What a measure does not achieve, from a plan or the same figures. */
 const lacks = ({ left_out, until, ends, idle, late, bridge }) => [
   left_out && `Sie bewirkt hier nichts. ${left_out.de}`,

@@ -194,7 +194,9 @@ test("a decision is written, shown everywhere, changed and taken back @alone", a
   expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
   const began = Date.now();
   await page.getByRole("button", { name: "Beschluss festhalten" }).click();
-  await expect(page.locator(".decided")).toContainText('ab 2044 in Betrieb. Der "Trafo" ist <b>alt</b>.');
+  await expect(page.locator(".decided")).toContainText(
+    'ab 2044 in Betrieb, Beginn bis 01/2042. Der "Trafo" ist <b>alt</b>.',
+  );
   expect(Date.now() - began).toBeLessThan(5_000);
   const now = readFileSync(file, "utf8");
   expect(now.startsWith(text.trimEnd())).toBe(true);
@@ -206,7 +208,7 @@ test("a decision is written, shown everywhere, changed and taken back @alone", a
     "Schon 2045 reißt eine Grenze, vor der Inbetriebnahme.",
   );
   await page.getByRole("button", { name: "Beschluss festhalten" }).click();
-  await expect(page.locator(".decided")).toContainText("ab 2046 in Betrieb.");
+  await expect(page.locator(".decided")).toContainText("ab 2046 in Betrieb, Beginn bis 01/2044.");
   expect(readFileSync(file, "utf8")).toBe(now.replace("year = 2044", "year = 2046"));
 
   // The area knows it, and its period leads to it.
@@ -243,6 +245,40 @@ test("a decision that comes too late or ends too early is found", async ({ page,
   await page.getByRole("button", { name: "Beschluss reicht nicht · 1" }).click();
   await expect(page).toHaveURL(/\?short=true$/);
   await expect(page.locator("#order tbody tr")).toHaveCount(1);
+});
+
+test("the year work has to begin and a missing figure lead to their streets", async ({ page, desk }) => {
+  const heard = await answered(page, desk);
+  await page.goto(desk.url);
+  // In service from 2045, less the 24 months of the transformer.
+  await expect(page.locator("#starts tbody tr")).toHaveText(["20431 Straße78.000\u00a0€"]);
+  await page.locator("#starts").getByRole("button", { name: "2043" }).click();
+  await expect(page).toHaveURL(`${desk.url}/streets?start=2043`);
+  await expect(page.locator("#order tbody tr")).toHaveCount(1);
+  await expect(page.locator("#order .fix")).toContainText("Beginn bis 01/2043");
+  await page.getByRole("button", { name: "Beginn 2043: aufheben" }).click();
+  await expect(page.locator("#order tbody tr")).toHaveCount(2);
+
+  // The form says by when a chosen year of service would have to begin.
+  await page.goto(`${desk.url}/street/study.toml`);
+  await page.getByRole("button", { name: "Maßnahme beschließen" }).click();
+  await page.getByLabel("In Betrieb ab").fill("2040");
+  await expect(page.locator(".decide")).toContainText("Die Arbeit muss bis 01/2038 beginnen.");
+
+  // Without the lead time of the cable the start of both is unknown, and the list says why.
+  const file = join(desk.at, "study.toml");
+  writeFileSync(file, readFileSync(file, "utf8").replace("cable = 18\n", ""));
+  await page.goto(`${desk.url}/open`);
+  await expect(page.locator("h1")).toHaveText("Alles gerechnet, 1 Angabe fehlt.");
+  const row = page.locator("#missing tbody tr");
+  await expect(row).toHaveText([/In lead_time fehlt cable, die Monate für ein Kabel.*1 Straße.*study\.toml/]);
+  await row.getByRole("link", { name: "1 Straße" }).click();
+  await expect(page).toHaveURL(`${desk.url}/streets?missing=lead_time.cable`);
+  await expect(page.locator("#order tbody tr")).toHaveCount(1);
+  await page.goto(`${desk.url}/streets?missing=${encodeURIComponent("<img src=x>")}`);
+  await expect(page.locator("#order-title")).toHaveText("Alle Straßen · es fehlt <img src=x>");
+  expect(await page.locator("img").count()).toBe(0);
+  expect(heard).toEqual([]);
 });
 
 test("a street says how long a limit breaks, and what to do without its grid file", async ({

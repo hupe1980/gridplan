@@ -33,7 +33,7 @@ In 2035 a limit breaks in 3 of 10 futures, in 2045 in 9 of 10 futures.
 In 2035 a limit breaks in 151 of 500 futures; 10 % are accepted.
 First: too low voltage at node 124, on a cold day around 18:20, in 145 futures.
 …
-Cheapest that holds until 2045: Kabel und Trafo.
+Cheapest that holds until 2045: Kabel und Trafo. To be in service from 2035, start by 2033-01.
 ```
 
 Die Vorführung schreibt eine erfundene Straße, die Musterstraße, in den Ordner `musterstrasse` und beantwortet sie:

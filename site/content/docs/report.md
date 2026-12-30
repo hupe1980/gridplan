@@ -16,10 +16,11 @@ you read.
 
 {{ <shot name="report" live="demo.html" loading="eager" alt="The answer: the street holds until 2030 without a fix. Below it sliders for the share of homes with a heat pump, a car and solar, for what new solar systems feed in and their cos φ, and for the accepted share of futures." caption="The sentence, and the assumptions it depends on most." /> }}
 
-The sentence says until when the street holds and which fix is the cheapest that lasts, or, if none does,
-which lasts longest. Below it, for the first year that breaks: how long a limit stays broken at a time, and
-whether the voltage passes the weekly test of EN 50160. Both are worked out step by step for up to 20 broken
-futures, and estimated from them for all.
+The sentence says until when the street holds and which fix is the cheapest that lasts, or, if none does, which
+lasts longest. Below it: until when it would hold if 5, 10 or 20 % of the futures were accepted, since no
+official figure exists; and for the first year that breaks: how long a limit stays broken at a time, and whether
+the voltage passes the weekly test of EN 50160. Both are worked out step by step for up to 20 broken futures,
+and estimated from them for all.
 
 The sliders under *Was wäre, wenn* change the share of homes with each device in the last year, the share of
 cars that wait for a cheap tariff window if the study states one, what new solar systems feed in at most, the
@@ -28,9 +29,10 @@ few seconds; the old answer stays dimmed until then. *Andere Zukünfte ziehen* d
 next seed. The page shows what differs from the file, and the count of the year that matters against the
 file's. *So steht es in der Studiendatei* gives the lines to copy into the study; *Wie in der Datei* goes back.
 
-If the study holds a [decision](@/docs/study.md#the-decision), it stands below the sentence with its reason, and
-with what it does not achieve. It is held against the futures you see, so a slider shows whether it would still
-be right with more cars.
+If the study holds a [decision](@/docs/study.md#the-decision), it stands below the sentence with its reason, the
+month by which work has to begin if the study states [lead times](@/docs/study.md#lead-times), and what it does
+not achieve. It is held against the futures you see, so a slider shows whether it would still be right with more
+cars.
 
 ## The comparison
 

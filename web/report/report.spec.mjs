@@ -34,6 +34,8 @@ test("the stored answer stands at once, without a network", async ({ page }) => 
   await expect(page.locator("#lasting")).toContainText(`Am Stück reißt eine Grenze typisch ${middle} Minuten, höchstens ${most} Minuten: ${futures} gerissene Zukünfte`);
   await expect(page.locator("#lasting")).toContainText("Wochenprüfung der EN 50160");
   await expect(page.locator("#lasting")).toContainText(/Unter allen gerissenen Zukünften wären es \d+ bis \d+ %\./);
+  await expect(page.locator("#shares")).toHaveText(/^Mit einem anderen zugelassenen Anteil hält sie bei 5 % bis \d{4}( \(knapp\))?, bei 20 % bis \d{4}( \(knapp\))?\.$/);
+  await expect(page.locator("#rests")).toContainText("Vorlauf vor der Inbetriebnahme in Monaten: Kabel 18, Trafo 24.");
   await expect(page.locator("#rests")).toContainText("ein lineares Modell");
   await expect(page.locator("#decided")).toBeHidden();
   await expect(page.locator("#holds-grid")).toContainText("enthält das Netz");
@@ -54,6 +56,8 @@ test("a changed assumption is calculated here, and the same study gives the same
   await expect(page.locator("#was")).toHaveText("Rechnet neu …");
   await expect(page.locator("#top")).toHaveAttribute("aria-busy", "false");
   await expect(page.locator("#answer")).toHaveText(/^Die Straße hält bis /);
+  // What the file says about other shares is not true of another study.
+  await expect(page.locator("#shares")).toBeEmpty();
   // Beside it, the count against the file's.
   await expect(page.locator("#was")).toHaveText(/^2035 reißen \d+ % der Zukünfte statt \d+ %\.$/);
   console.log(`recalculated in ${((Date.now() - began) / 1000).toFixed(1)} s`);
@@ -316,7 +320,7 @@ for (const width of [360, 1280]) {
     const heard = await open(page, "large.html");
     await expect(page.locator("#compare button")).toHaveCount(12 * 9);
     // A decision says what it does not achieve.
-    await expect(page.locator("#decided")).toContainText("Beschlossen: „Regelbarer Trafo“, ab 2034 in Betrieb. Der Trafo wird ohnehin erneuert. Damit hält die Straße nur bis ");
+    await expect(page.locator("#decided")).toContainText("Beschlossen: „Regelbarer Trafo“, ab 2034 in Betrieb, Beginn bis 01/2032. Der Trafo wird ohnehin erneuert. Damit hält die Straße nur bis ");
     await expect(page.locator("#decided")).toContainText("vor der Inbetriebnahme.Netzplanung, 12/2026");
     await expect(page.locator("#compare .tag", { hasText: "beschlossen, ab 2034" })).toHaveCount(1);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

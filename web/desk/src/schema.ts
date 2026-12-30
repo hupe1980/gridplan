@@ -180,6 +180,10 @@ export interface components {
             next: components["schemas"]["Neighbour"] | null;
             /** @description How many streets follow another study. */
             followers: number;
+            /** @description When work has to begin, by year, unknown last. */
+            starts: components["schemas"]["Start"][];
+            /** @description The figures that are missing, those most streets lack first. */
+            missing: components["schemas"]["Gap"][];
         };
         /** @description A fix and its cost. */
         Priced: {
@@ -418,6 +422,7 @@ export interface components {
                     source: string;
                     date: string;
                 };
+                lead_time?: components["schemas"]["LeadTimes"];
             };
             /** @description What looks odd in the grid. */
             hints: {
@@ -465,6 +470,8 @@ export interface components {
                 /** @description kw over the sum of the rated powers; households have none. */
                 simultaneity?: number;
             }[];
+            /** @description The answer at 5, 10 and 20 %, without the share the study accepts. */
+            shares: components["schemas"]["Share"][];
         };
         /** @description The street with a fix. */
         Fixed: {
@@ -475,8 +482,8 @@ export interface components {
             work: components["schemas"]["Work"];
             /** @description What it costs, if that is known. */
             price: components["schemas"]["Price"] | null;
-            /** @description The figure missing for a cost although rates are stated. */
-            missing: components["schemas"]["Text"] | null;
+            /** @description The figure missing for a cost. */
+            missing: components["schemas"]["Missing"] | null;
             /** @description What the fix's rules came to in this street. */
             rules: {
                 /** @description The nodes to which second cables lead. */
@@ -484,6 +491,8 @@ export interface components {
                 /** @description The year in which house connections are turned onto other phases, once. */
                 turn: number | null;
             };
+            /** @description Months before service by which the work has to begin, if the lead times of all it builds are stated. */
+            months: number | null;
         };
         /** @description What can be done. */
         Fix: {
@@ -539,6 +548,8 @@ export interface components {
             current: boolean;
             /** @description The decided fix, or the cheapest; null if none is needed or known. */
             plan: components["schemas"]["Plan"] | null;
+            /** @description The figures without which something about the street stays unknown. */
+            missing: components["schemas"]["Missing"][];
         };
         /** @description A street next to another one. */
         Neighbour: {
@@ -597,6 +608,8 @@ export interface components {
             late: number | null;
             /** @description Whether the street breaks and holds no longer with it than without. */
             idle: boolean;
+            /** @description The month by which work has to begin, YYYY-MM: the lead time before January of the year. null if it builds nothing or a lead time is missing. */
+            start: string | null;
         };
         /** @description What has to be built in a period. What is missing from the sums is counted. */
         Period: {
@@ -732,6 +745,52 @@ export interface components {
             /** @description The answer in words. */
             said: components["schemas"]["Text"];
         };
+        /** @description A figure without which something stays unknown. */
+        Missing: {
+            /** @description Where it belongs, such as prices.cable_m or lead_time.transformer; grid. begins what the grid file lacks. */
+            entry: string;
+            en: string;
+            de: string;
+        };
+        /** @description A figure that streets lack. */
+        Gap: {
+            /** @description Where it belongs, such as prices.cable_m or lead_time.transformer; grid. begins what the grid file lacks. */
+            entry: string;
+            en: string;
+            de: string;
+            /** @description How many streets lack it. */
+            streets: number;
+            /** @description The study all of them follow or are, if it is one: stated there, the figure counts for all that state nothing of their own. */
+            study: string | null;
+        };
+        /** @description Work that has to begin in a year. */
+        Start: {
+            /** @description The year; null for work whose lead time is missing. */
+            year: number | null;
+            streets: number;
+            /** @description How many of these measures are decided. */
+            decided: number;
+            /** @description What they cost, as far as it is known. */
+            eur: number;
+            /** @description Measures of unknown cost. */
+            no_cost: number;
+        };
+        /** @description Until when the street holds if another share of futures may break a limit. */
+        Share: {
+            accept: number;
+            /** @description null if it does not hold in the first year. */
+            until: number | null;
+            /** @description Whether the futures drawn settle it. */
+            settled: boolean;
+        };
+        /** @description Months before service by which work has to begin. */
+        LeadTimes: {
+            cable?: number;
+            transformer?: number;
+            phase_turn?: number;
+            source: string;
+            date: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -756,6 +815,10 @@ export interface operations {
                 decided?: boolean;
                 /** @description Streets with something to build in the period that ends with this year; 0 for the one after the last examined year. */
                 build?: number;
+                /** @description Streets whose work has to begin in this year; 0 for work whose lead time is missing. */
+                start?: number;
+                /** @description Streets that lack a figure, by its entry, such as prices.cable_m. */
+                missing?: string;
                 /** @description How many streets of the choice to pass over. */
                 from?: number;
                 /** @description Most streets of the page. */
@@ -802,6 +865,10 @@ export interface operations {
                 decided?: boolean;
                 /** @description Streets with something to build in the period that ends with this year; 0 for the one after the last examined year. */
                 build?: number;
+                /** @description Streets whose work has to begin in this year; 0 for work whose lead time is missing. */
+                start?: number;
+                /** @description Streets that lack a figure, by its entry, such as prices.cable_m. */
+                missing?: string;
             };
             header?: never;
             path: {
@@ -1008,6 +1075,10 @@ export interface operations {
                 decided?: boolean;
                 /** @description Streets with something to build in the period that ends with this year; 0 for the one after the last examined year. */
                 build?: number;
+                /** @description Streets whose work has to begin in this year; 0 for work whose lead time is missing. */
+                start?: number;
+                /** @description Streets that lack a figure, by its entry, such as prices.cable_m. */
+                missing?: string;
             };
             header?: never;
             path?: never;

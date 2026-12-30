@@ -58,6 +58,17 @@ pub struct FirstBreak {
     pub minute: Option<u16>,
 }
 
+/// Until when a street holds if another share of futures may break a limit.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Share {
+    /// The accepted share.
+    pub accept: f64,
+    /// The last year up to which it holds; `None` if it does not hold in the first.
+    pub until: Option<u16>,
+    /// Whether the futures drawn settle it.
+    pub settled: bool,
+}
+
 /// The answer.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Verdict {
@@ -94,18 +105,38 @@ impl Verdict {
                 }
             })
             .collect();
-        let holds = |c: &YearCount| f64::from(c.broken) <= accept * f64::from(c.futures);
-        let first = counts.iter().position(|c| !holds(c));
-        let held = first.unwrap_or(counts.len());
-        let settled = counts[..held].iter().all(|c| c.state == State::Holds)
-            && first.is_none_or(|f| counts[f].state == State::Breaks);
+        let first = first(&counts, accept);
+        let Share { until, settled, .. } = at(&counts, accept);
         Verdict {
-            until: held.checked_sub(1).map(|last| years[last]),
+            until,
             settled,
             first_break: first.and_then(|f| first_break(findings, years[f])),
             said: said(&counts, first),
             years: counts,
         }
+    }
+
+    /// The same counts held against another accepted share. The range of each count holds for every
+    /// share at once, so nothing is drawn for it.
+    pub fn at(&self, accept: f64) -> Share {
+        at(&self.years, accept)
+    }
+}
+
+/// The first of these years that does not hold.
+fn first(years: &[YearCount], accept: f64) -> Option<usize> {
+    years.iter().position(|c| f64::from(c.broken) > accept * f64::from(c.futures))
+}
+
+fn at(years: &[YearCount], accept: f64) -> Share {
+    let first = first(years, accept);
+    let is = |c: &YearCount, wanted| state(c.broken, c.futures, accept) == wanted;
+    let held = years.iter().take(first.unwrap_or(years.len()));
+    Share {
+        accept,
+        until: held.clone().next_back().map(|c| c.year),
+        settled: held.clone().all(|c| is(c, State::Holds))
+            && first.and_then(|f| years.get(f)).is_none_or(|c| is(c, State::Breaks)),
     }
 }
 
@@ -255,6 +286,26 @@ mod tests {
                 assert_eq!(state(k, n, 0.10) == State::Open, open, "{k} of {n}");
             }
         }
+    }
+
+    #[test]
+    fn another_accepted_share_reads_the_same_counts() {
+        let year = |year, broken| YearCount {
+            year,
+            broken,
+            futures: 100,
+            range: range(broken, 100, ERROR),
+            state: state(broken, 100, 0.10),
+        };
+        let years = [year(2026, 0), year(2030, 9), year(2035, 40)];
+        let found = [0.05, 0.10, 0.20, 0.5].map(|accept| at(&years, accept));
+        let found = found.map(|Share { until, settled, .. }| (until, settled));
+        // 9 of 100 fits 5 % and 10 % alike, but not 20 %; 40 of 100 fits 50 %.
+        assert_eq!(
+            found,
+            [(Some(2026), false), (Some(2030), false), (Some(2030), true), (Some(2035), false)]
+        );
+        assert_eq!(at(&years[2..], 0.05), Share { accept: 0.05, until: None, settled: true });
     }
 
     #[test]

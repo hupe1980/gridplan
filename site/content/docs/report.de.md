@@ -16,10 +16,11 @@ Reichweite.
 
 {{ <shot lang="de" name="report" live="demo.html" loading="eager" alt="Die Antwort: Die Straße hält ohne Maßnahme bis 2030. Darunter Regler für den Anteil der Haushalte mit Wärmepumpe, E-Auto und Solaranlage, für das, was neue Solaranlagen einspeisen, und ihren cos φ, und für den zugelassenen Anteil der Zukünfte." caption="Der Satz und die Annahmen, von denen er am meisten abhängt." /> }}
 
-Der Satz sagt, bis wann die Straße hält und welche Maßnahme die günstigste ist, die hält, oder, wenn keine
-hält, welche am längsten hält. Darunter, für das erste Jahr, das reißt: wie lange eine Grenze am Stück gerissen
-bleibt und ob die Spannung die Wochenprüfung der EN 50160 besteht. Beides wird für bis zu 20 gerissene
-Zukünfte Schritt für Schritt durchgerechnet und daraus für alle geschätzt.
+Der Satz sagt, bis wann die Straße hält und welche Maßnahme die günstigste ist, die hält, oder, wenn keine hält,
+welche am längsten hält. Darunter: bis wann sie hielte, wären 5, 10 oder 20 % der Zukünfte zugelassen, denn eine
+amtliche Zahl gibt es nicht; und für das erste Jahr, das reißt: wie lange eine Grenze am Stück gerissen bleibt
+und ob die Spannung die Wochenprüfung der EN 50160 besteht. Beides wird für bis zu 20 gerissene Zukünfte Schritt
+für Schritt durchgerechnet und daraus für alle geschätzt.
 
 Die Regler unter *Was wäre, wenn* ändern den Anteil der Haushalte mit jedem Gerät im letzten Jahr, den Anteil
 der E-Autos, die auf ein günstiges Tarif-Zeitfenster warten, wenn die Studie eines nennt, wie viel neue
@@ -29,9 +30,10 @@ rechnet die Seite im Browser neu, in wenigen Sekunden; bis dahin bleibt die alte
 abweicht, und die Zahl des entscheidenden Jahres neben der aus der Datei. *So steht es in der Studiendatei* gibt
 die Zeilen zum Übernehmen in die Studie; *Wie in der Datei* führt zurück.
 
-Enthält die Studie einen [Beschluss](@/docs/study.de.md#the-decision), steht er unter dem Satz, mit seinem Grund
-und mit dem, was er nicht erreicht. Er wird an den Zukünften gemessen, die du siehst, also zeigt ein Regler, ob
-er auch mit mehr E-Autos noch richtig wäre.
+Enthält die Studie einen [Beschluss](@/docs/study.de.md#the-decision), steht er unter dem Satz, mit seinem
+Grund, dem Monat, bis zu dem die Arbeit beginnen muss, wenn die Studie
+[Vorlaufzeiten](@/docs/study.de.md#lead-times) nennt, und dem, was er nicht erreicht. Er wird an den Zukünften
+gemessen, die du siehst, also zeigt ein Regler, ob er auch mit mehr E-Autos noch richtig wäre.
 
 ## Der Vergleich {#the-comparison}
 

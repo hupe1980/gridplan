@@ -1,6 +1,6 @@
 +++
 title = "The study file"
-description = "Every field of a gridplan study: years, limits, homes, growth, caps, fixes, prices, connection requests and the decision, with ranges and defaults."
+description = "Every field of a gridplan study: years, limits, homes, growth, caps, fixes, prices, lead times, connection requests and the decision, with ranges and defaults."
 weight = 3
 [extra]
 search = "Study file: growth, limits, fixes and costs"
@@ -53,6 +53,14 @@ regulated = 7500                # what a regulated transformer costs more
 source = "Agora Energiewende, Kosteneffizienter Ausbau des Verteilnetzes, Tabelle 4"
 date = "2026-10"
 
+# How many months before a part is in service the work on it has to begin: planning, permits, delivery
+# and building. Replace these with your own.
+[lead_time]
+cable = 18
+transformer = 24
+source = "erfunden, nur zur Vorführung"
+date = "2026-12"
+
 # What could be done. Every fix is judged on the same futures, and these rules fit any street:
 # a second cable beside every feeder that breaks, over 65 % of the way to its last house, and a
 # transformer one size up in your price list. Name a node or a size instead if you know better:
@@ -90,7 +98,7 @@ limit_14a = true
 |---|---|
 | `name` | What you call the street, up to 60 characters; the report's title. Optional |
 | `grid` | The grid, relative to the study: a file of pandapower or gridflow, or a folder of SimBench's tables |
-| `like` | A study in the same folder. `years`, `accept`, `seed`, `voltage`, `medium_voltage`, `loading`, `tariff`, `feed_in`, `peak_shaving`, `reactive`, `prices`, the growth of each device and the fixes that are [rules](#fixes) come from it unless stated here. [Many streets](@/docs/area.md) |
+| `like` | A study in the same folder. `years`, `accept`, `seed`, `voltage`, `medium_voltage`, `loading`, `tariff`, `feed_in`, `peak_shaving`, `reactive`, `prices`, `lead_time`, the growth of each device and the fixes that are [rules](#fixes) come from it unless stated here. [Many streets](@/docs/area.md) |
 | `years` | The years examined, rising, each once, 1 to 12 |
 | `accept` | The share of futures that may break a limit, above 0 and up to 0.5. Your decision: no official figure exists |
 | `seed` | Where the random draws start. Optional, 1 |
@@ -109,6 +117,7 @@ limit_14a = true
 | `reactive` | The reactive power new solar systems draw, Q(U) or cos φ(P), see below. Optional, none |
 | `fix` | What could be done, up to eight times |
 | `prices` | What cable and transformers cost, see below. Optional |
+| `lead_time` | How long before service work has to begin, see below. Optional |
 | `decision` | What you decided to do, see below. Optional |
 
 ### Growth
@@ -357,6 +366,22 @@ the grid, the size of the transformer from the fix, and the house connections a 
 
 Each rate is optional, but the section states at least one. If a figure is missing, the cost is unknown and
 the answer names the figure: the rate, or the length of the cable if the grid does not say it. No rate of a similar size is used instead.
+
+### Lead times
+
+Months between the start of work and the day a part is in service: planning, permits, delivery and building
+together.
+
+| Field | Meaning |
+|---|---|
+| `cable` | Months for a second cable, 0 to 240 |
+| `transformer` | Months for a transformer, regulated or not |
+| `phase_turn` | Months for turning house connections |
+| `source`, `date` | Where the figures come from, such as your framework contract, and their month |
+
+A fix takes as long as its slowest part, and service begins in January: a cable of 18 and a transformer of 30
+months, in service from 2033, start by July 2030. If one part has no lead time, the start is unknown and the
+answer names the missing figure. gridplan ships no lead times: they differ by supplier, contract and road.
 
 ### Connection requests
 

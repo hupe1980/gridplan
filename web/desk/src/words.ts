@@ -99,7 +99,7 @@ export function areaAnswer({ total, years, build }: Now): [title: string, becaus
 
 /** What somebody looks at, as a heading over it. */
 export function chosen(choice: Choice) {
-  const { find, year, build } = choice;
+  const { find, year, build, start, missing } = choice;
   const state = stateOf(choice);
   const parts = [
     state === "holding"
@@ -108,6 +108,8 @@ export function chosen(choice: Choice) {
   ];
   if (year) parts.push(`reißen zuerst ${year}`);
   if (build !== undefined) parts.push(build ? `Bau bis ${build}` : "Bau später");
+  if (start !== undefined) parts.push(start ? `Beginn ${start}` : "Beginn unbekannt");
+  if (missing) parts.push(`es fehlt ${missing}`);
   if (find.trim()) parts.push(`„${find.trim()}“`);
   return parts.join(" · ");
 }
@@ -166,8 +168,7 @@ export function streetAnswer({
 /** What a fix costs, or why nobody can say. */
 export function cost({ price, missing, work }: Pick<Fixed, "price" | "missing" | "work">) {
   if (price) return euro(price.eur);
-  if (missing) return missing.de;
-  return builds(work) ? "keine Kosten genannt" : "baut nichts";
+  return missing?.de ?? (builds(work) ? "Kosten unbekannt" : "baut nichts");
 }
 
 /** Whether a fix builds or does something that costs: a cable, a transformer, turned connections. */
@@ -194,6 +195,24 @@ export const lacks = ({
 
 /** A sentence ends with one full stop, however it was typed. */
 export const sentence = (text: string) => text.replace(/[.\s]*$/, ".");
+/** The month by which work has to begin to be in service from January of `year`, `YYYY-MM`. */
+export const startOf = (year: number, months: number) => {
+  const at = year * 12 - months;
+  return `${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}`;
+};
+
+/** Until when the street holds at other accepted shares, in a sentence. */
+export function otherShares({ shares, verdict }: Pick<Outcome, "shares" | "verdict">) {
+  const last = verdict.years.at(-1)?.year;
+  const said = shares.map(
+    ({ accept, until, settled }) =>
+      `bei ${stated(accept)} ${until === null ? "gar nicht" : `bis ${until}`}${settled ? "" : " (knapp)"}`,
+  );
+  // Where every share gives the same, one word says it.
+  if (!said.length || shares.every(({ until, settled }) => settled && until === last)) return "";
+  return `Mit einem anderen zugelassenen Anteil hält sie ${said.join(", ")}.`;
+}
+
 export const month = (date: string) => `${date.slice(5)}/${date.slice(0, 4)}`;
 
 /** What a fix does here, from what it builds. */

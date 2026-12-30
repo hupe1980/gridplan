@@ -1,6 +1,6 @@
 +++
 title = "Many streets"
-description = "Apply one set of assumptions to every grid in a folder, and see which street breaks first and what has to be built by when."
+description = "Apply one set of assumptions to every grid in a folder, and see which street breaks first, what has to be built by when, and in which year work has to begin."
 weight = 4
 [extra]
 search = "Grid expansion planning for many streets"
@@ -26,10 +26,10 @@ like = "kirchweg.toml"
 ```
 
 Years, accepted share, seed, limits, growth, medium voltage, tariff, feed-in, reactive power,
-[prices](@/docs/study.md#prices) and fixes are now stated once. Change them in `kirchweg.toml`, and every street
-follows. If one street is different, state the figure in its own study, such as no heat pumps where district heating
-comes: it counts there, and only there. A street that follows another cannot be followed itself. Known devices and
-blocks of flats are yours to add.
+[prices](@/docs/study.md#prices), [lead times](@/docs/study.md#lead-times) and fixes are now stated once. Change
+them in `kirchweg.toml`, and every street follows. If one street is different, state the figure in its own
+study, such as no heat pumps where district heating comes: it counts there, and only there. A street that
+follows another cannot be followed itself. Known devices and blocks of flats are yours to add.
 
 ### Fixes that fit every street
 
@@ -60,9 +60,9 @@ This writes `area.html`, `area.csv` and, with `--reports`, the report of every s
 two fixes each take a little over a minute on 14 cores.
 
 Answers are kept in the folder `.gridplan`. A street is calculated again only if its grid, the calculation or a
-figure the calculation depends on has changed. Another name, source, price or decision goes into the answers and
-reports at once; only a street with connection requests is calculated again after a decision. Ten thousand known answers are put in order in about two seconds. You can delete `.gridplan` at
-any time.
+figure the calculation depends on has changed. Another name, source, price, lead time or decision goes into the
+answers and reports at once; only a street with connection requests is calculated again after a decision. Ten
+thousand known answers are put in order in about two seconds. You can delete `.gridplan` at any time.
 
 ## How to read it
 
@@ -91,9 +91,27 @@ medium to low voltage, and level 7, the low-voltage grid. This is not a plan und
 low-voltage quantities can go into one. What is missing from the sums stands beside them: cables of unknown
 length, measures of unknown cost, and streets where no fix with a cost holds longer than the street.
 
+## When work has to begin
+
+*Wann muss es losgehen?* puts the same measures into the year in which planning and ordering have to begin, by
+the [lead times](@/docs/study.md#lead-times) of your study. An undecided measure counts from the examined year
+in which its street first breaks, so the start can lie in the past: then the street breaks before the work can
+be done.
+
+## What is missing
+
+*Welche Angaben fehlen?* lists every figure that leaves a cost, a start or a judgement open, once, with the
+number of streets that lack it: a rate, a lead time, the length or rating of cables, odd figures in a grid.
+Before a decision it also names what is missing for fixes that would help but have no cost, because one of them
+might be the cheapest. If all these streets follow one study, the list names it: an entry there serves them all,
+except those with their own section.
+
+## The table
+
 `area.csv` has a row per street and one per refused study, with semicolons between the columns, as a German
-spreadsheet expects. Its last columns, `broken % 2030` and so on, give the share of broken futures in every year: compare
-two tables to see what another assumption changes.
+spreadsheet expects. `start by` is the month in which work has to begin, `missing` the entries a street lacks.
+The last columns, `broken % 2030` and so on, give the share of broken futures in every year: compare two tables
+to see what another assumption changes.
 
 The page contains no grid, only answers. The reports it links to do contain theirs, unless written with
 `gridplan report --result-only`.

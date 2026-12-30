@@ -9,8 +9,8 @@
 - Install: `brew install hupe1980/tap/gridplan`, or `cargo install gridplan --locked` (Rust 1.88 or later). Licence: MIT or Apache-2.0.
 - Forms: a command line program, a Rust library (`gridplan-core`), and a service with a web page, REST and MCP (`gridpland`).
 - Input: a grid as pandapower's JSON, SimBench's CSV tables or gridflow's JSON, and a study in TOML.
-- Output: text, JSON, and an offline HTML report that calculates again in the browser. For a folder of streets: which breaks first, and what has to be built by period, as HTML and CSV.
-- Fixes compared with costs: second cable, larger or regulated transformer, turned phases, control under § 14a EnWG.
+- Output: text, JSON, and an offline HTML report that calculates again in the browser. For a folder of streets: which breaks first, what has to be built by period, in which year work has to begin, and which figures are missing, as HTML and CSV.
+- Fixes compared with costs: second cable, larger or regulated transformer, turned phases, control under § 14a EnWG. Prices and lead times are yours to state; none is built in.
 - Connection requests: whether a load or solar system fits, how much does, with which fix, and how long a flexible connection (§ 17 (2b) EnWG) would limit it.
 - Rules a study can state: feed-in cap (§ 9 EEG), peak shaving (§ 11 (2) EnWG), Q(U) or cos φ(P) (VDE-AR-N 4105:2026-03), loading limits, a tariff window for cars, four-wire earthing.
 - Reproducible: the same grid, study and seed give the same result to the last bit on every platform.

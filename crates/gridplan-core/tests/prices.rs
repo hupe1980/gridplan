@@ -93,7 +93,7 @@ fn a_cost_needs_every_figure_and_an_own_one_counts_before_the_rates() {
     let outcome = answer(demo::STREET, &study);
     assert_eq!(outcome.fixes[1].price.as_ref().unwrap().transformer_eur, Some(9.0));
     assert!(outcome.fixes[2].price.is_none());
-    assert!(outcome.fixes[2].missing.as_ref().unwrap().de.contains("für 400 kVA"));
+    assert!(outcome.fixes[2].missing.as_ref().unwrap().text.de.contains("für 400 kVA"));
     assert!(text::answer(&outcome).contains("the rate for 400 kVA"), "{}", text::answer(&outcome));
 
     let places = refused(
@@ -127,7 +127,10 @@ fn rates_are_taken_over_and_a_decision_never_is() {
 fn a_decision_is_checked_and_says_what_it_does_not_achieve() {
     let answered = answer(demo::STREET, &(short() + DECISION));
     let said = text::answer(&answered);
-    assert!(said.contains("Decided: Kabel und Trafo, in service from 2033."), "{said}");
+    assert!(
+        said.contains("Decided: Kabel und Trafo, in service from 2033, to be started by 2031-01."),
+        "{said}"
+    );
     assert!(said.starts_with("Holds until 2030."), "the street as it is stays the first sentence");
     let late = DECISION.replace("2033", "2040").replace("Kabel und Trafo", "Steuerung nach § 14a");
     let said = text::answer(&answer(demo::STREET, &(short() + &late)));
@@ -198,7 +201,7 @@ fn a_fix_named_like_a_formula_stays_text_in_the_table() {
         + &DECISION.replace("Kabel und Trafo", "=1+1");
     let street = AreaStreet::of("a.toml", &json!(answer(demo::STREET, &study))).unwrap();
     let table = area::table(&Area::new("test", vec![street], Vec::new()));
-    assert!(table.contains(";\"'=1+1\";yes;2033;2035;320;400;;;48000;30000;78000;"), "{table}");
+    assert!(table.contains(";\"'=1+1\";yes;2033;2031-01;2035;320;400;;;48000;30000;78000;"), "{table}");
 }
 
 #[test]

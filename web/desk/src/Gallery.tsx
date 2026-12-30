@@ -26,6 +26,7 @@ import {
   type Tone,
 } from "./parts";
 import { Requests } from "./Requests";
+import { Starts } from "./Starts";
 import { Fixes, Head, Hints } from "./StreetPage";
 import { StudyForm } from "./StudyForm";
 import { useStudy } from "./study";
@@ -233,6 +234,7 @@ export function Gallery() {
             <Answer now={AREA} choice={choice} go={nothing} />
             <Years now={AREA} choice={choice} choose={setChoice} />
             <Build periods={AREA.build} choice={choice} choose={setChoice} />
+            <Starts starts={AREA.starts} choice={choice} choose={setChoice} />
           </Example>
           <Example name="Leer">
             <Answer now={EMPTY} choice={ALL} go={nothing} />
@@ -263,11 +265,11 @@ export function Gallery() {
         </Part>
 
         <Part title="Zu klären">
-          <Example name="Netze ohne Studie, Studien ohne Antwort" wide>
-            <Open now={AREA} again={nothing} />
+          <Example name="Netze ohne Studie, Studien ohne Antwort, fehlende Angaben" wide>
+            <Open now={AREA} again={nothing} choose={nothing} />
           </Example>
           <Example name="Leer">
-            <Open now={EMPTY} again={nothing} />
+            <Open now={EMPTY} again={nothing} choose={nothing} />
           </Example>
         </Part>
 

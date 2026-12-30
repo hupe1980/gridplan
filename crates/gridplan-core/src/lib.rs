@@ -46,7 +46,7 @@ pub use hint::Hint;
 pub use home::{ASSUMPTIONS, Assumption, Words};
 pub use judge::{Finding, Limit, Measured, Moment, Reading, Season, Spell};
 pub use peak::{Group, Peak};
-pub use price::{Decision, Price, Prices, Work};
+pub use price::{Decision, LeadTimes, Missing, Price, Prices, Work};
 pub use problem::{Problem, Text};
 pub use profile::{Profile, Way, profile};
 pub use request::{Kind as RequestKind, MAX_REQUESTS, Offer, Request, Way as OfferWay, ask};
@@ -56,13 +56,16 @@ pub use study::{
     Cable, Curve, Device, Earthing, FeedIn, Growth, Growths, Homes, Known, Loading, MAX_FILE_BYTES,
     MAX_YEARS, MediumVoltage, Reactive, Study, Tariff, Voltage,
 };
-pub use verdict::{FirstBreak, LOOKS, State, Verdict, YearCount};
+pub use verdict::{FirstBreak, LOOKS, Share, State, Verdict, YearCount};
 
 use judge::Steps;
 use serde::{Deserialize, Serialize};
 
 /// Broken futures, at most, whose first year that does not hold is calculated at every step.
 pub const SAMPLE: usize = 20;
+
+/// Accepted shares an answer is also held against: no official figure says which is right.
+pub const SHARES: [f64; 3] = [0.05, 0.10, 0.20];
 
 /// The invented street that ships with the program.
 pub mod demo {
@@ -87,6 +90,8 @@ pub struct RunOptions {
 pub struct Outcome {
     /// The answer.
     pub verdict: Verdict,
+    /// The answer at the [`SHARES`] the study does not accept.
+    pub shares: Vec<Share>,
     /// What was assumed, as read.
     pub study: Study,
     /// What looks implausible in the grid.
@@ -172,8 +177,11 @@ pub struct Fixed {
     pub work: Work,
     /// What that costs, if it is known.
     pub price: Option<Price>,
-    /// The figure that is missing for a cost although rates are stated.
-    pub missing: Option<Text>,
+    /// The figure that is missing for a cost.
+    pub missing: Option<Missing>,
+    /// Months before service by which the work has to begin, if the lead times of all it builds are
+    /// stated.
+    pub months: Option<u16>,
     /// Until when the street holds with it.
     pub verdict: Verdict,
     /// Every future in every year.
@@ -239,12 +247,13 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
                 work: Work::NONE,
                 price: None,
                 missing: None,
+                months: None,
                 verdict: verdict.clone(),
                 findings: Vec::new(),
             },
             Ok(street) => {
                 let (verdict, findings) = settle(&street, study, options)?;
-                let (work, price, missing) = (laid.work, laid.price, laid.missing);
+                let Laid { work, price, missing, months, .. } = laid;
                 let fixed = Fixed {
                     fix: fix.clone(),
                     left_out: None,
@@ -252,6 +261,7 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
                     work,
                     price,
                     missing,
+                    months,
                     verdict,
                     findings,
                 };
@@ -276,6 +286,11 @@ pub fn run(street: &Street, study: &Study, options: &RunOptions) -> Result<Outco
     Ok(Outcome {
         cheapest: cheapest(study, &verdict, &offers),
         longest: longest(study, &verdict, &offers),
+        shares: SHARES
+            .into_iter()
+            .filter(|s| (*s - study.accept).abs() > 1e-9)
+            .map(|s| verdict.at(s))
+            .collect(),
         verdict,
         study: study.clone(),
         hints: street.hints.clone(),
@@ -371,8 +386,10 @@ pub struct Laid {
     pub work: Work,
     /// What that costs, if it is known.
     pub price: Option<Price>,
-    /// The figure that is missing for a cost although rates are stated.
-    pub missing: Option<Text>,
+    /// The figure that is missing for a cost.
+    pub missing: Option<Missing>,
+    /// Months before service by which the work has to begin, if known.
+    pub months: Option<u16>,
 }
 
 /// The street with a fix of the study, by its place there. Its rules look at the first futures:
@@ -384,7 +401,8 @@ pub struct Laid {
 pub fn lay(street: &Street, study: &Study, index: usize, options: &RunOptions) -> Result<Laid, Problem> {
     let none = || Problem::new("fix", Text::new("no such fix", "Diese Maßnahme gibt es nicht."));
     let (fix, rest) = study.fix.get(index).zip(street.fixed.get(index)).ok_or_else(none)?;
-    let nothing = |why: Text| Ok(Laid { street: Err(why), work: Work::NONE, price: None, missing: None });
+    let nothing =
+        |why: Text| Ok(Laid { street: Err(why), work: Work::NONE, price: None, missing: None, months: None });
     let rest = match rest {
         Ok(rest) => rest,
         Err(why) => return nothing(why.clone()),
@@ -435,7 +453,8 @@ pub fn lay(street: &Street, study: &Study, index: usize, options: &RunOptions) -
     let mut work = fixed.work(fix);
     work.turned = (turned > 0).then_some(turned);
     let (price, missing) = price::price(fix, &work, study);
-    Ok(Laid { street: Ok(fixed), work, price, missing })
+    let months = work.months(study.lead_time.as_ref()).ok().flatten();
+    Ok(Laid { street: Ok(fixed), work, price, missing, months })
 }
 
 fn offer(fixed: &Fixed) -> (&Verdict, Option<f64>) {
@@ -466,8 +485,8 @@ pub fn longest(study: &Study, without: &Verdict, fixes: &[(&Verdict, Option<f64>
 }
 
 /// Puts another study with the same [`Study::question`] into an [`Outcome`] as JSON: names,
-/// sources, costs, the cheapest fix and the decision change, every future stays. `None` if the
-/// outcome is for other fixes or damaged.
+/// sources, costs, lead times, the cheapest fix and the decision change, every future stays.
+/// `None` if the outcome is for other fixes or damaged.
 pub fn restate(outcome: &mut serde_json::Value, study: &Study) -> Option<()> {
     let verdict: Verdict = serde_json::from_value(outcome.get("verdict")?.clone()).ok()?;
     let fixes = outcome.get_mut("fixes")?.as_array_mut()?;
@@ -486,6 +505,7 @@ pub fn restate(outcome: &mut serde_json::Value, study: &Study) -> Option<()> {
         fixed["fix"] = serde_json::json!(fix);
         fixed["price"] = serde_json::json!(price);
         fixed["missing"] = serde_json::json!(missing);
+        fixed["months"] = serde_json::json!(work.months(study.lead_time.as_ref()).ok().flatten());
     }
     let offers: Vec<_> = offers.iter().map(|(verdict, eur)| (verdict, *eur)).collect();
     outcome["cheapest"] = serde_json::json!(cheapest(study, &verdict, &offers));

@@ -4,7 +4,7 @@ use crate::area::Plan;
 use crate::judge::{Finding, Limit, Measured, Reading, Season};
 use crate::problem::{Text, printable};
 use crate::verdict::{FirstBreak, State, Verdict};
-use crate::{Device, Fixed, Group, Hint, Lasting, Offer, Outcome, Peak, RequestKind, Street};
+use crate::{Device, Fixed, Group, Hint, Lasting, Offer, Outcome, Peak, RequestKind, Share, Street};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
@@ -41,6 +41,7 @@ pub fn answer(outcome: &Outcome) -> String {
             year.year, year.broken
         );
     }
+    text.push_str(&shares(&outcome.shares));
     text.push_str(&comparison(outcome));
     text.push_str(&decided(outcome));
     text.push_str(&requests(outcome));
@@ -56,6 +57,21 @@ pub fn answer(outcome: &Outcome) -> String {
     }
     text.push_str(&hints(&outcome.hints));
     text
+}
+
+/// Until when the street holds at other accepted shares.
+fn shares(shares: &[Share]) -> String {
+    let said: Vec<String> = (shares.iter())
+        .map(|Share { accept, until, settled }| {
+            let until = until.map_or("not even in the first year".into(), |year| format!("until {year}"));
+            format!("at {:.0} % {until}{}", accept * 100.0, if *settled { "" } else { " (close)" })
+        })
+        .collect();
+    if said.is_empty() {
+        String::new()
+    } else {
+        format!("\n\nHolds at another accepted share: {}.", said.join("; "))
+    }
 }
 
 /// How long a limit stays broken, in a sentence.
@@ -272,7 +288,8 @@ fn comparison(outcome: &Outcome) -> String {
             None => "builds nothing".into(),
         };
         let cable = built(fixed);
-        let missing = fixed.missing.as_ref().map_or(String::new(), |text| format!("; {}", text.en));
+        let missing =
+            fixed.missing.as_ref().map_or(String::new(), |missing| format!("; {}", missing.text.en));
         let next = match &fixed.verdict.first_break {
             Some(first) => {
                 format!("{}: {}", first.year, what(first, is_transformer(first, outcome), &outcome.names))
@@ -290,6 +307,12 @@ fn comparison(outcome: &Outcome) -> String {
     match &outcome.cheapest {
         Some(name) => {
             let _ = write!(text, "\n\nCheapest that holds until {last}: {name}.");
+            let fixed = outcome.fixes.iter().find(|f| &f.fix.name == name);
+            let breaks = outcome.verdict.first_break.as_ref();
+            if let Some((months, first)) = fixed.and_then(|f| f.months).zip(breaks) {
+                let start = crate::price::start(first.year, months);
+                let _ = write!(text, " To be in service from {}, start by {start}.", first.year);
+            }
         }
         None if outcome.verdict.until == Some(*last) => {}
         None => {
@@ -366,8 +389,11 @@ fn decided(outcome: &Outcome) -> String {
     let plan = Plan::decided(decision, &fixed.fix, &fixed.verdict, &outcome.verdict);
     let plan = Plan { left_out: fixed.left_out.clone(), ..plan };
     let lacks = plan.lacks().iter().fold(String::new(), |all, lack| format!("{all} {lack}"));
+    let start = fixed.months.map_or(String::new(), |months| {
+        format!(", to be started by {}", crate::price::start(decision.year, months))
+    });
     format!(
-        "\n\nDecided: {}, in service from {}. {} ({}, {}){lacks}",
+        "\n\nDecided: {}, in service from {}{start}. {} ({}, {}){lacks}",
         decision.fix, decision.year, decision.reason, decision.by, decision.date
     )
 }

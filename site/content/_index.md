@@ -4,7 +4,7 @@ template = "index.html"
 
 [[extra.faq]]
 ask = "Who is it for?"
-answer = "Planners at distribution system operators, municipal utilities and engineering consultancies who have to say which streets need a stronger cable or transformer, and when. The reports and the desk are in German, the command line is in English, and this documentation is in English and German."
+answer = "Planners at distribution system operators, municipal utilities and engineering consultancies who have to say which streets need a stronger cable or transformer, and when. Reports and desk are in German, the command line is in English, the documentation in both."
 
 [[extra.faq]]
 ask = "Why does gridplan answer with a year?"
@@ -32,7 +32,7 @@ answer = "You can compare it as a fix. gridplan then holds chargers and heat pum
 
 [[extra.faq]]
 ask = "Can it plan all streets of a grid operator?"
-answer = "Yes, a folder at a time. You state the assumptions once and every street follows them. gridplan area says which street breaks first, how many hold in each year, and what has to be built by when: transformers, metres of cable and euros. A hundred streets take a little over a minute on 14 cores, and after that only changed streets are calculated again."
+answer = "Yes, a folder at a time. All streets follow assumptions stated once. gridplan area says which street breaks first, how many hold in each year, and what has to be built by when: transformers, metres of cable and euros. With your lead times it says when work has to begin. A hundred streets take about a minute on 14 cores; later only changed ones are calculated again."
 
 [[extra.faq]]
 ask = "Can it answer a connection request?"
@@ -97,7 +97,7 @@ Second cables, larger or regulated transformers, turned phases and control under
 
 Write the assumptions once and gridplan answers a whole folder of grids. You see which street breaks
 first, how many still hold in each year, and what has to be built in each period: transformers, metres of cable and
-euros, at your own rates. All of it as a page and as a CSV table for your spreadsheet. [Many streets](@/docs/area.md)
+euros, at your own rates, and when work has to begin. A list names every missing figure. All of it as a page and a CSV table. [Many streets](@/docs/area.md)
 
 If several people plan together, [gridpland](@/docs/service.md) keeps such a folder answered and shows it
 in the browser. There you decide on a fix for a street, with the reason, and see which streets are still open.
