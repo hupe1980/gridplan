@@ -75,7 +75,7 @@ test("streets appear in their order, and a name is never markup", async ({ page,
   expect(heard).toEqual([]);
 });
 
-test("a saved study is answered again, a wrong one is not saved", async ({ page, desk }) => {
+test("a saved study is answered again, a wrong one is not saved @alone", async ({ page, desk }) => {
   await answered(page, desk);
   await page.locator("#order").getByRole("link", { name: "Musterstraße" }).click();
   await expect(page.locator("h1")).toContainText("Die Straße hält bis 2026.");

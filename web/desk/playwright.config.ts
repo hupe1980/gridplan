@@ -7,10 +7,10 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 45_000 },
   workers: 2,
-  // A test that measures time runs last, with the machine to itself.
+  // Tests that measure time run last, one after the other, with the machine to themselves.
   projects: [
     { name: "desk", grepInvert: /@alone/ },
-    { name: "alone", grep: /@alone/, dependencies: ["desk"] },
+    { name: "alone", grep: /@alone/, fullyParallel: false, dependencies: ["desk"] },
   ],
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? "github" : "list",
